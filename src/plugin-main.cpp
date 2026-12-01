@@ -21,6 +21,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "manager.hpp"
 #include "remote-control.hpp"
 #include "show.hpp"
+#include "simulator.hpp"
 #include "frame-source.hpp"
 #include "studio-window.hpp"
 #include "tile-grid.hpp"
@@ -191,6 +192,8 @@ static void FrontendEvent(enum obs_frontend_event event, void *)
 	case OBS_FRONTEND_EVENT_SCRIPTING_SHUTDOWN:
 		if (studio)
 			studio->Shutdown();
+		if (event == OBS_FRONTEND_EVENT_EXIT)
+			Simulator::Shutdown();
 		TileWidget::ReleaseShared();
 		m.Reset();
 		/* Fenêtre indépendante (sans parent) : détruite ici, avant l'arrêt
@@ -284,6 +287,7 @@ void obs_module_post_load(void)
 	Manager::Get();
 	CueEngine::Get();
 	RemoteControl::Register();
+	Simulator::Load();
 
 	/* Sans parent, comme un projecteur d'OBS : la fenêtre a sa propre entrée
 	 * dans la barre des tâches (le Dock et Mission Control sur macOS), donc

@@ -59,6 +59,8 @@ target_sources(
     src/frame-source.cpp
     src/frame-source.hpp
     src/show.cpp
+    src/simulator.cpp
+    src/simulator.hpp
     src/show.hpp
     src/studio-window.cpp
     src/studio-window.hpp

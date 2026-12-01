@@ -51,6 +51,12 @@ void Save();
  * enregistrer / Annuler). Rien n'est demandé si rien n'a changé. */
 Answer AskToSave(QWidget *parent);
 
+/* Écrit l'état actuel dans le fichier du show chargé (sans changer ce
+ * qui compte comme « enregistré » pour la question à la fermeture). */
+void WriteToDisk();
+/* Fichier .json d'une collection de scènes (vide si introuvable). */
+QString FilePath(const QString &name);
+
 void New(QWidget *parent);
 void SaveAs(QWidget *parent);
 void Load(QWidget *parent, const QString &name);

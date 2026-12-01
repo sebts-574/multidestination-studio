@@ -85,6 +85,13 @@ bool EditLanguageSetting(QWidget *parent, std::string &locale);
 /* Écran physique par son nom, ou nullptr. */
 QScreen *FindScreen(const std::string &name);
 QString ScreenLabel(QScreen *screen, int index);
+/* Écran de sortie disponible : écran physique branché ou écran virtuel du
+ * MDS Simulator. */
+bool ScreenAvailable(const std::string &name);
+/* Nom à afficher pour un écran de sortie (physique ou virtuel). */
+QString ScreenDisplayName(const std::string &name);
+/* Taille native d'un écran de sortie ; false s'il est introuvable. */
+bool ScreenNativeSize(const std::string &name, uint32_t &w, uint32_t &h);
 /* Liste des écrans (« Aucun » en premier) ; data = nom de l'écran. */
 QComboBox *ScreenCombo(const std::string &current, QWidget *parent);
 

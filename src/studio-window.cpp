@@ -27,6 +27,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "reorder-list.hpp"
 #include "manage-destinations.hpp"
 #include "show.hpp"
+#include "simulator.hpp"
 #include "frame-source.hpp"
 #include "scene-editor.hpp"
 #include "blend-editor.hpp"
@@ -223,6 +224,8 @@ StudioWindow::StudioWindow(QWidget *parent) : QMainWindow(parent, Qt::Window)
 	 * que son action s'exécute. */
 	for (auto signal : {&Manager::destinationsChanged, &Manager::scenesChanged, &Manager::loaded})
 		connect(&m, signal, this, &StudioWindow::ScheduleDestinationsMenu);
+	/* Écrans virtuels ajoutés, renommés ou retirés : menus à refaire. */
+	Simulator::SetChangedCallback([this]() { ScheduleDestinationsMenu(); });
 
 	connect(&m, &Manager::aboutToRemove, this, [this](Destination *dest) {
 		CloseProjectors(dest);
@@ -1228,6 +1231,7 @@ void StudioWindow::OnShowChanged()
 
 void StudioWindow::Shutdown()
 {
+	Simulator::CloseOutputs(nullptr);
 	TileWidget::openProperties = nullptr;
 	for (auto &p : projectors) {
 		if (p.second)
@@ -1246,6 +1250,7 @@ void StudioWindow::Shutdown()
 
 void StudioWindow::OnReset()
 {
+	Simulator::CloseOutputs(nullptr);
 	for (auto &p : projectors) {
 		if (p.second)
 			p.second->close();
@@ -3868,14 +3873,15 @@ void StudioWindow::FillDestinationsMenu()
 		if (d->IsBlended()) {
 			bool anyScreen = false;
 			for (const auto &o : d->Blend().outputs)
-				anyScreen = anyScreen || (o.placed && Dialogs::FindScreen(o.screen));
+				anyScreen = anyScreen || (o.placed && Dialogs::ScreenAvailable(o.screen));
 			full = sub->addAction(Tr("MDS.OpenFullscreenOutputs"));
 			full->setEnabled(anyScreen && !d->Disabled());
 		} else {
-			QScreen *screen = Dialogs::FindScreen(d->OutputScreen());
-			full = sub->addAction(screen ? Tr("MDS.OpenFullscreenOn").arg(screen->name())
-						     : Tr("MDS.OpenFullscreen"));
-			full->setEnabled(screen != nullptr && !d->Disabled());
+			const bool screen = Dialogs::ScreenAvailable(d->OutputScreen());
+			full = sub->addAction(
+				screen ? Tr("MDS.OpenFullscreenOn").arg(Dialogs::ScreenDisplayName(d->OutputScreen()))
+				       : Tr("MDS.OpenFullscreen"));
+			full->setEnabled(screen && !d->Disabled());
 			if (!screen)
 				full->setToolTip(Tr("MDS.NoScreenHint"));
 		}
@@ -3915,6 +3921,9 @@ void StudioWindow::FillDestinationsMenu()
 	destinationsMenu->addSeparator();
 	connect(destinationsMenu->addAction(Tr("MDS.NewDestinationMenu")), &QAction::triggered, this,
 		&StudioWindow::NewDestination);
+	destinationsMenu->addSeparator();
+	connect(destinationsMenu->addAction(Tr("MDS.SimulatorMenu")), &QAction::triggered, this,
+		[]() { Simulator::ShowWindow(); });
 }
 
 std::string StudioWindow::DefaultDestinationName() const
@@ -3966,7 +3975,7 @@ void StudioWindow::RefreshBlendProjectors(Destination *dest)
 	/* Les sorties ouvertes suivent la nouvelle configuration. */
 	if (!HasProjector(dest))
 		return;
-	bool fullscreen = false;
+	bool fullscreen = Simulator::HasOutput(dest);
 	for (auto &p : projectors) {
 		if (p.second && p.first == dest && p.second->TargetScreen())
 			fullscreen = true;
@@ -3981,9 +3990,9 @@ void StudioWindow::OpenAllOutputs()
 		bool hasScreen = false;
 		if (d->IsBlended()) {
 			for (const auto &o : d->Blend().outputs)
-				hasScreen = hasScreen || (o.placed && Dialogs::FindScreen(o.screen));
+				hasScreen = hasScreen || (o.placed && Dialogs::ScreenAvailable(o.screen));
 		} else {
-			hasScreen = Dialogs::FindScreen(d->OutputScreen()) != nullptr;
+			hasScreen = Dialogs::ScreenAvailable(d->OutputScreen());
 		}
 		if (hasScreen && !HasProjector(d))
 			OpenProjector(d, true);
@@ -4062,6 +4071,8 @@ void StudioWindow::DeleteDestination(Destination *dest)
 
 bool StudioWindow::HasProjector(Destination *dest) const
 {
+	if (Simulator::HasOutput(dest))
+		return true;
 	for (auto &p : projectors) {
 		if (p.first == dest && p.second)
 			return true;
@@ -4078,6 +4089,15 @@ void StudioWindow::OpenProjector(Destination *dest, bool fullscreen)
 			const BlendOutput &o = config.outputs[i];
 			if (!o.placed)
 				continue;
+			/* Écran virtuel : la sortie s'affiche dans le MDS Simulator. */
+			if (fullscreen && Simulator::IsSimScreen(o.screen)) {
+				for (auto &p : projectors) {
+					if (p.second && p.first == dest && p.second->OutputIndex() == int(i))
+						p.second->close();
+				}
+				Simulator::OpenOutput(dest, int(i), o.screen);
+				continue;
+			}
 			QScreen *screen = fullscreen ? Dialogs::FindScreen(o.screen) : nullptr;
 			if (fullscreen && !screen)
 				continue;
@@ -4090,6 +4110,16 @@ void StudioWindow::OpenProjector(Destination *dest, bool fullscreen)
 			projectors.emplace_back(dest, projector);
 			projector->Start();
 		}
+		return;
+	}
+
+	if (fullscreen && Simulator::IsSimScreen(dest->OutputScreen())) {
+		for (auto &p : projectors) {
+			if (p.second && p.first == dest && p.second->TargetScreen())
+				p.second->close();
+		}
+		Simulator::CloseOutputs(dest);
+		Simulator::OpenOutput(dest, -1, dest->OutputScreen());
 		return;
 	}
 
@@ -4114,6 +4144,7 @@ void StudioWindow::OpenProjector(Destination *dest, bool fullscreen)
 
 void StudioWindow::CloseProjectors(Destination *dest)
 {
+	Simulator::CloseOutputs(dest);
 	for (auto &p : projectors) {
 		if (p.second && p.first == dest)
 			p.second->close();

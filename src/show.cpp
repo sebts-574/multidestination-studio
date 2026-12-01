@@ -341,6 +341,16 @@ template<typename Fn> static bool SwitchShow(QWidget *parent, Fn &&doSwitch)
 	return true;
 }
 
+void WriteToDisk()
+{
+	SaveNow();
+}
+
+QString FilePath(const QString &name)
+{
+	return CollectionFile(name);
+}
+
 void New(QWidget *parent)
 {
 	QWidget *p = PromptParent(parent);
