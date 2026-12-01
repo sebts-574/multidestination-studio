@@ -154,7 +154,7 @@ Room RoomFromJson(const QJsonObject &r)
 {
 	Room result;
 	result.name = r["name"].toString().toStdString();
-	for (const QJsonValue &v : r["screens"].toArray()) {
+	for (const QJsonValue v : r["screens"].toArray()) {
 		const QJsonObject o = v.toObject();
 		Screen s;
 		s.id = o["id"].toString().toStdString();
@@ -707,7 +707,7 @@ void CollectFiles(const QJsonValue &value, QStringList &files)
 				files << s;
 		}
 	} else if (value.isArray()) {
-		for (const QJsonValue &v : value.toArray())
+		for (const QJsonValue v : value.toArray())
 			CollectFiles(v, files);
 	} else if (value.isObject()) {
 		const QJsonObject o = value.toObject();
@@ -724,7 +724,7 @@ QJsonValue ReplacePaths(const QJsonValue &value, const std::map<QString, QString
 	}
 	if (value.isArray()) {
 		QJsonArray a;
-		for (const QJsonValue &v : value.toArray())
+		for (const QJsonValue v : value.toArray())
 			a.append(ReplacePaths(v, paths));
 		return a;
 	}
@@ -943,7 +943,7 @@ void SimulatorWindow::ImportConfig()
 	std::map<QString, QString> paths;
 	in.seek(dataStart);
 	bool ok = true;
-	for (const QJsonValue &v : media) {
+	for (const QJsonValue v : media) {
 		const QJsonObject m = v.toObject();
 		qint64 left = qint64(m["size"].toDouble());
 		const QString target = folder + "/" + SafeFileName(m["file"].toString());
