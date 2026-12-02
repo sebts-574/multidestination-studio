@@ -40,6 +40,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QInputDialog>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -54,12 +55,14 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QSaveFile>
 #include <QSpinBox>
 #include <QStandardPaths>
+#include <QTimer>
 #include <QUuid>
 #include <QVBoxLayout>
 #include <QtEndian>
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -74,6 +77,7 @@ constexpr double ROOM_W = 1920.0;
 constexpr double ROOM_H = 1080.0;
 constexpr int HEADER_H = 22;
 
+/* Un écran virtuel. Hors groupe, il a sa propre case dans la salle. */
 struct Screen {
 	std::string id;
 	std::string name;
@@ -84,15 +88,53 @@ struct Screen {
 	double x = 80.0;
 	double y = 80.0;
 	double w = 480.0;
+	/* Groupe de blending dont il fait partie (vide : aucun). */
+	std::string group;
+};
+
+/* Écrans joints : une seule case où leurs images se superposent comme des
+ * projecteurs blendés (les recouvrements s'additionnent). */
+struct Group {
+	std::string id;
+	std::string name;
+	double x = 80.0;
+	double y = 80.0;
+	double w = 960.0;
+};
+
+/* Copie d'un écran ou d'un groupe : la même image, ailleurs dans la salle. */
+struct Mirror {
+	std::string id;
+	std::string source;
+	double x = 120.0;
+	double y = 120.0;
+	double w = 360.0;
 };
 
 struct Room {
 	std::string name;
 	std::vector<Screen> screens;
+	std::vector<Group> groups;
+	std::vector<Mirror> mirrors;
 };
 
 Room room;
 std::function<void()> changedCallback;
+
+/* Ce qu'affiche chaque écran virtuel : (destination, sortie blendée ou -1).
+ * Le verrou est tenu pendant tout le rendu, pour qu'une destination ne
+ * disparaisse pas pendant qu'elle est dessinée. */
+struct Assign {
+	Destination *dest = nullptr;
+	int index = -1;
+};
+std::mutex assignMutex;
+std::map<std::string, Assign> assigns;
+
+std::string NewId()
+{
+	return QUuid::createUuid().toString(QUuid::WithoutBraces).left(8).toStdString();
+}
 
 std::string KeyOf(const Screen &s)
 {
@@ -106,6 +148,34 @@ Screen *FindScreen(const std::string &id)
 			return &s;
 	}
 	return nullptr;
+}
+
+Group *FindGroup(const std::string &id)
+{
+	for (Group &g : room.groups) {
+		if (g.id == id)
+			return &g;
+	}
+	return nullptr;
+}
+
+Mirror *FindMirror(const std::string &id)
+{
+	for (Mirror &m : room.mirrors) {
+		if (m.id == id)
+			return &m;
+	}
+	return nullptr;
+}
+
+std::vector<Screen *> Members(const std::string &groupId)
+{
+	std::vector<Screen *> list;
+	for (Screen &s : room.screens) {
+		if (!groupId.empty() && s.group == groupId)
+			list.push_back(&s);
+	}
+	return list;
 }
 
 QString RoomName()
@@ -125,6 +195,41 @@ QString KindName(Kind kind)
 	}
 }
 
+QString SourceName(const std::string &id)
+{
+	if (const Screen *s = FindScreen(id))
+		return QString::fromStdString(s->name);
+	if (const Group *g = FindGroup(id))
+		return QString::fromStdString(g->name);
+	return QString();
+}
+
+/* Groupe réduit à moins de deux écrans : dissous. Copies sans source :
+ * supprimées. */
+void Tidy()
+{
+	for (auto it = room.groups.begin(); it != room.groups.end();) {
+		std::vector<Screen *> members = Members(it->id);
+		if (members.size() >= 2) {
+			++it;
+			continue;
+		}
+		for (Screen *s : members) {
+			s->group.clear();
+			s->x = it->x;
+			s->y = it->y;
+			s->w = std::max(40.0, it->w);
+		}
+		it = room.groups.erase(it);
+	}
+	room.mirrors.erase(std::remove_if(room.mirrors.begin(), room.mirrors.end(),
+					  [](const Mirror &m) {
+						  const Screen *s = FindScreen(m.source);
+						  return !s && !FindGroup(m.source);
+					  }),
+			   room.mirrors.end());
+}
+
 /* ---------------------------------------------------------------- */
 /* Enregistrement                                                     */
 /* ---------------------------------------------------------------- */
@@ -142,11 +247,35 @@ QJsonObject RoomToJson()
 		o["x"] = s.x;
 		o["y"] = s.y;
 		o["w"] = s.w;
+		if (!s.group.empty())
+			o["group"] = QString::fromStdString(s.group);
 		screens.append(o);
+	}
+	QJsonArray groups;
+	for (const Group &g : room.groups) {
+		QJsonObject o;
+		o["id"] = QString::fromStdString(g.id);
+		o["name"] = QString::fromStdString(g.name);
+		o["x"] = g.x;
+		o["y"] = g.y;
+		o["w"] = g.w;
+		groups.append(o);
+	}
+	QJsonArray mirrors;
+	for (const Mirror &m : room.mirrors) {
+		QJsonObject o;
+		o["id"] = QString::fromStdString(m.id);
+		o["source"] = QString::fromStdString(m.source);
+		o["x"] = m.x;
+		o["y"] = m.y;
+		o["w"] = m.w;
+		mirrors.append(o);
 	}
 	QJsonObject r;
 	r["name"] = QString::fromStdString(room.name);
 	r["screens"] = screens;
+	r["groups"] = groups;
+	r["mirrors"] = mirrors;
 	return r;
 }
 
@@ -167,7 +296,32 @@ Room RoomFromJson(const QJsonObject &r)
 		s.x = o["x"].toDouble(80.0);
 		s.y = o["y"].toDouble(80.0);
 		s.w = std::max(40.0, o["w"].toDouble(480.0));
+		s.group = o["group"].toString().toStdString();
 		result.screens.push_back(s);
+	}
+	for (const QJsonValue v : r["groups"].toArray()) {
+		const QJsonObject o = v.toObject();
+		Group g;
+		g.id = o["id"].toString().toStdString();
+		if (g.id.empty())
+			continue;
+		g.name = o["name"].toString().toStdString();
+		g.x = o["x"].toDouble(80.0);
+		g.y = o["y"].toDouble(80.0);
+		g.w = std::max(40.0, o["w"].toDouble(960.0));
+		result.groups.push_back(g);
+	}
+	for (const QJsonValue v : r["mirrors"].toArray()) {
+		const QJsonObject o = v.toObject();
+		Mirror m;
+		m.id = o["id"].toString().toStdString();
+		m.source = o["source"].toString().toStdString();
+		if (m.id.empty() || m.source.empty())
+			continue;
+		m.x = o["x"].toDouble(120.0);
+		m.y = o["y"].toDouble(120.0);
+		m.w = std::max(40.0, o["w"].toDouble(360.0));
+		result.mirrors.push_back(m);
 	}
 	return result;
 }
@@ -195,13 +349,14 @@ void SaveRoom()
 
 void NotifyChanged()
 {
+	Tidy();
 	SaveRoom();
 	if (changedCallback)
 		changedCallback();
 }
 
 /* ---------------------------------------------------------------- */
-/* Boîte « écran virtuel »                                            */
+/* Boîtes                                                             */
 /* ---------------------------------------------------------------- */
 
 bool EditScreen(QWidget *parent, Screen &s)
@@ -245,21 +400,150 @@ bool EditScreen(QWidget *parent, Screen &s)
 	return true;
 }
 
+bool EditName(QWidget *parent, std::string &name)
+{
+	bool ok = false;
+	const QString text = QInputDialog::getText(parent, Tr("MDS.SimRename"), Tr("MDS.Name"), QLineEdit::Normal,
+						   QString::fromStdString(name), &ok)
+				     .trimmed();
+	if (!ok || text.isEmpty())
+		return false;
+	name = text.toStdString();
+	return true;
+}
+
 /* ---------------------------------------------------------------- */
-/* Un écran virtuel dans la vue salle                                 */
+/* Une case de la salle : un écran, un groupe d'écrans joints, ou une  */
+/* copie de l'un ou de l'autre                                         */
 /* ---------------------------------------------------------------- */
+
+enum class TileKind { Screen, Group, Mirror };
+
+/* Un écran dans la case, en unités de son canevas. */
+struct Part {
+	std::string screen;
+	double x = 0.0, y = 0.0, w = 1920.0, h = 1080.0;
+	uint32_t nativeW = 1920, nativeH = 1080;
+};
+
+/* Écrans affichés par une case, et s'ils se superposent (groupe). */
+std::vector<std::string> ContentOf(TileKind kind, const std::string &id, bool &composite)
+{
+	composite = false;
+	std::string source = id;
+	if (kind == TileKind::Mirror) {
+		const Mirror *m = FindMirror(id);
+		if (!m)
+			return {};
+		source = m->source;
+	}
+	if (const Group *g = FindGroup(source)) {
+		composite = true;
+		std::vector<std::string> ids;
+		for (const Screen *s : Members(g->id))
+			ids.push_back(s->id);
+		return ids;
+	}
+	if (FindScreen(source))
+		return {source};
+	return {};
+}
+
+/* Placement des écrans d'un groupe : si tous montrent des sorties de la
+ * même destination blendée, à leur place dans son layout (les
+ * recouvrements sont ceux du blending) ; sinon côte à côte. */
+std::vector<Part> LayoutParts(const std::vector<std::string> &ids, bool composite, double &canvasW, double &canvasH)
+{
+	std::vector<Part> parts;
+	for (const std::string &id : ids) {
+		const Screen *s = FindScreen(id);
+		if (!s)
+			continue;
+		Part p;
+		p.screen = id;
+		p.nativeW = s->width;
+		p.nativeH = s->height;
+		p.w = s->width;
+		p.h = s->height;
+		parts.push_back(p);
+	}
+	canvasW = 1920.0;
+	canvasH = 1080.0;
+	if (parts.empty())
+		return parts;
+	if (!composite || parts.size() == 1) {
+		canvasW = parts[0].w;
+		canvasH = parts[0].h;
+		return parts;
+	}
+
+	bool blended = true;
+	Destination *common = nullptr;
+	std::vector<BlendOutput> regions;
+	{
+		std::lock_guard<std::mutex> lock(assignMutex);
+		for (const Part &p : parts) {
+			auto it = assigns.find(p.screen);
+			if (it == assigns.end() || !it->second.dest || it->second.index < 0 ||
+			    (common && it->second.dest != common)) {
+				blended = false;
+				break;
+			}
+			common = it->second.dest;
+			const BlendConfig config = common->Blend();
+			if (size_t(it->second.index) >= config.outputs.size()) {
+				blended = false;
+				break;
+			}
+			regions.push_back(config.outputs[size_t(it->second.index)]);
+		}
+	}
+
+	if (blended) {
+		double minX = 1e12, minY = 1e12, maxX = -1e12, maxY = -1e12;
+		for (const BlendOutput &o : regions) {
+			minX = std::min(minX, o.x);
+			minY = std::min(minY, o.y);
+			maxX = std::max(maxX, o.x + o.w);
+			maxY = std::max(maxY, o.y + o.h);
+		}
+		for (size_t i = 0; i < parts.size(); i++) {
+			parts[i].x = regions[i].x - minX;
+			parts[i].y = regions[i].y - minY;
+			parts[i].w = std::max(1.0, regions[i].w);
+			parts[i].h = std::max(1.0, regions[i].h);
+		}
+		canvasW = std::max(1.0, maxX - minX);
+		canvasH = std::max(1.0, maxY - minY);
+		return parts;
+	}
+
+	double x = 0.0;
+	double h = 0.0;
+	for (Part &p : parts) {
+		p.x = x;
+		p.y = 0.0;
+		x += p.w;
+		h = std::max(h, p.h);
+	}
+	canvasW = x;
+	canvasH = h;
+	return parts;
+}
 
 class RoomView;
 
-class ScreenTile : public QFrame {
+class RoomTile : public QFrame {
 public:
-	ScreenTile(const std::string &screenId, RoomView *view);
-	~ScreenTile() override;
+	RoomTile(TileKind kind, const std::string &id, RoomView *view);
+	~RoomTile() override;
 
+	TileKind Type() const { return kind; }
 	const std::string &Id() const { return id; }
-	void Refresh();
-	void SetOutput(Destination *dest, int index);
-	bool Shows(Destination *dest);
+	double Aspect() const { return aspect; }
+	bool Geometry(double *&x, double *&y, double *&w);
+	/* Textes et placement des écrans ; true si les proportions changent. */
+	bool Refresh();
 
 protected:
 	void mousePressEvent(QMouseEvent *event) override;
@@ -270,19 +554,27 @@ protected:
 
 private:
 	static void DrawCb(void *data, uint32_t cx, uint32_t cy);
+	void Draw(uint32_t cx, uint32_t cy);
+	void DrawPart(const Part &part, const Assign &a, uint32_t cx, uint32_t cy);
 
+	TileKind kind;
 	std::string id;
 	RoomView *view;
 	QLabel *title = nullptr;
 	QLabel *status = nullptr;
 	OBSQTDisplay *display = nullptr;
+	double aspect = 16.0 / 9.0;
 
+	/* Partagé avec le rendu. */
 	std::mutex mutex;
-	Destination *dest = nullptr;
-	int outputIndex = -1;
-	std::unique_ptr<BlendRenderer> blend;
-	std::atomic<uint32_t> nativeW{1920};
-	std::atomic<uint32_t> nativeH{1080};
+	std::vector<Part> parts;
+	double canvasW = 1920.0;
+	double canvasH = 1080.0;
+	bool composite = false;
+
+	/* Ressources du rendu (fil graphique). */
+	std::map<std::string, std::unique_ptr<BlendRenderer>> renderers;
+	std::map<std::string, gs_texrender_t *> textures;
 
 	enum class Drag { None, Move, Resize };
 	Drag drag = Drag::None;
@@ -300,33 +592,49 @@ public:
 
 	void Rebuild();
 	void Relayout();
+	void RefreshTiles();
 	double Scale() const { return scale; }
-	ScreenTile *Tile(const std::string &id);
-	std::vector<ScreenTile *> Tiles() const { return tiles; }
-	void Edit(const std::string &id);
-	void Remove(const std::string &id);
+
+	/* Actions des menus. */
+	void EditScreenOf(const std::string &screenId);
+	void RemoveScreen(const std::string &screenId);
+	void Duplicate(const std::string &sourceId, double x, double y, double w);
+	void Join(const std::string &screenId, const std::string &target);
+	void TakeOut(const std::string &screenId);
+	void Separate(const std::string &groupId);
+	void RenameGroup(const std::string &groupId);
+	void RemoveMirror(const std::string &mirrorId);
 
 protected:
 	void paintEvent(QPaintEvent *) override;
 	void resizeEvent(QResizeEvent *) override { Relayout(); }
 
 private:
-	std::vector<ScreenTile *> tiles;
+	RoomTile *Find(TileKind kind, const std::string &id);
+	std::vector<RoomTile *> tiles;
 	double scale = 1.0;
 	QPointF origin;
 };
 
-ScreenTile::ScreenTile(const std::string &screenId, RoomView *roomView) : QFrame(roomView), id(screenId), view(roomView)
+RoomTile::RoomTile(TileKind tileKind, const std::string &tileId, RoomView *roomView)
+	: QFrame(roomView),
+	  kind(tileKind),
+	  id(tileId),
+	  view(roomView)
 {
 	setObjectName("simTile");
-	setStyleSheet("#simTile { background: #111317; border: 1px solid #4a4f5a; }");
+	const char *border = kind == TileKind::Group ? "#17a866" : kind == TileKind::Mirror ? "#8c92a3" : "#4a4f5a";
+	setStyleSheet(QString("#simTile { background: #111317; border: 1px %1 %2; }")
+			      .arg(kind == TileKind::Mirror ? "dashed" : "solid")
+			      .arg(border));
 	auto *layout = new QVBoxLayout(this);
 	layout->setContentsMargins(1, 0, 1, 1);
 	layout->setSpacing(0);
 
 	auto *header = new QWidget(this);
 	header->setFixedHeight(HEADER_H);
-	header->setStyleSheet("background: #262a33; border: none;");
+	header->setStyleSheet(kind == TileKind::Group ? "background: #1d3a2c; border: none;"
+						      : "background: #262a33; border: none;");
 	auto *row = new QHBoxLayout(header);
 	row->setContentsMargins(6, 0, 4, 0);
 	row->setSpacing(6);
@@ -336,7 +644,6 @@ ScreenTile::ScreenTile(const std::string &screenId, RoomView *roomView) : QFrame
 	status->setStyleSheet("color: #8c92a3; border: none;");
 	auto *grip = new QLabel("◢", header);
 	grip->setStyleSheet("color: #8c92a3; border: none;");
-	grip->setCursor(Qt::SizeFDiagCursor);
 	row->addWidget(title);
 	row->addStretch(1);
 	row->addWidget(status);
@@ -356,101 +663,200 @@ ScreenTile::ScreenTile(const std::string &screenId, RoomView *roomView) : QFrame
 	Refresh();
 }
 
-ScreenTile::~ScreenTile()
+RoomTile::~RoomTile()
 {
 	if (display && display->GetDisplay())
 		obs_display_remove_draw_callback(display->GetDisplay(), DrawCb, this);
-	std::unique_ptr<BlendRenderer> old;
-	{
-		std::lock_guard<std::mutex> lock(mutex);
-		old = std::move(blend);
-		dest = nullptr;
+	renderers.clear();
+	if (!textures.empty()) {
+		obs_enter_graphics();
+		for (auto &t : textures)
+			gs_texrender_destroy(t.second);
+		obs_leave_graphics();
+		textures.clear();
 	}
 }
 
-void ScreenTile::Refresh()
+bool RoomTile::Geometry(double *&x, double *&y, double *&w)
 {
-	const Screen *s = FindScreen(id);
-	if (!s)
-		return;
-	title->setText(QString("%1  ·  %2×%3").arg(QString::fromStdString(s->name)).arg(s->width).arg(s->height));
-	setToolTip(QString("%1 — %2").arg(QString::fromStdString(s->name)).arg(KindName(s->kind)));
-	nativeW = s->width;
-	nativeH = s->height;
-
-	QString text = Tr("MDS.SimNoSignal");
-	{
-		std::lock_guard<std::mutex> lock(mutex);
-		if (dest) {
-			text = QString::fromStdString(dest->Name());
-			if (outputIndex >= 0) {
-				const BlendConfig config = dest->Blend();
-				if (size_t(outputIndex) < config.outputs.size())
-					text += " — " +
-						QString::fromStdString(config.outputs[size_t(outputIndex)].name);
-			}
+	if (kind == TileKind::Screen) {
+		if (Screen *s = FindScreen(id)) {
+			x = &s->x;
+			y = &s->y;
+			w = &s->w;
+			return true;
 		}
+	} else if (kind == TileKind::Group) {
+		if (Group *g = FindGroup(id)) {
+			x = &g->x;
+			y = &g->y;
+			w = &g->w;
+			return true;
+		}
+	} else if (Mirror *m = FindMirror(id)) {
+		x = &m->x;
+		y = &m->y;
+		w = &m->w;
+		return true;
 	}
-	status->setText(text);
+	return false;
 }
 
-void ScreenTile::SetOutput(Destination *d, int index)
+QString AssignText(const std::string &screenId)
 {
-	/* Le rendu de blending est libéré hors du verrou : sa destruction
-	 * attend le contexte graphique, que le rendu tient en prenant ce
-	 * verrou. */
-	std::unique_ptr<BlendRenderer> old;
+	std::lock_guard<std::mutex> lock(assignMutex);
+	auto it = assigns.find(screenId);
+	if (it == assigns.end() || !it->second.dest)
+		return QString();
+	QString text = QString::fromStdString(it->second.dest->Name());
+	if (it->second.index >= 0) {
+		const BlendConfig config = it->second.dest->Blend();
+		if (size_t(it->second.index) < config.outputs.size())
+			text += " — " + QString::fromStdString(config.outputs[size_t(it->second.index)].name);
+	}
+	return text;
+}
+
+bool RoomTile::Refresh()
+{
+	bool isComposite = false;
+	const std::vector<std::string> ids = ContentOf(kind, id, isComposite);
+	double cw = 1920.0, ch = 1080.0;
+	std::vector<Part> newParts = LayoutParts(ids, isComposite, cw, ch);
+
+	/* Textes. */
+	QString name, info;
+	std::string source = id;
+	if (kind == TileKind::Mirror) {
+		if (const Mirror *m = FindMirror(id))
+			source = m->source;
+		name = "⧉ " + Tr("MDS.SimMirrorOf").arg(SourceName(source));
+	}
+	if (const Screen *s = FindScreen(source)) {
+		if (kind != TileKind::Mirror)
+			name = QString("%1  ·  %2×%3").arg(QString::fromStdString(s->name)).arg(s->width).arg(s->height);
+		info = AssignText(s->id);
+		if (info.isEmpty())
+			info = Tr("MDS.SimNoSignal");
+		setToolTip(QString("%1 — %2").arg(QString::fromStdString(s->name)).arg(KindName(s->kind)));
+	} else if (const Group *g = FindGroup(source)) {
+		if (kind != TileKind::Mirror)
+			name = QString::fromStdString(g->name);
+		QStringList names;
+		for (const Screen *m : Members(g->id))
+			names << QString::fromStdString(m->name);
+		info = names.join(" + ");
+		setToolTip(Tr("MDS.SimGroupTip"));
+	}
+	title->setText(name);
+	status->setText(info);
+
 	{
 		std::lock_guard<std::mutex> lock(mutex);
-		dest = d;
-		outputIndex = d ? index : -1;
-		if (d && index >= 0) {
-			if (!blend)
-				blend = std::make_unique<BlendRenderer>();
-		} else {
-			old = std::move(blend);
-		}
+		parts = std::move(newParts);
+		canvasW = cw;
+		canvasH = ch;
+		composite = isComposite;
 	}
-	old.reset();
-	Refresh();
+	const double newAspect = cw / std::max(1.0, ch);
+	const bool changed = std::abs(newAspect - aspect) > 1e-4;
+	aspect = newAspect;
+	return changed;
 }
 
-bool ScreenTile::Shows(Destination *d)
+void RoomTile::DrawCb(void *data, uint32_t cx, uint32_t cy)
 {
-	std::lock_guard<std::mutex> lock(mutex);
-	return dest && (!d || dest == d);
+	static_cast<RoomTile *>(data)->Draw(cx, cy);
 }
 
-void ScreenTile::DrawCb(void *data, uint32_t cx, uint32_t cy)
+/* Image d'un écran, à la taille (cx, cy) : comme un projecteur sur cet
+ * écran. */
+void RoomTile::DrawPart(const Part &part, const Assign &a, uint32_t cx, uint32_t cy)
 {
-	auto *tile = static_cast<ScreenTile *>(data);
-	std::lock_guard<std::mutex> lock(tile->mutex);
-	Destination *d = tile->dest;
+	Destination *d = a.dest;
 	if (!d || !d->Attached())
 		return;
-	if (tile->outputIndex >= 0 && tile->blend) {
-		tile->blend->Draw(d, size_t(tile->outputIndex), cx, cy, tile->nativeW, tile->nativeH);
+	if (a.index >= 0) {
+		std::unique_ptr<BlendRenderer> &r = renderers[part.screen];
+		if (!r)
+			r = std::make_unique<BlendRenderer>();
+		r->Draw(d, size_t(a.index), cx, cy, part.nativeW, part.nativeH);
 		return;
 	}
-	/* Comme un projecteur sur un écran de cette taille : l'image de la
-	 * destination, centrée et à l'échelle. */
 	DrawFitted(d->Width(), d->Height(), cx, cy, [d](float) { d->RenderProgram(); });
 }
 
-void ScreenTile::mousePressEvent(QMouseEvent *event)
+void RoomTile::Draw(uint32_t cx, uint32_t cy)
 {
-	if (event->button() != Qt::LeftButton) {
+	std::lock_guard<std::mutex> lock(mutex);
+	std::lock_guard<std::mutex> lockAssign(assignMutex);
+	if (parts.empty())
+		return;
+
+	if (!composite) {
+		auto it = assigns.find(parts[0].screen);
+		if (it != assigns.end())
+			DrawPart(parts[0], it->second, cx, cy);
+		return;
+	}
+
+	/* Groupe : chaque écran dans sa texture, puis additionnés à leur place
+	 * (les recouvrements des projecteurs s'éclairent deux fois). */
+	const double s = std::min(double(cx) / canvasW, double(cy) / canvasH);
+	std::vector<std::pair<const Part *, gs_texture_t *>> drawn;
+	for (const Part &p : parts) {
+		auto it = assigns.find(p.screen);
+		if (it == assigns.end() || !it->second.dest)
+			continue;
+		const uint32_t tw = uint32_t(std::max(16.0, std::round(p.w * s)));
+		const uint32_t th = uint32_t(std::max(16.0, std::round(p.h * s)));
+		gs_texrender_t *&tex = textures[p.screen];
+		if (!tex)
+			tex = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
+		gs_texrender_reset(tex);
+		if (gs_texrender_begin(tex, tw, th)) {
+			struct vec4 black;
+			vec4_set(&black, 0.0f, 0.0f, 0.0f, 1.0f);
+			gs_clear(GS_CLEAR_COLOR, &black, 0.0f, 0);
+			DrawPart(p, it->second, tw, th);
+			gs_texrender_end(tex);
+			if (gs_texture_t *t = gs_texrender_get_texture(tex))
+				drawn.emplace_back(&p, t);
+		}
+	}
+	if (drawn.empty())
+		return;
+
+	DrawFitted(uint32_t(std::lround(canvasW)), uint32_t(std::lround(canvasH)), cx, cy, [&](float) {
+		gs_effect_t *effect = obs_get_base_effect(OBS_EFFECT_DEFAULT);
+		gs_eparam_t *image = gs_effect_get_param_by_name(effect, "image");
+		gs_blend_state_push();
+		gs_enable_blending(true);
+		gs_blend_function(GS_BLEND_ONE, GS_BLEND_ONE);
+		for (const auto &[p, t] : drawn) {
+			gs_matrix_push();
+			gs_matrix_translate3f(float(p->x), float(p->y), 0.0f);
+			gs_effect_set_texture(image, t);
+			while (gs_effect_loop(effect, "Draw"))
+				gs_draw_sprite(t, 0, uint32_t(std::lround(p->w)), uint32_t(std::lround(p->h)));
+			gs_matrix_pop();
+		}
+		gs_blend_state_pop();
+	});
+}
+
+void RoomTile::mousePressEvent(QMouseEvent *event)
+{
+	double *x = nullptr, *y = nullptr, *w = nullptr;
+	if (event->button() != Qt::LeftButton || !Geometry(x, y, w)) {
 		QFrame::mousePressEvent(event);
 		return;
 	}
-	const Screen *s = FindScreen(id);
-	if (!s)
-		return;
 	raise();
 	pressGlobal = event->globalPosition();
-	startX = s->x;
-	startY = s->y;
-	startW = s->w;
+	startX = *x;
+	startY = *y;
+	startW = *w;
 	const QPointF p = event->position();
 	const bool onGrip = (p.y() < HEADER_H && p.x() > width() - 24) ||
 			    (p.x() > width() - 18 && p.y() > height() - 18);
@@ -459,10 +865,10 @@ void ScreenTile::mousePressEvent(QMouseEvent *event)
 	event->accept();
 }
 
-void ScreenTile::mouseMoveEvent(QMouseEvent *event)
+void RoomTile::mouseMoveEvent(QMouseEvent *event)
 {
-	Screen *s = FindScreen(id);
-	if (!s || drag == Drag::None)
+	double *x = nullptr, *y = nullptr, *w = nullptr;
+	if (drag == Drag::None || !Geometry(x, y, w))
 		return;
 	const double scale = std::max(0.01, view->Scale());
 	const QPointF delta = (event->globalPosition() - pressGlobal) / scale;
@@ -471,19 +877,17 @@ void ScreenTile::mouseMoveEvent(QMouseEvent *event)
 		return std::round(v / 10.0) * 10.0;
 	};
 	if (drag == Drag::Move) {
-		s->x = std::clamp(snap(startX + delta.x()), -s->w + 40.0, ROOM_W - 40.0);
-		s->y = std::clamp(snap(startY + delta.y()), 0.0, ROOM_H - 40.0);
+		*x = std::clamp(snap(startX + delta.x()), -*w + 40.0, ROOM_W - 40.0);
+		*y = std::clamp(snap(startY + delta.y()), 0.0, ROOM_H - 40.0);
 	} else {
-		/* La largeur suit la poignée, la hauteur suit les proportions de
-		 * l'écran. */
-		s->w = std::clamp(snap(startW + std::max(delta.x(), delta.y() * double(s->width) / s->height)), 40.0,
-				  ROOM_W);
+		/* La largeur suit la poignée, la hauteur suit les proportions. */
+		*w = std::clamp(snap(startW + std::max(delta.x(), delta.y() * aspect)), 40.0, ROOM_W);
 	}
 	view->Relayout();
 	event->accept();
 }
 
-void ScreenTile::mouseReleaseEvent(QMouseEvent *event)
+void RoomTile::mouseReleaseEvent(QMouseEvent *event)
 {
 	if (drag != Drag::None) {
 		drag = Drag::None;
@@ -493,21 +897,72 @@ void ScreenTile::mouseReleaseEvent(QMouseEvent *event)
 	event->accept();
 }
 
-void ScreenTile::mouseDoubleClickEvent(QMouseEvent *event)
+void RoomTile::mouseDoubleClickEvent(QMouseEvent *event)
 {
-	view->Edit(id);
+	if (kind == TileKind::Screen)
+		view->EditScreenOf(id);
+	else if (kind == TileKind::Group)
+		view->RenameGroup(id);
 	event->accept();
 }
 
-void ScreenTile::contextMenuEvent(QContextMenuEvent *event)
+void RoomTile::contextMenuEvent(QContextMenuEvent *event)
 {
 	QMenu menu(this);
-	const std::string screenId = id;
-	RoomView *roomView = view;
-	QObject::connect(menu.addAction(Tr("MDS.SimEdit")), &QAction::triggered, roomView,
-			 [roomView, screenId]() { roomView->Edit(screenId); });
-	QObject::connect(menu.addAction(Tr("MDS.SimRemove")), &QAction::triggered, roomView,
-			 [roomView, screenId]() { roomView->Remove(screenId); });
+	RoomView *v = view;
+	const std::string tileId = id;
+	double *x = nullptr, *y = nullptr, *w = nullptr;
+	const bool geo = Geometry(x, y, w);
+	const double nx = geo ? *x + 40.0 : 120.0;
+	const double ny = geo ? *y + 40.0 : 120.0;
+	const double nw = geo ? std::min(*w, 480.0) : 360.0;
+
+	auto add = [&](QMenu *m, const QString &text, std::function<void()> fn) {
+		QObject::connect(m->addAction(text), &QAction::triggered, v, std::move(fn));
+	};
+
+	if (kind == TileKind::Screen) {
+		add(&menu, Tr("MDS.SimEdit"), [v, tileId]() { v->EditScreenOf(tileId); });
+		add(&menu, Tr("MDS.SimDuplicate"), [v, tileId, nx, ny, nw]() { v->Duplicate(tileId, nx, ny, nw); });
+		QMenu *join = menu.addMenu(Tr("MDS.SimJoin"));
+		for (const Screen &s : room.screens) {
+			if (s.id != tileId && s.group.empty()) {
+				const std::string target = s.id;
+				add(join, QString::fromStdString(s.name),
+				    [v, tileId, target]() { v->Join(tileId, target); });
+			}
+		}
+		for (const Group &g : room.groups) {
+			const std::string target = g.id;
+			add(join, QString::fromStdString(g.name), [v, tileId, target]() { v->Join(tileId, target); });
+		}
+		join->setEnabled(!join->isEmpty());
+		menu.addSeparator();
+		add(&menu, Tr("MDS.SimRemove"), [v, tileId]() { v->RemoveScreen(tileId); });
+	} else if (kind == TileKind::Group) {
+		add(&menu, Tr("MDS.SimRename"), [v, tileId]() { v->RenameGroup(tileId); });
+		add(&menu, Tr("MDS.SimDuplicate"), [v, tileId, nx, ny, nw]() { v->Duplicate(tileId, nx, ny, nw); });
+		QMenu *addTo = menu.addMenu(Tr("MDS.SimGroupAdd"));
+		for (const Screen &s : room.screens) {
+			if (s.group.empty()) {
+				const std::string screenId = s.id;
+				add(addTo, QString::fromStdString(s.name),
+				    [v, screenId, tileId]() { v->Join(screenId, tileId); });
+			}
+		}
+		addTo->setEnabled(!addTo->isEmpty());
+		QMenu *edit = menu.addMenu(Tr("MDS.SimGroupEdit"));
+		QMenu *out = menu.addMenu(Tr("MDS.SimGroupTakeOut"));
+		for (const Screen *s : Members(tileId)) {
+			const std::string screenId = s->id;
+			add(edit, QString::fromStdString(s->name), [v, screenId]() { v->EditScreenOf(screenId); });
+			add(out, QString::fromStdString(s->name), [v, screenId]() { v->TakeOut(screenId); });
+		}
+		menu.addSeparator();
+		add(&menu, Tr("MDS.SimSeparate"), [v, tileId]() { v->Separate(tileId); });
+	} else {
+		add(&menu, Tr("MDS.SimRemoveMirror"), [v, tileId]() { v->RemoveMirror(tileId); });
+	}
 	menu.exec(event->globalPos());
 }
 
@@ -515,10 +970,10 @@ void ScreenTile::contextMenuEvent(QContextMenuEvent *event)
 /* Vue salle                                                          */
 /* ---------------------------------------------------------------- */
 
-ScreenTile *RoomView::Tile(const std::string &id)
+RoomTile *RoomView::Find(TileKind kind, const std::string &id)
 {
-	for (ScreenTile *t : tiles) {
-		if (t->Id() == id)
+	for (RoomTile *t : tiles) {
+		if (t->Type() == kind && t->Id() == id)
 			return t;
 	}
 	return nullptr;
@@ -526,26 +981,49 @@ ScreenTile *RoomView::Tile(const std::string &id)
 
 void RoomView::Rebuild()
 {
-	/* Cases des écrans retirés : supprimées ; nouvelles : créées. */
+	Tidy();
+	/* Cases voulues : écrans hors groupe, groupes, copies. */
+	std::vector<std::pair<TileKind, std::string>> wanted;
+	for (const Screen &s : room.screens) {
+		if (s.group.empty())
+			wanted.emplace_back(TileKind::Screen, s.id);
+	}
+	for (const Group &g : room.groups)
+		wanted.emplace_back(TileKind::Group, g.id);
+	for (const Mirror &m : room.mirrors)
+		wanted.emplace_back(TileKind::Mirror, m.id);
+
 	for (auto it = tiles.begin(); it != tiles.end();) {
-		if (!FindScreen((*it)->Id())) {
+		const bool keep = std::any_of(wanted.begin(), wanted.end(), [&](const auto &w) {
+			return w.first == (*it)->Type() && w.second == (*it)->Id();
+		});
+		if (!keep) {
 			delete *it;
 			it = tiles.erase(it);
 		} else {
 			++it;
 		}
 	}
-	for (const Screen &s : room.screens) {
-		if (!Tile(s.id)) {
-			auto *tile = new ScreenTile(s.id, this);
+	for (const auto &[kind, id] : wanted) {
+		if (!Find(kind, id)) {
+			auto *tile = new RoomTile(kind, id, this);
 			tiles.push_back(tile);
 			tile->show();
 		}
 	}
-	for (ScreenTile *t : tiles)
+	/* Copies au-dessus. */
+	for (RoomTile *t : tiles) {
+		if (t->Type() == TileKind::Mirror)
+			t->raise();
+	}
+	RefreshTiles();
+}
+
+void RoomView::RefreshTiles()
+{
+	for (RoomTile *t : tiles)
 		t->Refresh();
 	Relayout();
-	update();
 }
 
 void RoomView::Relayout()
@@ -553,14 +1031,14 @@ void RoomView::Relayout()
 	const double margin = 16.0;
 	scale = std::max(0.05, std::min((width() - 2 * margin) / ROOM_W, (height() - 2 * margin) / ROOM_H));
 	origin = QPointF((width() - ROOM_W * scale) / 2.0, (height() - ROOM_H * scale) / 2.0);
-	for (ScreenTile *t : tiles) {
-		const Screen *s = FindScreen(t->Id());
-		if (!s)
+	for (RoomTile *t : tiles) {
+		double *x = nullptr, *y = nullptr, *w = nullptr;
+		if (!t->Geometry(x, y, w))
 			continue;
-		const double w = s->w * scale;
-		const double h = w * double(s->height) / double(s->width) + HEADER_H;
-		t->setGeometry(int(std::lround(origin.x() + s->x * scale)), int(std::lround(origin.y() + s->y * scale)),
-			       std::max(60, int(std::lround(w))), int(std::lround(h)));
+		const double pw = *w * scale;
+		const double ph = pw / std::max(0.01, t->Aspect()) + HEADER_H;
+		t->setGeometry(int(std::lround(origin.x() + *x * scale)), int(std::lround(origin.y() + *y * scale)),
+			       std::max(60, int(std::lround(pw))), int(std::lround(ph)));
 	}
 	update();
 }
@@ -584,36 +1062,152 @@ void RoomView::paintEvent(QPaintEvent *)
 	}
 }
 
-void RoomView::Edit(const std::string &id)
+void RoomView::EditScreenOf(const std::string &screenId)
 {
-	Screen *s = FindScreen(id);
+	Screen *s = FindScreen(screenId);
 	if (!s)
 		return;
 	Screen edited = *s;
-	if (!EditScreen(this, edited))
-		return;
-	if ((s = FindScreen(id)) == nullptr)
+	if (!EditScreen(this, edited) || !(s = FindScreen(screenId)))
 		return;
 	*s = edited;
 	Rebuild();
 	NotifyChanged();
 }
 
-void RoomView::Remove(const std::string &id)
+void RoomView::RemoveScreen(const std::string &screenId)
 {
-	Screen *s = FindScreen(id);
+	Screen *s = FindScreen(screenId);
 	if (!s)
 		return;
 	if (QMessageBox::question(this, Tr("MDS.Simulator"),
 				  Tr("MDS.SimRemoveConfirm").arg(QString::fromStdString(s->name))) != QMessageBox::Yes)
 		return;
-	if (ScreenTile *t = Tile(id))
-		t->SetOutput(nullptr, -1);
+	{
+		std::lock_guard<std::mutex> lock(assignMutex);
+		assigns.erase(screenId);
+	}
 	room.screens.erase(std::remove_if(room.screens.begin(), room.screens.end(),
-					  [&](const Screen &x) { return x.id == id; }),
+					  [&](const Screen &x) { return x.id == screenId; }),
 			   room.screens.end());
-	Rebuild();
 	NotifyChanged();
+	Rebuild();
+}
+
+void RoomView::Duplicate(const std::string &sourceId, double x, double y, double w)
+{
+	Mirror m;
+	m.id = NewId();
+	m.source = sourceId;
+	m.x = x;
+	m.y = y;
+	m.w = w;
+	room.mirrors.push_back(m);
+	NotifyChanged();
+	Rebuild();
+}
+
+void RoomView::Join(const std::string &screenId, const std::string &target)
+{
+	Screen *a = FindScreen(screenId);
+	if (!a)
+		return;
+	if (Group *g = FindGroup(target)) {
+		a->group = g->id;
+	} else if (Screen *b = FindScreen(target)) {
+		Group g;
+		g.id = NewId();
+		g.name = a->name + " + " + b->name;
+		g.x = std::min(a->x, b->x);
+		g.y = std::min(a->y, b->y);
+		g.w = a->w + b->w;
+		a->group = g.id;
+		b->group = g.id;
+		/* Ordre du groupe (côte à côte) : l'écran choisi puis l'autre. */
+		const Screen moved = *a;
+		room.screens.erase(std::remove_if(room.screens.begin(), room.screens.end(),
+						  [&](const Screen &x) { return x.id == screenId; }),
+				   room.screens.end());
+		auto it = std::find_if(room.screens.begin(), room.screens.end(),
+				       [&](const Screen &x) { return x.id == target; });
+		room.screens.insert(it, moved);
+		room.groups.push_back(g);
+	} else {
+		return;
+	}
+	/* Une copie de l'écran devient une copie du groupe. */
+	if (const Screen *s = FindScreen(screenId)) {
+		for (Mirror &m : room.mirrors) {
+			if (m.source == screenId)
+				m.source = s->group;
+		}
+	}
+	NotifyChanged();
+	Rebuild();
+}
+
+void RoomView::TakeOut(const std::string &screenId)
+{
+	Screen *s = FindScreen(screenId);
+	if (!s)
+		return;
+	if (const Group *g = FindGroup(s->group)) {
+		s->x = std::min(g->x + g->w + 20.0, ROOM_W - 200.0);
+		s->y = g->y;
+		s->w = std::max(120.0, g->w / 2.0);
+	}
+	s->group.clear();
+	NotifyChanged();
+	Rebuild();
+}
+
+void RoomView::Separate(const std::string &groupId)
+{
+	const Group *g = FindGroup(groupId);
+	if (!g)
+		return;
+	const std::vector<Screen *> members = Members(groupId);
+	double total = 0.0;
+	for (const Screen *s : members)
+		total += s->width;
+	double x = g->x;
+	for (Screen *s : members) {
+		s->w = std::max(40.0, g->w * s->width / std::max(1.0, total));
+		s->x = x;
+		s->y = g->y;
+		x += s->w + 10.0;
+		s->group.clear();
+	}
+	room.mirrors.erase(std::remove_if(room.mirrors.begin(), room.mirrors.end(),
+					  [&](const Mirror &m) { return m.source == groupId; }),
+			   room.mirrors.end());
+	room.groups.erase(std::remove_if(room.groups.begin(), room.groups.end(),
+					 [&](const Group &x) { return x.id == groupId; }),
+			  room.groups.end());
+	NotifyChanged();
+	Rebuild();
+}
+
+void RoomView::RenameGroup(const std::string &groupId)
+{
+	Group *g = FindGroup(groupId);
+	if (!g)
+		return;
+	std::string name = g->name;
+	if (!EditName(this, name) || !(g = FindGroup(groupId)))
+		return;
+	g->name = name;
+	NotifyChanged();
+	RefreshTiles();
+}
+
+void RoomView::RemoveMirror(const std::string &mirrorId)
+{
+	room.mirrors.erase(std::remove_if(room.mirrors.begin(), room.mirrors.end(),
+					  [&](const Mirror &m) { return m.id == mirrorId; }),
+			   room.mirrors.end());
+	NotifyChanged();
+	Rebuild();
 }
 
 /* ---------------------------------------------------------------- */
@@ -650,6 +1244,16 @@ public:
 		connect(add, &QPushButton::clicked, this, [this]() { AddScreen(); });
 		connect(import, &QPushButton::clicked, this, [this]() { ImportConfig(); });
 		connect(exportButton, &QPushButton::clicked, this, [this]() { ExportConfig(); });
+
+		/* Textes et placement des groupes suivent les destinations (noms,
+		 * layout du blending modifié dans son éditeur). */
+		auto *timer = new QTimer(this);
+		connect(timer, &QTimer::timeout, this, [this]() {
+			if (isVisible())
+				view->RefreshTiles();
+		});
+		timer->start(1000);
+
 		RefreshTitle();
 		view->Rebuild();
 	}
@@ -660,7 +1264,7 @@ public:
 	void AddScreen()
 	{
 		Screen s;
-		s.id = QUuid::createUuid().toString(QUuid::WithoutBraces).left(8).toStdString();
+		s.id = NewId();
 		s.name = Tr("MDS.SimScreenName").arg(room.screens.size() + 1).toStdString();
 		const int n = int(room.screens.size() % 6);
 		s.x = 80.0 + n * 60.0;
@@ -668,8 +1272,8 @@ public:
 		if (!EditScreen(this, s))
 			return;
 		room.screens.push_back(s);
-		view->Rebuild();
 		NotifyChanged();
+		view->Rebuild();
 	}
 
 	void ExportConfig();
@@ -686,6 +1290,12 @@ SimulatorWindow *Window(bool create)
 	if (!window && create)
 		window = new SimulatorWindow();
 	return window;
+}
+
+void RefreshWindow()
+{
+	if (window)
+		window->View()->RefreshTiles();
 }
 
 /* ---------------------------------------------------------------- */
@@ -1051,31 +1661,39 @@ void OpenOutput(Destination *dest, int outputIndex, const std::string &key)
 {
 	if (!dest || !IsSimScreen(key))
 		return;
-	SimulatorWindow *w = Window(true);
 	const std::string id = key.substr(std::string(PREFIX).size());
-	/* Un seul contenu par écran virtuel : il remplace le précédent. */
-	if (ScreenTile *t = w->View()->Tile(id))
-		t->SetOutput(dest, outputIndex);
+	if (!FindScreen(id))
+		return;
+	{
+		/* Un seul contenu par écran virtuel : il remplace le précédent. */
+		std::lock_guard<std::mutex> lock(assignMutex);
+		assigns[id] = Assign{dest, outputIndex};
+	}
+	SimulatorWindow *w = Window(true);
+	w->View()->RefreshTiles();
 	if (!w->isVisible())
 		ShowWindow();
 }
 
 void CloseOutputs(Destination *dest)
 {
-	if (!window)
-		return;
-	for (ScreenTile *t : window->View()->Tiles()) {
-		if (t->Shows(dest))
-			t->SetOutput(nullptr, -1);
+	{
+		std::lock_guard<std::mutex> lock(assignMutex);
+		for (auto it = assigns.begin(); it != assigns.end();) {
+			if (!dest || it->second.dest == dest)
+				it = assigns.erase(it);
+			else
+				++it;
+		}
 	}
+	RefreshWindow();
 }
 
 bool HasOutput(Destination *dest)
 {
-	if (!window)
-		return false;
-	for (ScreenTile *t : window->View()->Tiles()) {
-		if (t->Shows(dest))
+	std::lock_guard<std::mutex> lock(assignMutex);
+	for (const auto &a : assigns) {
+		if (a.second.dest && (!dest || a.second.dest == dest))
 			return true;
 	}
 	return false;
@@ -1094,15 +1712,18 @@ void Load()
 		if (doc.isObject())
 			room = RoomFromJson(doc.object());
 	}
+	Tidy();
 }
 
 void Shutdown()
 {
 	changedCallback = nullptr;
-	if (window) {
-		CloseOutputs(nullptr);
-		delete window;
+	{
+		std::lock_guard<std::mutex> lock(assignMutex);
+		assigns.clear();
 	}
+	if (window)
+		delete window;
 }
 
 } // namespace Simulator
