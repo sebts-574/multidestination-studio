@@ -227,6 +227,15 @@ void GoCue(obs_data_t *request, obs_data_t *response, void *)
 	});
 }
 
+/* GO de l'opérateur, comme la barre espace du studio. */
+void GoNextCue(obs_data_t *, obs_data_t *response, void *)
+{
+	OnUi([response]() {
+		obs_data_set_bool(response, "done", CueEngine::Get().GoNext());
+		Ok(response);
+	});
+}
+
 void StopCue(obs_data_t *, obs_data_t *response, void *)
 {
 	OnUi([response]() {
@@ -461,6 +470,7 @@ void RemoteControl::Register()
 		{"SetPreviewCue", SetPreviewCue},
 		{"GoCue", GoCue},
 		{"StopCue", StopCue},
+		{"GoNextCue", GoNextCue},
 		{"SetAfterTransition", SetAfterTransition},
 		{"SetDestinationsShown", SetDestinationsShown},
 		{"CycleGroup", CycleGroup},

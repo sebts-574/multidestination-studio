@@ -17,6 +17,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 */
 
 #include "cues.hpp"
+#include "text.hpp"
 #include "manager.hpp"
 
 #include <obs-frontend-api.h>
@@ -205,6 +206,20 @@ void CueEngine::RunStep()
 			if (!cut)
 				busyMs = duration > 0 ? duration : obs_frontend_get_transition_duration();
 		}
+		/* Scène suivante sur GO : la cue attend l'opérateur, une fois la
+		 * transition finie (post-délai et fin du média ne servent pas). */
+		const Cue *current = Find(runningId);
+		const bool nextWaitsGo = current && size_t(runningStep + 1) < current->steps.size() &&
+					 current->steps[size_t(runningStep + 1)].waitGo;
+		if (nextWaitsGo) {
+			const int settle = busyMs > 0 ? busyMs + 60 : 0;
+			StartPhase(PhaseOnAir, settle);
+			Schedule(settle, [this]() {
+				StartPhase(PhaseWaitGo, 0);
+				emit stateChanged();
+			});
+			return;
+		}
 		/* « Fin du média » : la scène suivante part quand le média de la
 		 * scène est terminé (suivi dans Tick). */
 		if (step.nextOnMediaEnd && scene) {
@@ -223,6 +238,36 @@ void CueEngine::RunStep()
 		StartPhase(PhasePostWait, wait);
 		Schedule(wait, [this]() { Advance(); });
 	});
+}
+
+bool CueEngine::GoNext()
+{
+	if (WaitingGo()) {
+		obs_log(LOG_INFO, "cue : GO");
+		Advance();
+		return true;
+	}
+	if (Running())
+		return false;
+	if (!armedId.empty()) {
+		const std::string launched = armedId;
+		if (!Go(launched, false))
+			return false;
+		/* Comme une liste de cues : la suivante est prête pour le GO
+		 * suivant. */
+		for (size_t i = 0; i + 1 < cues.size(); i++) {
+			if (cues[i].id == launched) {
+				Arm(cues[i + 1].id);
+				break;
+			}
+		}
+		return true;
+	}
+	if (!cues.empty()) {
+		Arm(cues.front().id);
+		return true;
+	}
+	return false;
 }
 
 void CueEngine::Advance()
@@ -358,6 +403,8 @@ const char *CueEngine::PhaseName() const
 		return "post_wait";
 	case PhaseMedia:
 		return "media";
+	case PhaseWaitGo:
+		return "wait_go";
 	default:
 		return "";
 	}
@@ -394,6 +441,8 @@ QString CueEngine::StatusText() const
 		return QString("⏱ %1").arg(Clock(phaseLength - elapsed + 999));
 	case PhasePostWait:
 		return QString("● %1").arg(Clock(phaseLength - elapsed + 999));
+	case PhaseWaitGo:
+		return QString("⏸ %1").arg(Tr("MDS.CueWaitGo"));
 	case PhaseMedia: {
 		OBSSource src = OBSGetStrongRef(media);
 		if (!src)
@@ -469,6 +518,7 @@ void CueEngine::Save(obs_data_t *data) const
 			obs_data_set_string(st, "transition", s.transition.c_str());
 			obs_data_set_int(st, "duration", s.durationMs);
 			obs_data_set_bool(st, "next_on_media_end", s.nextOnMediaEnd);
+			obs_data_set_bool(st, "wait_go", s.waitGo);
 			obs_data_array_push_back(steps, st);
 		}
 		obs_data_set_array(item, "steps", steps);
@@ -500,6 +550,7 @@ void CueEngine::Load(obs_data_t *data)
 			s.transition = obs_data_get_string(st, "transition");
 			s.durationMs = int(obs_data_get_int(st, "duration"));
 			s.nextOnMediaEnd = obs_data_get_bool(st, "next_on_media_end");
+			s.waitGo = obs_data_get_bool(st, "wait_go");
 			c.steps.push_back(s);
 		}
 		cues.push_back(c);

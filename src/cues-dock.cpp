@@ -86,8 +86,9 @@ QString StepText(size_t index, const CueStep &step)
 				      : QString("%1 %2").arg(Tr("MDS.CuePostWaitShort")).arg(Seconds(step.postWaitMs));
 	/* Première scène : transition de ce qui lance la cue. */
 	const QString transition = index == 0 ? Tr("MDS.CueFirstTransitionShort") : TransitionLabel(step);
-	return QString("%1. %2   ·   %3 %4 · %5 · %6")
+	return QString("%1. %2%3   ·   %4 %5 · %6 · %7")
 		.arg(index + 1)
+		.arg(index > 0 && step.waitGo ? QString("[GO] ") : QString())
 		.arg(SceneNameOf(step.scene))
 		.arg(Tr("MDS.CuePreWaitShort"))
 		.arg(Seconds(step.preWaitMs))
@@ -97,7 +98,7 @@ QString StepText(size_t index, const CueStep &step)
 
 /* ---- Fenêtre d'édition d'une cue ---- */
 
-enum Column { COL_SCENE, COL_PRE, COL_TRANSITION, COL_DURATION, COL_MEDIA, COL_POST, COL_COUNT };
+enum Column { COL_SCENE, COL_START, COL_PRE, COL_TRANSITION, COL_DURATION, COL_MEDIA, COL_POST, COL_COUNT };
 
 QComboBox *SceneCombo(const std::string &current, QWidget *parent)
 {
@@ -179,7 +180,8 @@ public:
 		root->addLayout(form);
 
 		table = new QTableWidget(0, COL_COUNT, this);
-		table->setHorizontalHeaderLabels({Tr("MDS.CueScene"), Tr("MDS.CuePreWait"), Tr("MDS.CueTransition"),
+		table->setHorizontalHeaderLabels({Tr("MDS.CueScene"), Tr("MDS.CueStart"), Tr("MDS.CuePreWait"),
+						  Tr("MDS.CueTransition"),
 						  Tr("MDS.CueDuration"), Tr("MDS.CueMediaEnd"), Tr("MDS.CuePostWait")});
 		table->horizontalHeader()->setSectionResizeMode(COL_SCENE, QHeaderView::Stretch);
 		table->horizontalHeader()->setSectionResizeMode(COL_TRANSITION, QHeaderView::Stretch);
@@ -263,6 +265,8 @@ public:
 			s.durationMs = dur->isEnabled() ? dur->value() : 0;
 			s.nextOnMediaEnd = media && media->isChecked();
 			s.postWaitMs = int(post->value() * 1000.0 + 0.5);
+			auto *start = static_cast<QComboBox *>(table->cellWidget(r, COL_START));
+			s.waitGo = r > 0 && start && start->currentData().toString() == "go";
 			steps.push_back(s);
 		}
 		return steps;
@@ -277,6 +281,19 @@ private:
 			const CueStep &s = steps[i];
 			const int r = int(i);
 			table->setCellWidget(r, COL_SCENE, SceneCombo(s.scene, table));
+			/* Départ : à la suite de la scène précédente, ou sur GO (barre
+			 * espace). La première scène part avec la cue. */
+			auto *start = new QComboBox(table);
+			if (i == 0) {
+				start->addItem(Tr("MDS.CueStartLaunch"), QString("auto"));
+				start->setEnabled(false);
+			} else {
+				start->addItem(Tr("MDS.CueStartAuto"), QString("auto"));
+				start->addItem(Tr("MDS.CueStartGo"), QString("go"));
+				start->setCurrentIndex(s.waitGo ? 1 : 0);
+			}
+			start->setToolTip(Tr("MDS.CueStartTip"));
+			table->setCellWidget(r, COL_START, start);
 			table->setCellWidget(r, COL_PRE, SecondsSpin(s.preWaitMs, table));
 			QComboBox *tr = TransitionCombo(s.transition, table);
 			table->setCellWidget(r, COL_TRANSITION, tr);
@@ -314,6 +331,7 @@ private:
 			connect(media, &QCheckBox::toggled, post, [post](bool on) { post->setEnabled(!on); });
 			table->setCellWidget(r, COL_POST, post);
 		}
+		table->resizeColumnToContents(COL_START);
 		table->resizeColumnToContents(COL_PRE);
 		table->resizeColumnToContents(COL_DURATION);
 		table->resizeColumnToContents(COL_POST);
@@ -416,6 +434,11 @@ CuesPanel::CuesPanel(QWidget *parent) : QWidget(parent)
 		if (!id.empty())
 			CueEngine::Get().Go(id, false);
 	});
+	DockStyle::AddAction(bar, "icon-media-next", st->standardIcon(QStyle::SP_MediaSkipForward),
+			     Tr("MDS.CueGoNext"), []() {
+				     if (Manager::Get().CuesEnabled())
+					     CueEngine::Get().GoNext();
+			     });
 	DockStyle::AddAction(bar, "icon-media-stop", st->standardIcon(QStyle::SP_MediaStop), Tr("MDS.CueStop"),
 			     []() { CueEngine::Get().StopWithFade(); });
 	bar->addSeparator();

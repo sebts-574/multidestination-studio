@@ -1559,6 +1559,18 @@ bool StudioWindow::eventFilter(QObject *watched, QEvent *event)
 				EditUndo();
 			return true;
 		}
+		/* Barre espace = GO des cues (comme une liste de cues) : scène
+		 * suivante d'une cue qui attend, sinon cue armée lancée et la
+		 * suivante armée. Pas dans un champ de texte ni une liste
+		 * déroulante. */
+		const bool editableCombo = w && w->inherits("QComboBox");
+		if (w && w->window() == this && !textInput && !editableCombo && key->key() == Qt::Key_Space &&
+		    key->modifiers() == Qt::NoModifier && Manager::Get().CuesEnabled()) {
+			event->accept();
+			if (event->type() == QEvent::KeyPress && !key->isAutoRepeat())
+				CueEngine::Get().GoNext();
+			return true;
+		}
 	}
 
 	/* Fenêtre d'OBS sur le point de s'afficher, ouverte depuis le studio :

@@ -39,6 +39,10 @@ struct CueStep {
 	/* Passer à la scène suivante quand le média de la scène est fini (à la
 	 * place du post-délai). */
 	bool nextOnMediaEnd = false;
+	/* Départ de cette scène : à la suite de la précédente (faux) ou sur GO
+	 * de l'opérateur (barre espace, bouton GO). Sans effet sur la première
+	 * scène, que lance le départ de la cue. */
+	bool waitGo = false;
 };
 
 struct Cue {
@@ -73,6 +77,12 @@ public:
 	 * celle d'OBS) et durée (< 0 = celle d'OBS) ; ses propres réglages de
 	 * transition ne servent pas. */
 	bool Go(const std::string &id, bool cut, obs_source_t *transition = nullptr, int durationMs = -1);
+	/* GO de l'opérateur (barre espace) : scène suivante si la cue attend un
+	 * GO, sinon lancement de la cue armée (la suivante est alors armée),
+	 * sinon armement de la première cue. Renvoie false si rien n'a été
+	 * fait. */
+	bool GoNext();
+	bool WaitingGo() const { return Running() && phase == PhaseWaitGo; }
 	/* Arrête la cue sans rien changer à l'antenne. */
 	void Stop();
 	/* Bouton « Arrêter la cue » : arrêt avec un fondu au noir. */
@@ -125,7 +135,7 @@ private:
 	int generation = 0;
 
 	/* Suivi de l'étape en cours. */
-	enum Phase { PhaseNone, PhasePreWait, PhaseOnAir, PhasePostWait, PhaseMedia };
+	enum Phase { PhaseNone, PhasePreWait, PhaseOnAir, PhasePostWait, PhaseMedia, PhaseWaitGo };
 	int phase = PhaseNone;
 	qint64 phaseStart = 0;
 	int phaseLength = 0;
