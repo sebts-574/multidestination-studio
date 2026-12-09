@@ -1014,11 +1014,15 @@ def build():
         "<b>Add layer</b>: give it a name and choose its destination. A layer of a blended destination shows "
         "all its outputs at their place in the output blending layout; their overlaps add up as on the real "
         "projectors.",
-        "The room is a 16:9 area that fits any screen. Drag a layer to move it, drag ◢ to resize it: the "
-        "proportions of the destination are kept, and a wide destination (for example 2000×700) is scaled down "
-        "to fit.",
+        "The room is a 16:9 area (a 1920 × 1080 grid) that fits any screen. Drag a layer to move it. Drag one "
+        "of its eight handles (corners and middle of each side) to resize it: the proportions of the "
+        "destination are kept, the opposite corner or side stays in place, and a wide destination (for example "
+        "2000×700) is scaled down to fit.",
+        "Double-click a layer (or right-click → <b>Edit…</b>) to type its <b>Size</b> and <b>Position</b> in "
+        "the room grid. The height follows the width: give several layers the same width to make them exactly "
+        "the same size.",
         "Right-click a layer to change its destination, edit it, <b>Duplicate</b> it (the same destination shown "
-        "twice) or remove it. Double-click to edit it.",
+        "twice) or remove it.",
         "<b>Show on screen</b> puts the room alone in full screen on a screen you choose; <b>Esc</b> brings the "
         "window back.",
         "The layout is saved with the show, and goes with it in Export show. <b>Export layout…</b> and "

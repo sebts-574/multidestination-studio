@@ -50,6 +50,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QPointer>
 #include <QPushButton>
 #include <QSaveFile>
+#include <QSignalBlocker>
+#include <QSpinBox>
 #include <QScreen>
 #include <QTimer>
 #include <QToolButton>
@@ -71,6 +73,10 @@ namespace {
 constexpr double ROOM_W = 1920.0;
 constexpr double ROOM_H = 1080.0;
 constexpr int HEADER_H = 22;
+/* Bord autour d'un layer : c'est là que sont les poignées de taille. */
+constexpr int HANDLE = 7;
+/* Côtés saisis pour changer la taille. */
+enum Edge { EDGE_L = 1, EDGE_R = 2, EDGE_T = 4, EDGE_B = 8 };
 constexpr const char *SAVE_KEY = "sim_layout";
 
 /* Un layer : une destination montrée en direct à une place de la salle. */
@@ -184,8 +190,10 @@ void MarkChanged()
 /* Boîte d'un layer                                                   */
 /* ---------------------------------------------------------------- */
 
-bool EditLayer(QWidget *parent, Layer &l, bool creating)
+/* aspect : proportions du layer (largeur / hauteur de l'image). */
+bool EditLayer(QWidget *parent, Layer &l, bool creating, double aspect = 16.0 / 9.0)
 {
+	aspect = std::max(0.01, aspect);
 	QDialog dialog(parent);
 	dialog.setWindowTitle(creating ? Tr("MDS.SimAddLayer") : Tr("MDS.SimEditLayer"));
 	auto *form = new QFormLayout(&dialog);
@@ -206,6 +214,45 @@ bool EditLayer(QWidget *parent, Layer &l, bool creating)
 	auto *hint = new QLabel(Tr("MDS.SimLayerHint"), &dialog);
 	hint->setWordWrap(true);
 	form->addRow(hint);
+
+	/* Taille et place en chiffres, dans la grille de la salle (1920 × 1080),
+	 * pour donner la même taille à plusieurs layers. La hauteur suit les
+	 * proportions. */
+	auto spin = [&](int min, int max, double value) {
+		auto *s = new QSpinBox(&dialog);
+		s->setRange(min, max);
+		s->setValue(int(std::lround(value)));
+		return s;
+	};
+	auto *widthSpin = spin(40, int(ROOM_W), l.w);
+	auto *heightSpin = spin(1, int(ROOM_H), l.w / aspect);
+	auto *xSpin = spin(-int(ROOM_W), int(ROOM_W), l.x);
+	auto *ySpin = spin(0, int(ROOM_H), l.y);
+	auto *sizeRow = new QHBoxLayout();
+	sizeRow->addWidget(widthSpin);
+	sizeRow->addWidget(new QLabel("×", &dialog));
+	sizeRow->addWidget(heightSpin);
+	sizeRow->addStretch(1);
+	form->addRow(Tr("MDS.SimSize"), sizeRow);
+	auto *posRow = new QHBoxLayout();
+	posRow->addWidget(new QLabel("X", &dialog));
+	posRow->addWidget(xSpin);
+	posRow->addWidget(new QLabel("Y", &dialog));
+	posRow->addWidget(ySpin);
+	posRow->addStretch(1);
+	form->addRow(Tr("MDS.SimPosition"), posRow);
+	auto *sizeHint = new QLabel(Tr("MDS.SimSizeHint"), &dialog);
+	sizeHint->setWordWrap(true);
+	form->addRow(sizeHint);
+	QObject::connect(widthSpin, &QSpinBox::valueChanged, &dialog, [=](int w) {
+		const QSignalBlocker block(heightSpin);
+		heightSpin->setValue(int(std::lround(w / aspect)));
+	});
+	QObject::connect(heightSpin, &QSpinBox::valueChanged, &dialog, [=](int h) {
+		const QSignalBlocker block(widthSpin);
+		widthSpin->setValue(int(std::lround(h * aspect)));
+	});
+
 	auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
 	buttons->button(QDialogButtonBox::Cancel)->setText(Tr("MDS.Cancel"));
 	form->addRow(buttons);
@@ -214,6 +261,9 @@ bool EditLayer(QWidget *parent, Layer &l, bool creating)
 	if (dialog.exec() != QDialog::Accepted)
 		return false;
 	l.destination = destCombo->currentData().toString().toStdString();
+	l.w = widthSpin->value();
+	l.x = xSpin->value();
+	l.y = ySpin->value();
 	QString name = nameEdit->text().trimmed();
 	if (name.isEmpty())
 		name = DestinationLabel(DestinationById(l.destination));
@@ -252,8 +302,13 @@ protected:
 	void mouseReleaseEvent(QMouseEvent *event) override;
 	void mouseDoubleClickEvent(QMouseEvent *event) override;
 	void contextMenuEvent(QContextMenuEvent *event) override;
+	void paintEvent(QPaintEvent *event) override;
+	void leaveEvent(QEvent *event) override;
 
 private:
+	/* Poignée sous le pointeur (combinaison de Edge, 0 : aucune). */
+	int EdgesAt(const QPointF &p) const;
+	void UpdateCursor(int edges);
 	static void DrawCb(void *data, uint32_t cx, uint32_t cy);
 	void Draw(uint32_t cx, uint32_t cy);
 
@@ -279,6 +334,8 @@ private:
 	Drag drag = Drag::None;
 	QPointF pressGlobal;
 	double startX = 0.0, startY = 0.0, startW = 0.0;
+	int edges = 0;
+	int hover = 0;
 };
 
 class RoomView : public QWidget {
@@ -315,7 +372,7 @@ LayerTile::LayerTile(const std::string &layerId, RoomView *roomView) : QFrame(ro
 	setObjectName("simLayer");
 	setStyleSheet("#simLayer { background: #111317; border: 1px solid #4a4f5a; }");
 	auto *layout = new QVBoxLayout(this);
-	layout->setContentsMargins(1, 0, 1, 1);
+	layout->setContentsMargins(HANDLE, HANDLE, HANDLE, HANDLE);
 	layout->setSpacing(0);
 
 	auto *header = new QWidget(this);
@@ -328,14 +385,11 @@ LayerTile::LayerTile(const std::string &layerId, RoomView *roomView) : QFrame(ro
 	title->setStyleSheet("color: #e8e9ec; font-weight: 600; border: none;");
 	status = new QLabel(header);
 	status->setStyleSheet("color: #8c92a3; border: none;");
-	auto *grip = new QLabel("◢", header);
-	grip->setStyleSheet("color: #8c92a3; border: none;");
 	row->addWidget(title);
 	row->addStretch(1);
 	row->addWidget(status);
-	row->addWidget(grip);
-	/* Les clics de l'en-tête vont à la case (déplacement, poignée). */
-	for (QWidget *w : std::initializer_list<QWidget *>{header, title, status, grip})
+	/* Les clics de l'en-tête vont à la case (déplacement). */
+	for (QWidget *w : std::initializer_list<QWidget *>{header, title, status})
 		w->setAttribute(Qt::WA_TransparentForMouseEvents);
 	layout->addWidget(header);
 
@@ -346,6 +400,7 @@ LayerTile::LayerTile(const std::string &layerId, RoomView *roomView) : QFrame(ro
 		[this](OBSQTDisplay *w) { obs_display_add_draw_callback(w->GetDisplay(), DrawCb, this); });
 
 	setCursor(Qt::OpenHandCursor);
+	setMouseTracking(true);
 	Refresh();
 }
 
@@ -497,6 +552,48 @@ void LayerTile::Draw(uint32_t cx, uint32_t cy)
 	});
 }
 
+int LayerTile::EdgesAt(const QPointF &p) const
+{
+	const double band = HANDLE + 2.0;
+	const double corner = 18.0;
+	int e = 0;
+	if (p.x() < band)
+		e |= EDGE_L;
+	else if (p.x() > width() - band)
+		e |= EDGE_R;
+	if (p.y() < band)
+		e |= EDGE_T;
+	else if (p.y() > height() - band)
+		e |= EDGE_B;
+	/* Près d'un coin, sur un bord : la poignée du coin. */
+	if ((e & (EDGE_L | EDGE_R)) && !(e & (EDGE_T | EDGE_B))) {
+		if (p.y() < corner)
+			e |= EDGE_T;
+		else if (p.y() > height() - corner)
+			e |= EDGE_B;
+	} else if ((e & (EDGE_T | EDGE_B)) && !(e & (EDGE_L | EDGE_R))) {
+		if (p.x() < corner)
+			e |= EDGE_L;
+		else if (p.x() > width() - corner)
+			e |= EDGE_R;
+	}
+	return e;
+}
+
+void LayerTile::UpdateCursor(int e)
+{
+	if (e == (EDGE_L | EDGE_T) || e == (EDGE_R | EDGE_B))
+		setCursor(Qt::SizeFDiagCursor);
+	else if (e == (EDGE_R | EDGE_T) || e == (EDGE_L | EDGE_B))
+		setCursor(Qt::SizeBDiagCursor);
+	else if (e & (EDGE_L | EDGE_R))
+		setCursor(Qt::SizeHorCursor);
+	else if (e & (EDGE_T | EDGE_B))
+		setCursor(Qt::SizeVerCursor);
+	else
+		setCursor(drag == Drag::Move ? Qt::ClosedHandCursor : Qt::OpenHandCursor);
+}
+
 void LayerTile::mousePressEvent(QMouseEvent *event)
 {
 	const Layer *l = FindLayer(id);
@@ -509,18 +606,25 @@ void LayerTile::mousePressEvent(QMouseEvent *event)
 	startX = l->x;
 	startY = l->y;
 	startW = l->w;
-	const QPointF p = event->position();
-	const bool onGrip = (p.y() < HEADER_H && p.x() > width() - 24) ||
-			    (p.x() > width() - 18 && p.y() > height() - 18);
-	drag = onGrip ? Drag::Resize : Drag::Move;
-	setCursor(onGrip ? Qt::SizeFDiagCursor : Qt::ClosedHandCursor);
+	edges = EdgesAt(event->position());
+	drag = edges ? Drag::Resize : Drag::Move;
+	UpdateCursor(edges);
 	event->accept();
 }
 
 void LayerTile::mouseMoveEvent(QMouseEvent *event)
 {
+	if (drag == Drag::None) {
+		const int e = EdgesAt(event->position());
+		if (e != hover) {
+			hover = e;
+			UpdateCursor(e);
+			update();
+		}
+		return;
+	}
 	Layer *l = FindLayer(id);
-	if (drag == Drag::None || !l)
+	if (!l)
 		return;
 	const double scale = std::max(0.01, view->Scale());
 	const QPointF delta = (event->globalPosition() - pressGlobal) / scale;
@@ -532,10 +636,36 @@ void LayerTile::mouseMoveEvent(QMouseEvent *event)
 		l->x = std::clamp(snap(startX + delta.x()), -l->w + 40.0, ROOM_W - 40.0);
 		l->y = std::clamp(snap(startY + delta.y()), 0.0, ROOM_H - 40.0);
 	} else {
-		/* La largeur suit la poignée, la hauteur suit les proportions ; un
-		 * layer ne dépasse pas la salle. */
-		const double maxW = std::max(40.0, std::min(ROOM_W, (ROOM_H - HEADER_H) * aspect));
-		l->w = std::clamp(snap(startW + std::max(delta.x(), delta.y() * aspect)), 40.0, maxW);
+		/* Les proportions sont gardées : la largeur suit la poignée (un bord
+		 * haut ou bas change la hauteur, et donc la largeur), le côté ou le
+		 * coin opposé reste en place ; un bord seul garde le centre de
+		 * l'autre direction. */
+		const double a = std::max(0.01, aspect);
+		double dw = 0.0;
+		const double fromX = (edges & EDGE_R) ? delta.x() : (edges & EDGE_L) ? -delta.x() : 0.0;
+		const double fromY = (edges & EDGE_B) ? delta.y() * a : (edges & EDGE_T) ? -delta.y() * a : 0.0;
+		if ((edges & (EDGE_L | EDGE_R)) && (edges & (EDGE_T | EDGE_B)))
+			dw = std::abs(fromX) >= std::abs(fromY) ? fromX : fromY;
+		else
+			dw = (edges & (EDGE_L | EDGE_R)) ? fromX : fromY;
+		const double maxW = std::max(40.0, std::min(ROOM_W, (ROOM_H - HEADER_H) * a));
+		const double w = std::clamp(snap(startW + dw), 40.0, maxW);
+		const double startH = startW / a;
+		const double h = w / a;
+		if (edges & EDGE_L)
+			l->x = startX + startW - w;
+		else if (edges & EDGE_R)
+			l->x = startX;
+		else
+			l->x = startX + (startW - w) / 2.0;
+		if (edges & EDGE_T)
+			l->y = startY + startH - h;
+		else if (edges & EDGE_B)
+			l->y = startY;
+		else
+			l->y = startY + (startH - h) / 2.0;
+		l->y = std::max(0.0, l->y);
+		l->w = w;
 	}
 	view->Relayout();
 	event->accept();
@@ -545,10 +675,41 @@ void LayerTile::mouseReleaseEvent(QMouseEvent *event)
 {
 	if (drag != Drag::None) {
 		drag = Drag::None;
-		setCursor(Qt::OpenHandCursor);
+		edges = 0;
+		UpdateCursor(EdgesAt(event->position()));
 		MarkChanged();
 	}
 	event->accept();
+}
+
+void LayerTile::leaveEvent(QEvent *event)
+{
+	if (hover && drag == Drag::None) {
+		hover = 0;
+		update();
+	}
+	QFrame::leaveEvent(event);
+}
+
+void LayerTile::paintEvent(QPaintEvent *event)
+{
+	QFrame::paintEvent(event);
+	/* Huit poignées : les coins et le milieu de chaque côté. */
+	QPainter p(this);
+	const double s = HANDLE - 1.0;
+	const double x0 = 0.5, x1 = (width() - s) / 2.0, x2 = width() - s - 0.5;
+	const double y0 = 0.5, y1 = (height() - s) / 2.0, y2 = height() - s - 0.5;
+	const struct {
+		double x, y;
+		int e;
+	} handles[] = {{x0, y0, EDGE_L | EDGE_T}, {x1, y0, EDGE_T},         {x2, y0, EDGE_R | EDGE_T},
+		       {x0, y1, EDGE_L},          {x2, y1, EDGE_R},         {x0, y2, EDGE_L | EDGE_B},
+		       {x1, y2, EDGE_B},          {x2, y2, EDGE_R | EDGE_B}};
+	const int active = drag == Drag::Resize ? edges : hover;
+	for (const auto &h : handles) {
+		const bool on = h.e == active;
+		p.fillRect(QRectF(h.x, h.y, s, s), on ? QColor(0xe2, 0x38, 0x2f) : QColor(0x8c, 0x92, 0xa3));
+	}
 }
 
 void LayerTile::mouseDoubleClickEvent(QMouseEvent *event)
@@ -638,8 +799,10 @@ void RoomView::Relayout()
 			continue;
 		const double pw = l->w * scale;
 		const double ph = pw / std::max(0.01, t->Aspect()) + HEADER_H;
-		t->setGeometry(int(std::lround(origin.x() + l->x * scale)), int(std::lround(origin.y() + l->y * scale)),
-			       std::max(60, int(std::lround(pw))), int(std::lround(ph)));
+		/* Le bord des poignées est autour de la place du layer. */
+		t->setGeometry(int(std::lround(origin.x() + l->x * scale)) - HANDLE,
+			       int(std::lround(origin.y() + l->y * scale)) - HANDLE,
+			       std::max(60, int(std::lround(pw))) + 2 * HANDLE, int(std::lround(ph)) + 2 * HANDLE);
 	}
 	update();
 }
@@ -669,10 +832,16 @@ void RoomView::EditLayerOf(const std::string &layerId)
 	if (!l)
 		return;
 	Layer edited = *l;
-	if (!EditLayer(this, edited, false) || !(l = FindLayer(layerId)))
+	double aspect = 16.0 / 9.0;
+	for (const LayerTile *t : tiles) {
+		if (t->Id() == layerId)
+			aspect = t->Aspect();
+	}
+	if (!EditLayer(this, edited, false, aspect) || !(l = FindLayer(layerId)))
 		return;
 	*l = edited;
 	RefreshTiles();
+	Relayout();
 	MarkChanged();
 }
 
