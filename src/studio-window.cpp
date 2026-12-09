@@ -1200,8 +1200,11 @@ void StudioWindow::Close()
 
 bool StudioWindow::RequestClose()
 {
-	if (Show::AskToSave(this) == Show::Answer::Cancelled)
+	const Show::Answer answer = Show::AskToSave(this);
+	if (answer == Show::Answer::Cancelled)
 		return false;
+	if (answer == Show::Answer::Discarded)
+		Show::DiscardOnExit();
 	Close();
 	return true;
 }

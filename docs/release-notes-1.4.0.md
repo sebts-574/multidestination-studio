@@ -16,6 +16,9 @@ Every show has its folder in **Documents/Multidestination Studio/<show>**. Media
 ### Cues: GO with the space bar
 Each scene of a cue can start **automatically** or **on GO**. In the studio, **Space** (or the new **GO** button of the Cues dock) goes on to the next scene of a waiting cue, or launches the cue in Preview and puts the next cue in Preview, ready for the next GO.
 
+## Improved
+- **Quitting OBS no longer asks to save the show**: the changes are saved, as OBS does. The question stays when you close Multidestination Studio, and before loading or creating another show.
+
 ## Installation
 - **Windows 10/11**: `multidestination-studio-1.4.0-windows-x64-installer.exe` (not code-signed: SmartScreen may ask for confirmation).
 - **macOS**: universal `.pkg` (not signed: System Settings → Privacy & Security → Open Anyway).

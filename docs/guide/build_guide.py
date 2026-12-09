@@ -1069,19 +1069,20 @@ def build():
         "folder: it can take a while for large videos.",
     ])
     s += shot("The Show menu.", 45, "show-menu.png")
-    s += [P("When the show has changed, Multidestination Studio asks whether to save it: when you close the "
-            "studio, when you quit OBS, and before New show or Load show. <b>Save</b> saves into the loaded show, "
-            "<b>Don’t save</b> keeps the show as it was last saved, <b>Cancel</b> goes back. What is on air "
-            "(Preview and Program scenes) does not count as a change.")]
+    s += [P("When the show has changed, Multidestination Studio asks whether to save it when you close the "
+            "studio, and before New show or Load show. <b>Save</b> saves into the loaded show, <b>Don’t save</b> "
+            "keeps the show as it was last saved, <b>Cancel</b> goes back. What is on air (Preview and Program "
+            "scenes) does not count as a change. Quitting OBS does not ask: the changes are saved in the show, as "
+            "OBS does.")]
     s += bullets([
-        "OBS itself keeps saving the scene collection while you work. With <b>Don’t save</b> at OBS exit or "
-        "before loading another show, Multidestination Studio puts the show file back as it was last saved. "
-        "When you close only the studio, <b>Don’t save</b> leaves your changes in OBS: you are asked again when "
-        "OBS quits.",
+        "OBS itself keeps saving the scene collection while you work. With <b>Don’t save</b> before loading "
+        "another show, Multidestination Studio puts the show file back as it was last saved right away. With "
+        "<b>Don’t save</b> when you close the studio, it does so when OBS quits: changes made afterwards in the "
+        "OBS window are then not kept either, unless you save the show again.",
         "Switching collection from the OBS <b>Scene Collection</b> menu keeps the OBS behaviour: the changes are "
         "saved without asking. If OBS stops unexpectedly, the latest changes are in the show.",
     ])
-    s += shot("The save prompt when quitting with unsaved changes.", 35, "show-save-prompt.png")
+    s += shot("The save prompt when closing the studio with unsaved changes.", 35, "show-save-prompt.png")
     s += [P("Shortcuts at a glance", h2)]
     s += table([
         ["Key", "Action"],

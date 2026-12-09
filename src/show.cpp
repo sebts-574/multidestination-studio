@@ -52,7 +52,6 @@ std::string savedFingerprint;
 bool haveBaseline = false;
 
 /* Fermeture d'OBS. */
-bool exitAnswered = false;
 bool revertOnExit = false;
 
 QWidget *MainWindow()
@@ -207,22 +206,13 @@ public:
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override
 	{
-		if (event->type() != QEvent::Close || watched != MainWindow() || exitAnswered)
+		if (event->type() != QEvent::Close || watched != MainWindow())
 			return false;
-
-		Show::Answer answer = Show::AskToSave(nullptr);
-		if (answer == Show::Answer::Cancelled) {
-			event->ignore();
-			return true;
-		}
-		exitAnswered = true;
-		revertOnExit = answer == Show::Answer::Discarded;
-		/* Si OBS ne se ferme finalement pas (fermeture refusée ensuite),
-		 * la question sera reposée à la prochaine fermeture. */
-		QTimer::singleShot(5000, qApp, []() {
-			exitAnswered = false;
-			revertOnExit = false;
-		});
+		/* En quittant OBS, pas de question : les changements sont
+		 * enregistrés dans le show (médias et show.json compris), sauf
+		 * s'ils ont été abandonnés en fermant le studio. */
+		if (!revertOnExit && Show::IsDirty())
+			Show::Save();
 		return false;
 	}
 };
@@ -250,6 +240,7 @@ void OnFrontendEvent(enum obs_frontend_event event)
 		ScheduleBaseline();
 		break;
 	case OBS_FRONTEND_EVENT_SCENE_COLLECTION_CHANGED:
+		revertOnExit = false;
 		ScheduleBaseline();
 		break;
 	case OBS_FRONTEND_EVENT_SCENE_COLLECTION_RENAMED:
@@ -293,8 +284,14 @@ bool IsDirty()
 	return Fingerprint() != savedFingerprint;
 }
 
+void DiscardOnExit()
+{
+	revertOnExit = true;
+}
+
 void Save()
 {
+	revertOnExit = false;
 	/* Médias copiés dans le dossier du show, ceux qui ne servent plus
 	 * retirés, et une copie du show (show.json) pour importer le dossier
 	 * tel quel ailleurs. */
