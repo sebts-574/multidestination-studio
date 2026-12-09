@@ -22,6 +22,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "remote-control.hpp"
 #include "show.hpp"
 #include "simulator.hpp"
+#include "show-folder.hpp"
 #include "frame-source.hpp"
 #include "studio-window.hpp"
 #include "tile-grid.hpp"
@@ -144,6 +145,7 @@ static void FrontendEvent(enum obs_frontend_event event, void *)
 {
 	Manager &m = Manager::Get();
 	Show::OnFrontendEvent(event);
+	ShowFolder::OnFrontendEvent(event);
 	switch (event) {
 	case OBS_FRONTEND_EVENT_SCENE_COLLECTION_LIST_CHANGED:
 	case OBS_FRONTEND_EVENT_SCENE_COLLECTION_RENAMED:
@@ -287,7 +289,11 @@ void obs_module_post_load(void)
 	Manager::Get();
 	CueEngine::Get();
 	RemoteControl::Register();
-	Simulator::Load();
+	/* MDS Simulator : ses layers suivent les destinations. */
+	QObject::connect(&Manager::Get(), &Manager::aboutToReset, []() { Simulator::OnReset(); });
+	QObject::connect(&Manager::Get(), &Manager::aboutToRemove,
+			 [](Destination *d) { Simulator::OnDestinationRemoved(d); });
+	QObject::connect(&Manager::Get(), &Manager::loaded, []() { Simulator::OnLoaded(); });
 
 	/* Sans parent, comme un projecteur d'OBS : la fenêtre a sa propre entrée
 	 * dans la barre des tâches (le Dock et Mission Control sur macOS), donc

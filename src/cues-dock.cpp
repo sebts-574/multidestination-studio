@@ -181,8 +181,8 @@ public:
 
 		table = new QTableWidget(0, COL_COUNT, this);
 		table->setHorizontalHeaderLabels({Tr("MDS.CueScene"), Tr("MDS.CueStart"), Tr("MDS.CuePreWait"),
-						  Tr("MDS.CueTransition"),
-						  Tr("MDS.CueDuration"), Tr("MDS.CueMediaEnd"), Tr("MDS.CuePostWait")});
+						  Tr("MDS.CueTransition"), Tr("MDS.CueDuration"), Tr("MDS.CueMediaEnd"),
+						  Tr("MDS.CuePostWait")});
 		table->horizontalHeader()->setSectionResizeMode(COL_SCENE, QHeaderView::Stretch);
 		table->horizontalHeader()->setSectionResizeMode(COL_TRANSITION, QHeaderView::Stretch);
 		table->verticalHeader()->setVisible(true);
@@ -434,8 +434,8 @@ CuesPanel::CuesPanel(QWidget *parent) : QWidget(parent)
 		if (!id.empty())
 			CueEngine::Get().Go(id, false);
 	});
-	DockStyle::AddAction(bar, "icon-media-next", st->standardIcon(QStyle::SP_MediaSkipForward),
-			     Tr("MDS.CueGoNext"), []() {
+	DockStyle::AddAction(bar, "icon-media-next", st->standardIcon(QStyle::SP_MediaSkipForward), Tr("MDS.CueGoNext"),
+			     []() {
 				     if (Manager::Get().CuesEnabled())
 					     CueEngine::Get().GoNext();
 			     });

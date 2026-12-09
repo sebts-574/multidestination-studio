@@ -17,6 +17,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 */
 
 #include "show.hpp"
+#include "destination-config.hpp"
+#include "show-folder.hpp"
 #include "manager.hpp"
 #include "text.hpp"
 
@@ -293,7 +295,13 @@ bool IsDirty()
 
 void Save()
 {
+	/* Médias copiés dans le dossier du show, ceux qui ne servent plus
+	 * retirés, et une copie du show (show.json) pour importer le dossier
+	 * tel quel ailleurs. */
+	ShowFolder::AdoptAll();
 	TakeBaseline();
+	ShowFolder::CleanUnused();
+	ShowFolder::WriteSnapshot(showPath);
 }
 
 Answer AskToSave(QWidget *parent)
@@ -367,10 +375,26 @@ void New(QWidget *parent)
 		QMessageBox::warning(p, Tr("MDS.ShowNewTitle"), Tr("MDS.ShowNameExists").arg(name));
 	}
 
-	SwitchShow(parent, [&]() {
+	const bool switched = SwitchShow(parent, [&]() {
 		if (!obs_frontend_add_scene_collection(name.toUtf8().constData()))
 			QMessageBox::warning(p, Tr("MDS.ShowNewTitle"), Tr("MDS.ShowCreateFailed").arg(name));
 	});
+	if (!switched || CurrentName() != name)
+		return;
+	ShowFolder::CurrentDir();
+
+	/* Destinations du nouveau show : à partir de zéro, ou une configuration
+	 * de destinations enregistrée. */
+	QMessageBox box(PromptParent(parent));
+	box.setIcon(QMessageBox::Question);
+	box.setWindowTitle(Tr("MDS.ShowNewTitle"));
+	box.setText(Tr("MDS.ShowStartQuestion").arg(name));
+	QPushButton *blank = box.addButton(Tr("MDS.ShowStartBlank"), QMessageBox::RejectRole);
+	QPushButton *config = box.addButton(Tr("MDS.ShowStartConfig"), QMessageBox::AcceptRole);
+	box.setDefaultButton(blank);
+	box.exec();
+	if (box.clickedButton() == config)
+		DestinationConfig::Import(PromptParent(parent), false);
 }
 
 void SaveAs(QWidget *)

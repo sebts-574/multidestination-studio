@@ -18,56 +18,29 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #pragma once
 
-#include <QString>
+#include <obs.h>
 
-#include <cstdint>
-#include <functional>
-#include <string>
-#include <vector>
+#include <QJsonObject>
 
-class Destination;
 class QWidget;
 
-/* MDS Simulator : des écrans virtuels placés dans une vue de la salle, pour
- * s'entraîner sans les vrais écrans. Un écran virtuel s'utilise comme un
- * écran physique : on le choisit comme écran de sortie d'une destination
- * (ou d'une sortie blendée), puis « Ouvrir en plein écran » l'affiche dans
- * sa case de la vue salle.
- *
- * La salle (écrans, positions) est enregistrée pour l'utilisateur, hors des
- * collections de scènes. Elle s'exporte dans un fichier .mdssim, avec en
- * option le show actuel et ses médias, pour être importée ailleurs. */
+/* MDS Simulator : une vue de la salle (16:9) où des layers montrent chacun
+ * une destination en direct, déjà blendée si elle l'est, pour s'entraîner
+ * ou préparer un show sans les vrais écrans. Le layout (les layers, leur
+ * place, leur destination) est enregistré avec le show ; il s'exporte aussi
+ * seul (.mdslayout). */
 namespace Simulator {
 
-enum class Kind { Screen = 0, LedWall = 1, Projector = 2 };
-
-struct ScreenInfo {
-	std::string key; /* "sim:<id>", la valeur gardée comme écran de sortie */
-	std::string name;
-	Kind kind = Kind::Screen;
-	uint32_t width = 1920;
-	uint32_t height = 1080;
-};
-
-/* Valeur d'écran de sortie qui désigne un écran virtuel. */
-bool IsSimScreen(const std::string &key);
-bool Find(const std::string &key, ScreenInfo &info);
-std::vector<ScreenInfo> Screens();
-/* Libellé pour les listes d'écrans : « Simulated: LED wall (3840×1080) ». */
-QString Label(const ScreenInfo &info);
-
-/* Fenêtre MDS Simulator. */
 void ShowWindow(QWidget *parent = nullptr);
 
-/* Sorties affichées sur les écrans virtuels (équivalent des projecteurs). */
-void OpenOutput(Destination *dest, int outputIndex, const std::string &key);
-void CloseOutputs(Destination *dest); /* nullptr : toutes */
-bool HasOutput(Destination *dest);
+/* Layout dans les données du show (collection de scènes). */
+void Save(obs_data_t *data);
+void Load(obs_data_t *data);
+/* Avant que les destinations soient libérées / après leur chargement. */
+void OnReset();
+void OnLoaded();
+void OnDestinationRemoved(void *destination);
 
-/* Liste des écrans virtuels modifiée (menus à refaire). */
-void SetChangedCallback(std::function<void()> callback);
-
-void Load();
 void Shutdown();
 
 } // namespace Simulator

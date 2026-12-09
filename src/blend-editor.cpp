@@ -71,9 +71,12 @@ QColor OutputColor(int index)
 /* Taille native d'un écran en pixels physiques (1920×1080 si aucun). */
 void NativeSize(const std::string &screenName, uint32_t &w, uint32_t &h)
 {
-	if (!Dialogs::ScreenNativeSize(screenName, w, h)) {
-		w = 1920;
-		h = 1080;
+	w = 1920;
+	h = 1080;
+	if (QScreen *screen = Dialogs::FindScreen(screenName)) {
+		const qreal ratio = screen->devicePixelRatio();
+		w = uint32_t(std::lround(screen->geometry().width() * ratio));
+		h = uint32_t(std::lround(screen->geometry().height() * ratio));
 	}
 }
 
@@ -854,8 +857,8 @@ void BlendEditor::RefreshList()
 	for (size_t i = 0; i < config.outputs.size(); i++) {
 		const BlendOutput &o = config.outputs[i];
 		QString text = QString::fromStdString(o.name);
-		if (Dialogs::ScreenAvailable(o.screen))
-			text += "  —  " + Dialogs::ScreenDisplayName(o.screen);
+		if (QScreen *screen = Dialogs::FindScreen(o.screen))
+			text += "  —  " + screen->name();
 		auto *item = new QListWidgetItem(text, list);
 		QPixmap swatch(12, 12);
 		swatch.fill(OutputColor(int(i)));

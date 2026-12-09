@@ -17,14 +17,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 */
 
 #include "dialogs.hpp"
-#include "simulator.hpp"
 #include "destination.hpp"
 #include "manager.hpp"
 #include "text.hpp"
 
 #include <QCheckBox>
 #include <QComboBox>
-#include <cmath>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFormLayout>
@@ -91,39 +89,6 @@ QScreen *FindScreen(const std::string &name)
 			return screen;
 	}
 	return nullptr;
-}
-
-bool ScreenAvailable(const std::string &name)
-{
-	Simulator::ScreenInfo info;
-	return FindScreen(name) != nullptr || Simulator::Find(name, info);
-}
-
-QString ScreenDisplayName(const std::string &name)
-{
-	Simulator::ScreenInfo info;
-	if (Simulator::Find(name, info))
-		return Simulator::Label(info);
-	if (QScreen *screen = FindScreen(name))
-		return screen->name();
-	return QString::fromStdString(name);
-}
-
-bool ScreenNativeSize(const std::string &name, uint32_t &w, uint32_t &h)
-{
-	Simulator::ScreenInfo info;
-	if (Simulator::Find(name, info)) {
-		w = info.width;
-		h = info.height;
-		return true;
-	}
-	if (QScreen *screen = FindScreen(name)) {
-		const qreal ratio = screen->devicePixelRatio();
-		w = uint32_t(std::lround(screen->geometry().width() * ratio));
-		h = uint32_t(std::lround(screen->geometry().height() * ratio));
-		return true;
-	}
-	return false;
 }
 
 QString ScreenLabel(QScreen *screen, int index)
@@ -213,14 +178,8 @@ QComboBox *ScreenCombo(const std::string &current, QWidget *parent)
 		if (screens[i]->name().toStdString() == current)
 			combo->setCurrentIndex(combo->count() - 1);
 	}
-	/* Écrans virtuels du MDS Simulator. */
-	for (const Simulator::ScreenInfo &info : Simulator::Screens()) {
-		combo->addItem(Simulator::Label(info), QString::fromStdString(info.key));
-		if (info.key == current)
-			combo->setCurrentIndex(combo->count() - 1);
-	}
 	/* Écran configuré mais débranché : on le garde dans la liste. */
-	if (!current.empty() && !ScreenAvailable(current)) {
+	if (!current.empty() && !FindScreen(current)) {
 		combo->addItem(Tr("MDS.ScreenMissing").arg(QString::fromStdString(current)),
 			       QString::fromStdString(current));
 		combo->setCurrentIndex(combo->count() - 1);
@@ -281,11 +240,12 @@ bool EditDestination(QWidget *parent, Destination *dest, DestinationSettings &se
 	/* Préremplir la résolution avec celle de l'écran choisi. */
 	if (widthSpin && heightSpin) {
 		QObject::connect(screenCombo, &QComboBox::currentIndexChanged, &dialog, [=](int) {
-			uint32_t w = 0, h = 0;
-			if (!ScreenNativeSize(screenCombo->currentData().toString().toStdString(), w, h))
+			QScreen *screen = FindScreen(screenCombo->currentData().toString().toStdString());
+			if (!screen)
 				return;
-			widthSpin->setValue(int(w));
-			heightSpin->setValue(int(h));
+			const qreal ratio = screen->devicePixelRatio();
+			widthSpin->setValue(int(screen->geometry().width() * ratio));
+			heightSpin->setValue(int(screen->geometry().height() * ratio));
 		});
 	}
 

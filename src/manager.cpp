@@ -17,6 +17,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 */
 
 #include "manager.hpp"
+#include "simulator.hpp"
 #include "cues.hpp"
 #include "text.hpp"
 
@@ -638,6 +639,7 @@ void Manager::Save(obs_data_t *data) const
 	}
 	obs_data_set_array(data, "quick_transitions", quick);
 	CueEngine::Get().Save(data);
+	Simulator::Save(data);
 }
 
 void Manager::ApplyLoad()
@@ -701,6 +703,8 @@ void Manager::ApplyLoad()
 		}
 		CueEngine::Get().Load(data);
 	}
+	/* Layout du MDS Simulator, enregistré avec le show. */
+	Simulator::Load(data);
 
 	OBSSourceAutoRelease current = obs_frontend_get_current_scene();
 	programScene = current ? OBSGetWeakRef(current.Get()) : OBSWeakSource();

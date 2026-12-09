@@ -58,6 +58,12 @@ target_sources(
     src/destination.hpp
     src/frame-source.cpp
     src/frame-source.hpp
+    src/destination-config.cpp
+    src/destination-config.hpp
+    src/show-folder.cpp
+    src/show-folder.hpp
+    src/show-package.cpp
+    src/show-package.hpp
     src/show.cpp
     src/simulator.cpp
     src/simulator.hpp
