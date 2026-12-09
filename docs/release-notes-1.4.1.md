@@ -1,4 +1,4 @@
-# Multidestination Studio 1.4.0
+# Multidestination Studio 1.4.1
 
 New since **1.2.1**. Windows, macOS and Linux · OBS Studio 31.1 or later.
 
@@ -20,9 +20,9 @@ Each scene of a cue can start **automatically** or **on GO**. In the studio, **S
 - **One save question, when quitting OBS**: closing Multidestination Studio no longer asks to save the show. If the show has changed, the question comes once, when you quit OBS (and before loading or creating another show). **Don’t save** drops the changes, in the OBS scene collection of the show as well.
 
 ## Installation
-- **Windows 10/11**: `multidestination-studio-1.4.0-windows-x64-installer.exe` (not code-signed: SmartScreen may ask for confirmation).
+- **Windows 10/11**: `multidestination-studio-1.4.1-windows-x64-installer.exe` (not code-signed: SmartScreen may ask for confirmation).
 - **macOS**: universal `.pkg` (not signed: System Settings → Privacy & Security → Open Anyway).
-- **Ubuntu 24.04**: `multidestination-studio-1.4.0-x86_64-linux-gnu.deb` (`sudo apt install ./multidestination-studio-1.4.0-x86_64-linux-gnu.deb`).
-- **User guide (PDF)**: [Multidestination-Studio-1.4.0-User-Guide.pdf](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.4.0-User-Guide.pdf).
+- **Ubuntu 24.04**: `multidestination-studio-1.4.1-x86_64-linux-gnu.deb` (`sudo apt install ./multidestination-studio-1.4.1-x86_64-linux-gnu.deb`).
+- **User guide (PDF)**: [Multidestination-Studio-1.4.1-User-Guide.pdf](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.4.1-User-Guide.pdf).
 
 Close OBS before installing. Requires OBS Studio 31.1 or later.
