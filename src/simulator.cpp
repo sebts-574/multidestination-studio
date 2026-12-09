@@ -1007,6 +1007,9 @@ public:
 	/* Vue salle seule, en plein écran sur un écran (Échap pour revenir). */
 	void ShowOn(QScreen *screen)
 	{
+		/* Place et taille de la fenêtre, remises en revenant (Échap). */
+		if (!isFullScreen())
+			normalGeometry = saveGeometry();
 		bar->hide();
 		layout()->setContentsMargins(0, 0, 0, 0);
 		if (isFullScreen())
@@ -1023,15 +1026,41 @@ protected:
 			showNormal();
 			bar->show();
 			layout()->setContentsMargins(8, 8, 8, 8);
-			resize(1280, 780);
+			/* Après la sortie du plein écran (animée sur macOS) : la
+			 * fenêtre reprend sa place et sa taille, barre de titre
+			 * visible. */
+			QTimer::singleShot(0, this, [this]() { RestoreNormal(); });
+			QTimer::singleShot(400, this, [this]() { RestoreNormal(); });
 			return;
 		}
 		QWidget::keyPressEvent(event);
 	}
 
 private:
+	void RestoreNormal()
+	{
+		if (isFullScreen())
+			return;
+		if (normalGeometry.isEmpty() || !restoreGeometry(normalGeometry))
+			resize(1280, 780);
+		/* Barre de titre toujours dans la zone utile de l'écran. */
+		QScreen *s = screen() ? screen() : QGuiApplication::primaryScreen();
+		if (s) {
+			const QRect avail = s->availableGeometry();
+			const QRect frame = frameGeometry();
+			if (!avail.contains(frame.topLeft()) || frame.height() > avail.height() ||
+			    frame.width() > avail.width()) {
+				resize(std::min(width(), avail.width() - 40), std::min(height(), avail.height() - 60));
+				move(avail.topLeft() + QPoint(20, 20));
+			}
+		}
+		raise();
+		activateWindow();
+	}
+
 	QWidget *bar = nullptr;
 	RoomView *view = nullptr;
+	QByteArray normalGeometry;
 };
 
 QPointer<SimulatorWindow> window;
