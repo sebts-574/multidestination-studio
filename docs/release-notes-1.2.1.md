@@ -18,6 +18,6 @@ A **show** is an OBS scene collection with all its Multidestination Studio setti
 - **Windows 10/11**: `multidestination-studio-1.2.1-windows-x64-installer.exe` (not code-signed: SmartScreen may ask for confirmation).
 - **macOS**: universal `.pkg` (not signed: System Settings → Privacy & Security → Open Anyway).
 - **Ubuntu 24.04**: `multidestination-studio-1.2.1-x86_64-linux-gnu.deb` (`sudo apt install ./multidestination-studio-1.2.1-x86_64-linux-gnu.deb`).
-- **User guide (PDF)**: [Multidestination-Studio-1.2.1-User-Guide.pdf](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.2.1-User-Guide.pdf).
+- **User guide (PDF)**: [Multidestination-Studio-1.4.0-User-Guide.pdf](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.4.0-User-Guide.pdf).
 
 Close OBS before installing. Requires OBS Studio 31.1 or later.

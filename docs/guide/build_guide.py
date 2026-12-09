@@ -1,4 +1,4 @@
-"""Multidestination Studio 1.2.1 - User Guide (PDF).
+"""Multidestination Studio 1.4.0 - User Guide (PDF).
 
 Screenshots: PNG files in the folder given as argv[2], named as in the shot() calls;
 missing ones are drawn as labelled placeholders (with their file name).
@@ -23,7 +23,7 @@ from reportlab.pdfbase.pdfmetrics import registerFontFamily
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "Multidestination-Studio-User-Guide.pdf"
 SHOTS = sys.argv[2] if len(sys.argv) > 2 else "shots"
-VERSION = "1.2.1"
+VERSION = "1.4.0"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.path.join(HERE, "fonts")
@@ -400,7 +400,7 @@ def on_cover(canv, doc):
 
 def build():
     doc = Doc(OUT, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=22 * mm,
-              bottomMargin=22 * mm, title="Multidestination Studio 1.2.1 - User Guide", author="sebts",
+              bottomMargin=22 * mm, title="Multidestination Studio 1.4.0 - User Guide", author="sebts",
               subject="User guide for the Multidestination Studio plugin for OBS Studio")
     frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="f")
     doc.addPageTemplates([PageTemplate("cover", frames=[frame], onPage=on_cover),
@@ -486,11 +486,11 @@ def build():
             "Releases page.")]
     s += table([
         ["System", "Package", "Notes"],
-        ["Windows", "multidestination-studio-1.2.1-windows-x64-installer.exe",
+        ["Windows", "multidestination-studio-1.4.0-windows-x64-installer.exe",
          "The installer is not code-signed: Windows SmartScreen or Defender may ask you to confirm."],
         ["macOS", "Universal .pkg package", "Not signed: open System Settings → Privacy &amp; Security → Open "
                                             "Anyway."],
-        ["Ubuntu", "multidestination-studio-1.2.1-x86_64-linux-gnu.deb", "sudo apt install ./ followed by the "
+        ["Ubuntu", "multidestination-studio-1.4.0-x86_64-linux-gnu.deb", "sudo apt install ./ followed by the "
                                                                          "file name."],
         ["Companion", "obs-studio-4.0.0-multidestination.3.tgz", "Optional: the Companion module (chapter 12)."],
     ], [22, 70, 73])
@@ -520,10 +520,12 @@ def build():
         ["File", "Exit Multidestination Studio."],
         ["Edit", "Undo, copy and paste, group, remove, transform, order, properties and filters for the selected "
                  "source (chapter 7)."],
-        ["Destinations", "One submenu per destination, Manage destinations, Output blending, New destination "
-                         "(chapters 5 and 10)."],
+        ["Destinations", "One submenu per destination, Manage destinations, Output blending, New destination, "
+                         "export and import of destination configurations (chapters 5 and 10), MDS Simulator "
+                         "(chapter 14)."],
         ["Docks", "Show or hide each dock, Reset docks, Fullscreen (F11)."],
-        ["Show", "New show, Save show, Save show as, Load show, Import, Export (chapter 14)."],
+        ["Show", "New show, Save show, Save show as, Load show, Export show, Import show, Import show folder, "
+                 "Open show folder, OBS scene collection import and export (chapter 15)."],
         ["Configuration Settings", "After a transition, Destinations shown, Cues, Startup Settings, Language "
                                    "(chapter 13)."],
     ], [42, 123])
@@ -612,6 +614,14 @@ def build():
             "it is what OBS streams and records. If you do not need it, choose <b>Deactivate &amp; hide</b> in its "
             "submenu: it disappears from the studio, its scenes are kept for later, and streaming and recording "
             "are disabled until you reactivate it.")]
+    s += [P("Destination configurations", h2)]
+    s += [P("A <b>destination configuration</b> keeps the destinations of a show so that you can reuse them in "
+            "another show: name, resolution, output screen, lock and all the output blending settings, and "
+            "whether the default OBS destination is active. <b>Destinations → Export destination "
+            "configuration…</b> saves them in a <b>.mdsdest</b> file (in Documents/Multidestination Studio/"
+            "Destination configs by default); <b>Import destination configuration…</b> adds them to the show, or "
+            "replaces its destinations. Each <b>New show</b> asks whether to start from blank or from a "
+            "destination configuration.")]
 
     # 6 -------------------------------------------------------------
     s += [PageBreak(), P("6. Scenes", h1)]
@@ -814,6 +824,9 @@ def build():
     s += table([
         ["Column", "Meaning"],
         ["Scene", "The scene taken live at this step."],
+        ["Start", "<b>Automatic</b>: the scene follows the previous one. <b>On GO (Space)</b>: the cue waits "
+                  "for the operator before this scene (the post-wait and Auto-follow of the previous scene are "
+                  "then not used). The first scene starts with the cue."],
         ["Pre-wait", "Delay before the scene goes live."],
         ["Transition", "<b>Default</b> (the transition of the Scene transitions dock) or any OBS transition. "
                        "The first scene has none of its own: it uses the transition that starts the cue."],
@@ -840,6 +853,18 @@ def build():
         "the operator (or put the transition to a background in the cue itself).",
         "Delete (Backspace on a Mac keyboard) deletes the selected cue.",
     ])
+    s += [P("GO with the space bar", h2)]
+    s += [P("As in a cue list, you can prepare everything in advance and run the show with one key. In the "
+            "studio, <b>Space</b> (or the <b>GO</b> button of the Cues dock) does the next thing:")]
+    s += bullets([
+        "a cue waiting for GO goes on to its next scene;",
+        "otherwise the cue in Preview is launched, with the default transition, and the next cue of the list "
+        "goes to Preview, ready for the next GO;",
+        "with no cue in Preview, the first cue goes to Preview.",
+    ])
+    s += [P("Name the cues as you like, for example with the number of the programme item. Space is ignored "
+            "while you type in a text field. Companion can send the same GO with the vendor request "
+            "<b>GoNextCue</b>.")]
     s += shot("The Cues dock with a cue running.", 50, "cues-dock.png")
     s += shot("A cue in Preview: the Preview title shows the cue name.", 45, "cue-preview.png")
     s += [P("Cues are saved with the scene collection. Double-click a cue to edit it; drag cues to reorder "
@@ -980,12 +1005,34 @@ def build():
     s += shot("The Startup Settings dialog.", 35, "startup-settings.png")
 
     # 14 ------------------------------------------------------------
-    s += [PageBreak(), P("14. Saving, shortcuts and troubleshooting", h1)]
+    s += [PageBreak(), P("14. MDS Simulator", h1)]
+    s += [P("The <b>MDS Simulator</b> shows your room on one screen: each <b>layer</b> shows one destination "
+            "live, already blended if it is a blended destination. Use it to practise at home without the real "
+            "screens, or to prepare a show and see how it will look in the room. Open it with "
+            "<b>Destinations → MDS Simulator…</b>.")]
+    s += bullets([
+        "<b>Add layer</b>: give it a name and choose its destination. A layer of a blended destination shows "
+        "all its outputs at their place in the output blending layout; their overlaps add up as on the real "
+        "projectors.",
+        "The room is a 16:9 area that fits any screen. Drag a layer to move it, drag ◢ to resize it: the "
+        "proportions of the destination are kept, and a wide destination (for example 2000×700) is scaled down "
+        "to fit.",
+        "Right-click a layer to change its destination, edit it, <b>Duplicate</b> it (the same destination shown "
+        "twice) or remove it. Double-click to edit it.",
+        "<b>Show on screen</b> puts the room alone in full screen on a screen you choose; <b>Esc</b> brings the "
+        "window back.",
+        "The layout is saved with the show, and goes with it in Export show. <b>Export layout…</b> and "
+        "<b>Import layout…</b> save or load the layout alone (.mdslayout); on import, layers are matched to the "
+        "destinations of the show by name.",
+    ])
+    s += shot("The MDS Simulator with a blended destination and two screens.", 80, "simulator.png")
+
+    s += [PageBreak(), P("15. Saving, shortcuts and troubleshooting", h1)]
     s += [P("What is saved, and where", h2)]
     s += bullets([
         "Destinations, their scenes and layouts, scene folders, cues, quick transitions, output blending and the "
-        "dock arrangement are saved in the OBS <b>scene collection</b>. Switching collection switches all of "
-        "them.",
+        "dock arrangement, and the MDS Simulator layout are saved in the OBS <b>scene collection</b>. Switching "
+        "collection switches all of them. Media files are in the show folder (below).",
         "Configuration Settings are saved in your OBS user settings and apply to every collection.",
     ])
     s += [P("Shows", h2)]
@@ -999,10 +1046,28 @@ def build():
         ["Save show as…", "Saves the current state as a new show (OBS asks for its name) and loads it. The "
                           "previous show stays as it was last saved."],
         ["Load show", "Lists the shows; the loaded one is checked. Choosing another one loads it."],
-        ["Import…", "Opens the OBS importer to add a scene collection from a file (OBS or another program). When "
-                    "one show is added, you can load it right away."],
-        ["Export…", "Saves the loaded show to a .json file, with the OBS exporter."],
-    ], [32, 133])
+        ["Export show…", "Saves the show in one <b>.mdsshow</b> file: the scene collection with its "
+                         "destinations, cues and Simulator layout, and every media file it uses."],
+        ["Import show…", "Adds a show from a .mdsshow file and loads it; its media files go to its show "
+                         "folder."],
+        ["Import show folder…", "Adds a show from a show folder copied from another computer (see below) and "
+                                "loads it."],
+        ["Open show folder", "Opens the folder of the loaded show in the file manager."],
+        ["Import / Export OBS scene collection…", "The OBS importer and exporter, for collections from OBS or "
+                                                  "other programs."],
+    ], [38, 127])
+    s += [P("The show folder", h2)]
+    s += [P("Each show has a folder in <b>Documents/Multidestination Studio/&lt;show&gt;</b>. Every media file "
+            "you add to the show (dropped in the studio, chosen in the properties of a source, a stinger) is "
+            "copied into its <b>Media</b> subfolder and used from there, so that the folder holds everything the "
+            "show needs. <b>Save show</b> also removes from the folder the media files the show no longer uses, "
+            "and writes <b>show.json</b>. To prepare a show at home and play it in the venue, copy the whole "
+            "folder and use <b>Import show folder…</b> on the other computer.")]
+    s += bullets([
+        "Local web pages (Browser source) are not copied, because they often need files next to them.",
+        "The first <b>Save show</b> of a show made with an earlier version copies all its media files into the "
+        "folder: it can take a while for large videos.",
+    ])
     s += shot("The Show menu.", 45, "show-menu.png")
     s += [P("When the show has changed, Multidestination Studio asks whether to save it: when you close the "
             "studio, when you quit OBS, and before New show or Load show. <b>Save</b> saves into the loaded show, "
@@ -1025,6 +1090,7 @@ def build():
         ["Delete", "Remove the selected scenes or sources (with confirmation)"],
         ["F2 (Enter on macOS)", "Rename the selected scene, folder, source or group"],
         ["Ctrl+Z", "Undo"],
+        ["Space", "GO: next scene of a cue waiting for GO, or launch the cue in Preview (Cues on)"],
         ["Ctrl+G / Ctrl+Shift+G", "Group selected sources / Ungroup"],
         ["Arrow keys", "Nudge the selected source or output"],
         ["Shift (while resizing)", "A source: free aspect ratio. An output: the opposite of its aspect lock"],
