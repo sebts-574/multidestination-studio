@@ -46,9 +46,6 @@ bool IsDirty();
 
 /* Enregistre l'état actuel dans le show chargé. */
 void Save();
-/* Changements abandonnés en fermant le studio : le fichier du show est
- * remis comme il était enregistré quand OBS se ferme. */
-void DiscardOnExit();
 
 /* Demande s'il faut enregistrer les modifications (Enregistrer / Ne pas
  * enregistrer / Annuler). Rien n'est demandé si rien n'a changé. */

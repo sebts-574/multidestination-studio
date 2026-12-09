@@ -198,7 +198,8 @@ void ScheduleBaseline()
 	});
 }
 
-/* Fermeture de la fenêtre d'OBS : demande avant qu'OBS n'enregistre. */
+/* Fermeture de la fenêtre d'OBS : c'est le seul moment où l'on demande s'il
+ * faut enregistrer le show, avant qu'OBS n'enregistre la collection. */
 class ExitFilter : public QObject {
 public:
 	using QObject::QObject;
@@ -208,12 +209,34 @@ protected:
 	{
 		if (event->type() != QEvent::Close || watched != MainWindow())
 			return false;
-		/* En quittant OBS, pas de question : les changements sont
-		 * enregistrés dans le show (médias et show.json compris), sauf
-		 * s'ils ont été abandonnés en fermant le studio. */
-		if (!revertOnExit && Show::IsDirty())
+		if (revertOnExit || !Show::IsDirty())
+			return false;
+
+		QMessageBox box(MainWindow());
+		box.setIcon(QMessageBox::Question);
+		box.setWindowTitle(Tr("MDS.ShowSaveTitle"));
+		box.setText(Tr("MDS.ShowExitQuestion").arg(showName));
+		box.setInformativeText(Tr("MDS.ShowExitInfo"));
+		QPushButton *save = box.addButton(Tr("MDS.ShowSaveButton"), QMessageBox::AcceptRole);
+		QPushButton *discard = box.addButton(Tr("MDS.ShowDontSave"), QMessageBox::DestructiveRole);
+		QPushButton *cancel = box.addButton(Tr("MDS.Cancel"), QMessageBox::RejectRole);
+		box.setDefaultButton(save);
+		box.setEscapeButton(cancel);
+		box.exec();
+
+		if (box.clickedButton() == save) {
 			Show::Save();
-		return false;
+			return false;
+		}
+		if (box.clickedButton() == discard) {
+			/* OBS enregistre encore l'état courant en quittant : le
+			 * fichier enregistré du show est remis à l'événement EXIT. */
+			revertOnExit = true;
+			return false;
+		}
+		/* Annuler : OBS reste ouvert. */
+		event->ignore();
+		return true;
 	}
 };
 
@@ -282,11 +305,6 @@ bool IsDirty()
 	if (!haveBaseline || showName != CurrentName())
 		return false;
 	return Fingerprint() != savedFingerprint;
-}
-
-void DiscardOnExit()
-{
-	revertOnExit = true;
 }
 
 void Save()

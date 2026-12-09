@@ -1200,11 +1200,8 @@ void StudioWindow::Close()
 
 bool StudioWindow::RequestClose()
 {
-	const Show::Answer answer = Show::AskToSave(this);
-	if (answer == Show::Answer::Cancelled)
-		return false;
-	if (answer == Show::Answer::Discarded)
-		Show::DiscardOnExit();
+	/* Pas de question ici : elle est posée une seule fois, en quittant
+	 * OBS, s'il reste des modifications non enregistrées. */
 	Close();
 	return true;
 }

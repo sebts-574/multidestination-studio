@@ -17,7 +17,7 @@ Every show has its folder in **Documents/Multidestination Studio/<show>**. Media
 Each scene of a cue can start **automatically** or **on GO**. In the studio, **Space** (or the new **GO** button of the Cues dock) goes on to the next scene of a waiting cue, or launches the cue in Preview and puts the next cue in Preview, ready for the next GO.
 
 ## Improved
-- **Quitting OBS no longer asks to save the show**: the changes are saved, as OBS does. The question stays when you close Multidestination Studio, and before loading or creating another show.
+- **One save question, when quitting OBS**: closing Multidestination Studio no longer asks to save the show. If the show has changed, the question comes once, when you quit OBS (and before loading or creating another show). **Don’t save** drops the changes, in the OBS scene collection of the show as well.
 
 ## Installation
 - **Windows 10/11**: `multidestination-studio-1.4.0-windows-x64-installer.exe` (not code-signed: SmartScreen may ask for confirmation).

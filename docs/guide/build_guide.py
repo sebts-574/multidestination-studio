@@ -1069,20 +1069,21 @@ def build():
         "folder: it can take a while for large videos.",
     ])
     s += shot("The Show menu.", 45, "show-menu.png")
-    s += [P("When the show has changed, Multidestination Studio asks whether to save it when you close the "
-            "studio, and before New show or Load show. <b>Save</b> saves into the loaded show, <b>Don’t save</b> "
-            "keeps the show as it was last saved, <b>Cancel</b> goes back. What is on air (Preview and Program "
-            "scenes) does not count as a change. Quitting OBS does not ask: the changes are saved in the show, as "
-            "OBS does.")]
+    s += [P("When the show has changed, Multidestination Studio asks whether to save it in two cases only: when "
+            "you quit OBS, and before New show or Load show. Closing the studio never asks: you can leave it and "
+            "come back to it, the changes are still there. <b>Save</b> saves into the loaded show, <b>Don’t "
+            "save</b> keeps the show as it was last saved, <b>Cancel</b> goes back (OBS stays open). What is on "
+            "air (Preview and Program scenes) does not count as a change.")]
     s += bullets([
+        "When quitting OBS, the question says that changes were made in Multidestination Studio. With <b>Don’t "
+        "save</b>, the changes are lost, in the OBS scene collection of the show as well: the show is the scene "
+        "collection.",
+        "Without Multidestination Studio, or when the show has not changed, OBS quits without asking, as usual.",
         "OBS itself keeps saving the scene collection while you work. With <b>Don’t save</b> before loading "
-        "another show, Multidestination Studio puts the show file back as it was last saved right away. With "
-        "<b>Don’t save</b> when you close the studio, it does so when OBS quits: changes made afterwards in the "
-        "OBS window are then not kept either, unless you save the show again.",
+        "another show, Multidestination Studio puts the show file back as it was last saved right away.",
         "Switching collection from the OBS <b>Scene Collection</b> menu keeps the OBS behaviour: the changes are "
         "saved without asking. If OBS stops unexpectedly, the latest changes are in the show.",
     ])
-    s += shot("The save prompt when closing the studio with unsaved changes.", 35, "show-save-prompt.png")
     s += [P("Shortcuts at a glance", h2)]
     s += table([
         ["Key", "Action"],

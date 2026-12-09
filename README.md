@@ -15,7 +15,7 @@ Version **1.4.0** · Windows, macOS, Linux · OBS Studio 31.1 or later · GPL-2.
 - **MDS Simulator**: a room view where layers show your destinations live (blended destinations included), to practise or prepare a show without the real screens.
 - **Show folders**: every show keeps its media in Documents/Multidestination Studio/<show>; shows export to one file or travel as a folder; destination configurations can be reused from show to show.
 - **Frames**: empty frames on a destination; files dropped on a frame fill it with their proportions kept.
-- **Shows**: a Show menu to create, save, save as, load, import and export scene collections, with a save prompt when you close the studio or quit OBS.
+- **Shows**: a Show menu to create, save, save as, load, import and export scene collections, with a save prompt when you quit OBS.
 - **Organisation**: scene folders (collapsible), OBS source groups, scene duplication.
 - **Cues** (optional): play several scenes one after the other, each with its pre-wait, transition, duration and post-wait, or Auto-follow at the end of a video, or a wait for GO; the space bar runs the show cue after cue; Stop fades to black.
 - **Companion / Stream Deck**: a Companion module with Multidestination Studio presets (scenes, transitions, settings, cues, cue status, group source selector), and obs-websocket vendor requests (`multidestination-studio`).
