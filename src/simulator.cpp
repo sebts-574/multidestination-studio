@@ -373,6 +373,10 @@ private:
 
 LayerTile::LayerTile(const std::string &layerId, RoomView *roomView) : QFrame(roomView), id(layerId), view(roomView)
 {
+	/* Case native : l'image (fenêtre native d'OBS) est placée par rapport
+	 * à elle et suit donc la case quand on la déplace. */
+	setAttribute(Qt::WA_NativeWindow);
+	setAttribute(Qt::WA_DontCreateNativeAncestors);
 	setObjectName("simLayer");
 	setStyleSheet("#simLayer { background: #111317; border: 1px solid #4a4f5a; }");
 	auto *layout = new QVBoxLayout(this);
