@@ -1023,8 +1023,9 @@ def build():
         "the same size.",
         "Right-click a layer to change its destination, edit it, <b>Duplicate</b> it (the same destination shown "
         "twice) or remove it.",
-        "<b>Show on screen</b> puts the room alone in full screen on a screen you choose; <b>Esc</b> brings the "
-        "window back.",
+        "<b>Show on screen</b> puts the room alone in full screen on a screen you choose. It is the live view: "
+        "layers are locked there (no handles, no moving, no editing); set them up in the window. <b>Esc</b> "
+        "brings the window back, at its place and size.",
         "The layout is saved with the show, and goes with it in Export show. <b>Export layout…</b> and "
         "<b>Import layout…</b> save or load the layout alone (.mdslayout); on import, layers are matched to the "
         "destinations of the show by name.",

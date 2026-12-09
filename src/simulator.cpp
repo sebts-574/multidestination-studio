@@ -90,6 +90,9 @@ struct Layer {
 };
 
 std::vector<Layer> layers;
+/* Salle affichée en direct (Show on screen) : layers verrouillés, sans
+ * poignées ; on les règle dans la fenêtre normale. */
+bool live = false;
 
 Layer *FindLayer(const std::string &id)
 {
@@ -351,6 +354,7 @@ public:
 	void RefreshTiles();
 	void Forget(Destination *d);
 	double Scale() const { return scale; }
+	void SetLive(bool on);
 
 	void EditLayerOf(const std::string &layerId);
 	void RemoveLayer(const std::string &layerId);
@@ -399,7 +403,7 @@ LayerTile::LayerTile(const std::string &layerId, RoomView *roomView) : QFrame(ro
 	connect(display, &OBSQTDisplay::DisplayCreated, this,
 		[this](OBSQTDisplay *w) { obs_display_add_draw_callback(w->GetDisplay(), DrawCb, this); });
 
-	setCursor(Qt::OpenHandCursor);
+	setCursor(live ? Qt::ArrowCursor : Qt::OpenHandCursor);
 	setMouseTracking(true);
 	Refresh();
 }
@@ -596,6 +600,10 @@ void LayerTile::UpdateCursor(int e)
 
 void LayerTile::mousePressEvent(QMouseEvent *event)
 {
+	if (live) {
+		event->accept();
+		return;
+	}
 	const Layer *l = FindLayer(id);
 	if (event->button() != Qt::LeftButton || !l) {
 		QFrame::mousePressEvent(event);
@@ -614,6 +622,8 @@ void LayerTile::mousePressEvent(QMouseEvent *event)
 
 void LayerTile::mouseMoveEvent(QMouseEvent *event)
 {
+	if (live)
+		return;
 	if (drag == Drag::None) {
 		const int e = EdgesAt(event->position());
 		if (e != hover) {
@@ -694,6 +704,8 @@ void LayerTile::leaveEvent(QEvent *event)
 void LayerTile::paintEvent(QPaintEvent *event)
 {
 	QFrame::paintEvent(event);
+	if (live)
+		return;
 	/* Huit poignées : les coins et le milieu de chaque côté. */
 	QPainter p(this);
 	const double s = HANDLE - 1.0;
@@ -714,12 +726,20 @@ void LayerTile::paintEvent(QPaintEvent *event)
 
 void LayerTile::mouseDoubleClickEvent(QMouseEvent *event)
 {
+	if (live) {
+		event->accept();
+		return;
+	}
 	view->EditLayerOf(id);
 	event->accept();
 }
 
 void LayerTile::contextMenuEvent(QContextMenuEvent *event)
 {
+	if (live) {
+		event->accept();
+		return;
+	}
 	QMenu menu(this);
 	RoomView *v = view;
 	const std::string layerId = id;
@@ -752,6 +772,15 @@ void LayerTile::contextMenuEvent(QContextMenuEvent *event)
 /* ---------------------------------------------------------------- */
 /* Vue salle                                                          */
 /* ---------------------------------------------------------------- */
+
+void RoomView::SetLive(bool on)
+{
+	live = on;
+	for (LayerTile *t : tiles) {
+		t->setCursor(on ? Qt::ArrowCursor : Qt::OpenHandCursor);
+		t->update();
+	}
+}
 
 void RoomView::Rebuild()
 {
@@ -1010,6 +1039,7 @@ public:
 		/* Place et taille de la fenêtre, remises en revenant (Échap). */
 		if (!isFullScreen())
 			normalGeometry = saveGeometry();
+		view->SetLive(true);
 		bar->hide();
 		layout()->setContentsMargins(0, 0, 0, 0);
 		if (isFullScreen())
@@ -1020,10 +1050,23 @@ public:
 	}
 
 protected:
+	/* Sortie du plein écran autrement que par Échap : la salle redevient
+	 * modifiable. */
+	void changeEvent(QEvent *event) override
+	{
+		if (event->type() == QEvent::WindowStateChange && !isFullScreen() && live) {
+			view->SetLive(false);
+			bar->show();
+			layout()->setContentsMargins(8, 8, 8, 8);
+		}
+		QWidget::changeEvent(event);
+	}
+
 	void keyPressEvent(QKeyEvent *event) override
 	{
 		if (event->key() == Qt::Key_Escape && isFullScreen()) {
 			showNormal();
+			view->SetLive(false);
 			bar->show();
 			layout()->setContentsMargins(8, 8, 8, 8);
 			/* Après la sortie du plein écran (animée sur macOS) : la
