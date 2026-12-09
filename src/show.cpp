@@ -28,11 +28,13 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #include <QAction>
 #include <QApplication>
+#include <QCheckBox>
 #include <QCloseEvent>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QInputDialog>
+#include <QMetaObject>
 #include <QMainWindow>
 #include <QMessageBox>
 #include <QPointer>
@@ -435,6 +437,67 @@ void Load(QWidget *parent, const QString &name)
 	if (name.isEmpty() || name == CurrentName())
 		return;
 	SwitchShow(parent, [&]() { obs_frontend_set_current_scene_collection(name.toUtf8().constData()); });
+}
+
+void Delete(QWidget *parent)
+{
+	const QString name = CurrentName();
+	if (name.isEmpty())
+		return;
+	QWidget *owner = PromptParent(parent);
+
+	/* OBS garde toujours au moins une collection de scènes. */
+	if (Names().size() < 2) {
+		QMessageBox::information(owner, Tr("MDS.ShowDeleteTitle"), Tr("MDS.ShowDeleteLast").arg(name));
+		return;
+	}
+	QAction *remove = ObsAction("actionRemoveSceneCollection");
+	if (!remove) {
+		obs_log(LOG_WARNING, "show: OBS remove scene collection action not found");
+		return;
+	}
+
+	const QString folder = ShowFolder::BaseDir() + "/" + ShowFolder::SafeName(name);
+	const bool hasFolder = QDir(folder).exists();
+
+	QMessageBox box(owner);
+	box.setIcon(QMessageBox::Warning);
+	box.setWindowTitle(Tr("MDS.ShowDeleteTitle"));
+	box.setText(Tr("MDS.ShowDeleteQuestion").arg(name));
+	QCheckBox *trashFolder = nullptr;
+	if (hasFolder) {
+		trashFolder = new QCheckBox(Tr("MDS.ShowDeleteFolder"), &box);
+		trashFolder->setChecked(true);
+		box.setCheckBox(trashFolder);
+	}
+	QPushButton *del = box.addButton(Tr("MDS.ShowDeleteButton"), QMessageBox::DestructiveRole);
+	QPushButton *cancel = box.addButton(Tr("MDS.Cancel"), QMessageBox::RejectRole);
+	box.setDefaultButton(cancel);
+	box.setEscapeButton(cancel);
+	box.exec();
+	if (box.clickedButton() != del)
+		return;
+	const bool moveFolder = trashFolder && trashFolder->isChecked();
+
+	/* Le show disparaît : rien à enregistrer ni à remettre en quittant. */
+	revertOnExit = false;
+	haveBaseline = false;
+
+	/* La commande Supprimer d'OBS, sans sa propre question (déjà posée). */
+	QWidget *main = MainWindow();
+	if (!main || !QMetaObject::invokeMethod(main, "on_actionRemoveSceneCollection_triggered", Qt::DirectConnection,
+						Q_ARG(bool, true)))
+		remove->trigger();
+
+	if (CurrentName() == name || Names().contains(name)) {
+		obs_log(LOG_WARNING, "show: \"%s\" was not deleted", name.toUtf8().constData());
+		return;
+	}
+	obs_log(LOG_INFO, "show: deleted \"%s\"", name.toUtf8().constData());
+
+	if (moveFolder && QDir(folder).exists() && !QFile::moveToTrash(folder))
+		QMessageBox::warning(owner, Tr("MDS.ShowDeleteTitle"),
+				     Tr("MDS.ShowDeleteFolderFailed").arg(QDir::toNativeSeparators(folder)));
 }
 
 void Import(QWidget *parent)

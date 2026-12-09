@@ -60,6 +60,10 @@ QString FilePath(const QString &name);
 void New(QWidget *parent);
 void SaveAs(QWidget *parent);
 void Load(QWidget *parent, const QString &name);
+/* Supprime le show chargé (après confirmation) ; OBS en charge un autre.
+ * Son dossier (médias) peut être mis à la corbeille. Impossible s'il n'y a
+ * qu'un show. */
+void Delete(QWidget *parent);
 void Import(QWidget *parent);
 void Export(QWidget *parent);
 

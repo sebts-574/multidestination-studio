@@ -524,7 +524,7 @@ def build():
                          "export and import of destination configurations (chapters 5 and 10), MDS Simulator "
                          "(chapter 14)."],
         ["Docks", "Show or hide each dock, Reset docks, Fullscreen (F11)."],
-        ["Show", "New show, Save show, Save show as, Load show, Export show, Import show, Import show folder, "
+        ["Show", "New show, Save show, Save show as, Load show, Delete show, Export show, Import show, Import show folder, "
                  "Open show folder (chapter 15)."],
         ["Configuration Settings", "After a transition, Destinations shown, Cues, Startup Settings, Language "
                                    "(chapter 13)."],
@@ -1052,6 +1052,8 @@ def build():
         ["Save show as…", "Saves the current state as a new show (OBS asks for its name) and loads it. The "
                           "previous show stays as it was last saved."],
         ["Load show", "Lists the shows; the loaded one is checked. Choosing another one loads it."],
+        ["Delete show…", "Deletes the loaded show after a confirmation, and loads another one. Its show folder "
+                         "(media files) can go to the trash too. The last show cannot be deleted."],
         ["Export show…", "Saves the show in one <b>.mdsshow</b> file: the scene collection with its "
                          "destinations, cues and Simulator layout, and every media file it uses."],
         ["Import show…", "Adds a show from a .mdsshow file and loads it; its media files go to its show "

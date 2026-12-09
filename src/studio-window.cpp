@@ -988,6 +988,10 @@ void StudioWindow::BuildMenus()
 	connect(showMenu->addAction(Tr("MDS.ShowSaveAs")), &QAction::triggered, this,
 		[this]() { OpenOnStudio([this]() { Show::SaveAs(this); }); });
 	loadShowMenu = showMenu->addMenu(Tr("MDS.ShowLoad"));
+	connect(showMenu->addAction(Tr("MDS.ShowDelete")), &QAction::triggered, this, [this]() {
+		Show::Delete(this);
+		FillShowMenu();
+	});
 	showMenu->addSeparator();
 	connect(showMenu->addAction(Tr("MDS.ShowExportPackage")), &QAction::triggered, this,
 		[this]() { ShowPackage::ExportFile(this); });

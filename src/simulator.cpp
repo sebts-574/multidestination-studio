@@ -29,6 +29,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <obs-module.h>
 #include <plugin-support.h>
 
+#include <QCloseEvent>
 #include <QComboBox>
 #include <QContextMenuEvent>
 #include <QDialog>
@@ -1049,55 +1050,152 @@ public:
 		MarkChanged();
 	}
 
-	/* Vue salle seule, en plein écran sur un écran (Échap pour revenir). */
+	/* Vue live : la salle seule, en plein écran sur un écran, layers
+	 * verrouillés (Échap pour revenir). L'état live est tenu ici et ne
+	 * dépend pas des changements d'état de la fenêtre : sur macOS, le
+	 * passage en plein écran est animé et signale des états intermédiaires. */
 	void ShowOn(QScreen *screen)
 	{
-		/* Place et taille de la fenêtre, remises en revenant (Échap). */
-		if (!isFullScreen())
+		if (!screen)
+			return;
+		if (!liveWanted && !isFullScreen())
 			normalGeometry = saveGeometry();
+		liveWanted = true;
+		reachedFull = false;
+		target = screen;
 		view->SetLive(true);
 		bar->hide();
 		layout()->setContentsMargins(0, 0, 0, 0);
-		if (isFullScreen())
+
+		if (isFullScreen()) {
+			if (this->screen() == screen) {
+				/* Déjà en plein écran sur cet écran : pas de sortie puis
+				 * de retour (que macOS peut ignorer en pleine animation). */
+				reachedFull = true;
+				raise();
+				activateWindow();
+				return;
+			}
+			/* Autre écran : sortir d'abord, puis attendre la fin de la
+			 * sortie avant de repartir en plein écran. */
+			switching = true;
 			showNormal();
-		setGeometry(screen->geometry());
-		showFullScreen();
-		raise();
+			WaitNormalThenFull(0);
+			return;
+		}
+		GoFull();
 	}
 
 protected:
-	/* Sortie du plein écran autrement que par Échap : la salle redevient
-	 * modifiable. */
 	void changeEvent(QEvent *event) override
 	{
-		if (event->type() == QEvent::WindowStateChange && !isFullScreen() && live) {
-			view->SetLive(false);
-			bar->show();
-			layout()->setContentsMargins(8, 8, 8, 8);
+		if (event->type() == QEvent::WindowStateChange && liveWanted) {
+			if (isFullScreen())
+				reachedFull = true;
+			else if (reachedFull && !switching)
+				/* Sortie réelle du plein écran (bouton vert de macOS,
+				 * raccourci système…) : la salle redevient modifiable. */
+				QTimer::singleShot(0, this, [this]() {
+					if (liveWanted && reachedFull && !switching && !isFullScreen())
+						ExitLive();
+				});
 		}
 		QWidget::changeEvent(event);
 	}
 
-	void keyPressEvent(QKeyEvent *event) override
+	/* Fenêtre fermée en live : elle se rouvrira en fenêtre de réglage. */
+	void closeEvent(QCloseEvent *event) override
 	{
-		if (event->key() == Qt::Key_Escape && isFullScreen()) {
-			showNormal();
+		if (liveWanted) {
+			liveWanted = false;
+			reachedFull = false;
+			switching = false;
 			view->SetLive(false);
 			bar->show();
 			layout()->setContentsMargins(8, 8, 8, 8);
-			/* Après la sortie du plein écran (animée sur macOS) : la
-			 * fenêtre reprend sa place et sa taille, barre de titre
-			 * visible. */
-			QTimer::singleShot(0, this, [this]() { RestoreNormal(); });
-			QTimer::singleShot(400, this, [this]() { RestoreNormal(); });
+			if (isFullScreen())
+				showNormal();
+		}
+		QWidget::closeEvent(event);
+	}
+
+	void keyPressEvent(QKeyEvent *event) override
+	{
+		if (event->key() == Qt::Key_Escape && (liveWanted || isFullScreen())) {
+			ExitLive();
 			return;
 		}
 		QWidget::keyPressEvent(event);
 	}
 
 private:
+	void GoFull()
+	{
+		if (!liveWanted)
+			return;
+		QScreen *s = target ? target.data() : QGuiApplication::primaryScreen();
+		if (s)
+			setGeometry(s->geometry());
+		showFullScreen();
+		raise();
+		activateWindow();
+		/* macOS peut ignorer une demande faite pendant une animation : on
+		 * vérifie, et on redemande une fois. */
+		QTimer::singleShot(1500, this, [this]() {
+			if (liveWanted && !isFullScreen()) {
+				showFullScreen();
+				raise();
+			}
+		});
+	}
+
+	void WaitNormalThenFull(int tries)
+	{
+		QTimer::singleShot(tries == 0 ? 50 : 100, this, [this, tries]() {
+			if (!liveWanted)
+				return;
+			if (isFullScreen() && tries < 30) {
+				WaitNormalThenFull(tries + 1);
+				return;
+			}
+			/* Laisse finir l'animation de sortie (macOS). */
+#ifdef __APPLE__
+			const int settle = 350;
+#else
+			const int settle = 0;
+#endif
+			QTimer::singleShot(settle, this, [this]() {
+				switching = false;
+				reachedFull = false;
+				GoFull();
+			});
+		});
+	}
+
+	/* Retour à la fenêtre de réglage : salle modifiable, place et taille
+	 * d'avant. */
+	void ExitLive()
+	{
+		liveWanted = false;
+		reachedFull = false;
+		switching = false;
+		view->SetLive(false);
+		bar->show();
+		layout()->setContentsMargins(8, 8, 8, 8);
+		if (isFullScreen())
+			showNormal();
+		/* Après la sortie du plein écran (animée sur macOS). */
+		QTimer::singleShot(0, this, [this]() { RestoreNormal(); });
+		QTimer::singleShot(400, this, [this]() { RestoreNormal(); });
+#ifdef __APPLE__
+		QTimer::singleShot(900, this, [this]() { RestoreNormal(); });
+#endif
+	}
+
 	void RestoreNormal()
 	{
+		if (liveWanted)
+			return;
 		if (isFullScreen())
 			return;
 		if (normalGeometry.isEmpty() || !restoreGeometry(normalGeometry))
@@ -1120,6 +1218,10 @@ private:
 	QWidget *bar = nullptr;
 	RoomView *view = nullptr;
 	QByteArray normalGeometry;
+	bool liveWanted = false;  /* vue live demandée */
+	bool reachedFull = false; /* le plein écran a bien été atteint */
+	bool switching = false;   /* changement d'écran en cours */
+	QPointer<QScreen> target;
 };
 
 QPointer<SimulatorWindow> window;
