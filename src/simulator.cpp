@@ -293,6 +293,8 @@ public:
 
 	const std::string &Id() const { return id; }
 	double Aspect() const { return aspect; }
+	/* Live : seulement l'image et un fin contour (ni en-tête ni poignées). */
+	void ApplyLive();
 	/* Destination et placement des sorties ; true si les proportions
 	 * changent. */
 	bool Refresh();
@@ -317,6 +319,7 @@ private:
 
 	std::string id;
 	RoomView *view;
+	QWidget *header = nullptr;
 	QLabel *title = nullptr;
 	QLabel *status = nullptr;
 	OBSQTDisplay *display = nullptr;
@@ -383,7 +386,7 @@ LayerTile::LayerTile(const std::string &layerId, RoomView *roomView) : QFrame(ro
 	layout->setContentsMargins(HANDLE, HANDLE, HANDLE, HANDLE);
 	layout->setSpacing(0);
 
-	auto *header = new QWidget(this);
+	header = new QWidget(this);
 	header->setFixedHeight(HEADER_H);
 	header->setStyleSheet("background: #262a33; border: none;");
 	auto *row = new QHBoxLayout(header);
@@ -407,8 +410,8 @@ LayerTile::LayerTile(const std::string &layerId, RoomView *roomView) : QFrame(ro
 	connect(display, &OBSQTDisplay::DisplayCreated, this,
 		[this](OBSQTDisplay *w) { obs_display_add_draw_callback(w->GetDisplay(), DrawCb, this); });
 
-	setCursor(live ? Qt::ArrowCursor : Qt::OpenHandCursor);
 	setMouseTracking(true);
+	ApplyLive();
 	Refresh();
 }
 
@@ -777,13 +780,21 @@ void LayerTile::contextMenuEvent(QContextMenuEvent *event)
 /* Vue salle                                                          */
 /* ---------------------------------------------------------------- */
 
+void LayerTile::ApplyLive()
+{
+	const int band = live ? 1 : HANDLE;
+	layout()->setContentsMargins(band, band, band, band);
+	header->setVisible(!live);
+	setCursor(live ? Qt::ArrowCursor : Qt::OpenHandCursor);
+	update();
+}
+
 void RoomView::SetLive(bool on)
 {
 	live = on;
-	for (LayerTile *t : tiles) {
-		t->setCursor(on ? Qt::ArrowCursor : Qt::OpenHandCursor);
-		t->update();
-	}
+	for (LayerTile *t : tiles)
+		t->ApplyLive();
+	Relayout();
 }
 
 void RoomView::Rebuild()
@@ -831,11 +842,12 @@ void RoomView::Relayout()
 		if (!l)
 			continue;
 		const double pw = l->w * scale;
-		const double ph = pw / std::max(0.01, t->Aspect()) + HEADER_H;
+		const int band = live ? 1 : HANDLE;
+		const double ph = pw / std::max(0.01, t->Aspect()) + (live ? 0 : HEADER_H);
 		/* Le bord des poignées est autour de la place du layer. */
-		t->setGeometry(int(std::lround(origin.x() + l->x * scale)) - HANDLE,
-			       int(std::lround(origin.y() + l->y * scale)) - HANDLE,
-			       std::max(60, int(std::lround(pw))) + 2 * HANDLE, int(std::lround(ph)) + 2 * HANDLE);
+		t->setGeometry(int(std::lround(origin.x() + l->x * scale)) - band,
+			       int(std::lround(origin.y() + l->y * scale)) - band,
+			       std::max(60, int(std::lround(pw))) + 2 * band, int(std::lround(ph)) + 2 * band);
 	}
 	update();
 }
