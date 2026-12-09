@@ -525,7 +525,7 @@ def build():
                          "(chapter 14)."],
         ["Docks", "Show or hide each dock, Reset docks, Fullscreen (F11)."],
         ["Show", "New show, Save show, Save show as, Load show, Export show, Import show, Import show folder, "
-                 "Open show folder, OBS scene collection import and export (chapter 15)."],
+                 "Open show folder (chapter 15)."],
         ["Configuration Settings", "After a transition, Destinations shown, Cues, Startup Settings, Language "
                                    "(chapter 13)."],
     ], [42, 123])
@@ -1057,9 +1057,9 @@ def build():
         ["Import show folder…", "Adds a show from a show folder copied from another computer (see below) and "
                                 "loads it."],
         ["Open show folder", "Opens the folder of the loaded show in the file manager."],
-        ["Import / Export OBS scene collection…", "The OBS importer and exporter, for collections from OBS or "
-                                                  "other programs."],
     ], [38, 127])
+    s += [P("A plain OBS scene collection (from OBS or another program) is imported or exported with the OBS "
+            "<b>Scene Collection</b> menu; it then appears in <b>Load show</b>.")]
     s += [P("The show folder", h2)]
     s += [P("Each show has a folder in <b>Documents/Multidestination Studio/&lt;show&gt;</b>. Every media file "
             "you add to the show (dropped in the studio, chosen in the properties of a source, a stinger) is "

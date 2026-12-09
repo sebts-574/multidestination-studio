@@ -997,11 +997,7 @@ void StudioWindow::BuildMenus()
 		[this]() { ShowPackage::ImportFolder(this); });
 	connect(showMenu->addAction(Tr("MDS.ShowOpenFolder")), &QAction::triggered, this,
 		[]() { ShowPackage::OpenFolder(); });
-	showMenu->addSeparator();
-	connect(showMenu->addAction(Tr("MDS.ShowImportObs")), &QAction::triggered, this,
-		[this]() { OpenOnStudio([this]() { Show::Import(this); }); });
-	connect(showMenu->addAction(Tr("MDS.ShowExportObs")), &QAction::triggered, this,
-		[this]() { OpenOnStudio([this]() { Show::Export(this); }); });
+	/* Collections OBS seules : menu Collection de scènes d'OBS. */
 #ifndef Q_OS_MACOS
 	connect(showMenu, &QMenu::aboutToShow, this, &StudioWindow::FillShowMenu);
 #endif
