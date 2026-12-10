@@ -15,7 +15,7 @@ Version **1.4.1** · Windows, macOS, Linux · OBS Studio 31.1 or later · GPL-2.
 - **MDS Simulator**: a room view where layers show your destinations live (blended destinations included), to practise or prepare a show without the real screens.
 - **Show folders**: every show keeps its media in Documents/Multidestination Studio/<show>; shows export to one file or travel as a folder; destination configurations can be reused from show to show.
 - **Frames**: empty frames on a destination; files dropped on a frame fill it with their proportions kept.
-- **Shows**: a Show menu to create, save, save as, load, import and export scene collections, with a save prompt when you quit OBS.
+- **Shows**: a Show menu to create, save, save as, load, delete, export and import shows (with their media), with a save prompt when you quit OBS.
 - **Organisation**: scene folders (collapsible), OBS source groups, scene duplication.
 - **Cues** (optional): play several scenes one after the other, each with its pre-wait, transition, duration and post-wait, or Auto-follow at the end of a video, or a wait for GO; the space bar runs the show cue after cue; Stop fades to black.
 - **Companion / Stream Deck**: a Companion module with Multidestination Studio presets (scenes, transitions, settings, cues, cue status, group source selector), and obs-websocket vendor requests (`multidestination-studio`).
@@ -47,7 +47,13 @@ If you used a test version named `destinations-for-obs`, the Windows installer r
 4. Add sources in each destination's Preview, place them with the mouse.
 5. Press **Transition** or **Cut**. Open the destination on its screen from the **Destinations** menu.
 
-The full user guide is in [`docs/`](docs/).
+Documentation (PDF), in English, French and Norwegian:
+
+| Document | English | Français | Norsk |
+|---|---|---|---|
+| User Guide (everything) | [User Guide](docs/Multidestination-Studio-1.4.1-User-Guide.pdf) | [Guide utilisateur](docs/Multidestination-Studio-1.4.1-Guide-utilisateur.pdf) | [Brukerveiledning](docs/Multidestination-Studio-1.4.1-Brukerveiledning.pdf) |
+| Quick Guide (the essentials) | [Quick Guide](docs/Multidestination-Studio-1.4.1-Quick-Guide.pdf) | [Guide rapide](docs/Multidestination-Studio-1.4.1-Guide-rapide.pdf) | [Hurtigguide](docs/Multidestination-Studio-1.4.1-Hurtigguide.pdf) |
+| Tutorial (learn step by step) | [Tutorial](docs/Multidestination-Studio-1.4.1-Tutorial.pdf) | [Tutoriel](docs/Multidestination-Studio-1.4.1-Tutoriel.pdf) | [Veiledning](docs/Multidestination-Studio-1.4.1-Veiledning.pdf) |
 
 To control the studio from Bitfocus Companion or a Stream Deck, see [Companion / Stream Deck](docs/companion-module.md).
 
@@ -69,7 +75,7 @@ src/            plugin source (C++17, Qt 6)
 data/locale/    en-US, fr-FR, nb-NO translations
 data/effects/   blend.effect (output blending shader)
 build-aux/      Windows installer script (Inno Setup)
-docs/           release notes and user guide
+docs/           release notes and documentation (PDF; sources in docs/guide)
 ```
 
 ## License

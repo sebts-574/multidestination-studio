@@ -1,0 +1,91 @@
+"""Multidestination Studio - Hurtigguide, norsk (bokmål)."""
+from guide_kit import *  # noqa: F401,F403
+
+TITLE = "Hurtigguide"
+
+
+def content():
+    s = []
+    s += [P("Hurtigguide", h1)]
+    s += [P("Det viktigste for å bruke Multidestination Studio. Resten står i brukerveiledningen.")]
+
+    s += [P("Tre ideer", h2)]
+    s += table([
+        ["Idé", "Kort fortalt"],
+        ["Destinasjon", "Én utgang: en skjerm, en LED-vegg, blendede projektorer. Destinasjonen <b>Standard "
+                        "(OBS)</b> er OBS-lerretet du strømmer og tar opp."],
+        ["Scene", "Delt av alle destinasjonene. En scene <b>dekker</b> noen av dem, hver med sitt eget oppsett."],
+        ["Forhåndsvisning → Program", "Forbered i forhåndsvisningen, trykk <b>Overgang</b>: alle destinasjonene "
+                                      "scenen dekker, går på lufta i samme øyeblikk. De andre beholder "
+                                      "programmet sitt."],
+    ], [38, 127])
+
+    s += [P("Åpne og gå ut", h2)]
+    s += bullets([
+        "Åpne: <b>Multidestination Studio</b>-knappen i Kontroller-dokken i OBS (eller Verktøy-menyen).",
+        "<b>F11</b>: fullskjerm av / på. <b>Esc</b> eller <b>Fil → Avslutt Multidestination Studio</b>: gå ut.",
+        "Å gå ut av studioet spør aldri om noe: arbeidet ditt er der når du kommer tilbake.",
+    ])
+
+    s += [P("Bygg et show", h2)]
+    s += steps([
+        "<b>Show → Nytt show…</b>: gi det et navn, og start fra bunnen eller fra et destinasjonsoppsett.",
+        "<b>Destinasjoner → Ny destinasjon …</b>: navn, oppløsning, utgangsskjerm. Én per skjerm.",
+        "<b>+</b> i Scener-dokken: gi scenen et navn og kryss av for destinasjonene den dekker.",
+        "Klikk på en forhåndsvisningsflis, og legg til kilder med <b>+</b> i Kilder-dokken, eller slipp bilde- og "
+        "videofiler på flisen. <b>+ → Ramme…</b> lager et område å slippe filer i.",
+        "I undermenyen til hver destinasjon: <b>Åpne i fullskjerm</b> sender programmet til skjermen.",
+        "<b>Show → Lagre show</b>.",
+    ])
+
+    s += [P("På lufta", h2)]
+    s += table([
+        ["Kontroll", "Hva den gjør"],
+        ["Overgang", "Forhåndsvisning til program, med overgangen i Sceneoverganger-dokken."],
+        ["Hurtigoverganger", "Det samme med fast overgang og varighet. Legg dem til med <b>+</b>."],
+        ["T-bar", "En manuell overgang: dra helt ut for å fullføre, tilbake for å avbryte."],
+        ["Lås", "På en forhåndsvisningsflis: denne destinasjonen beholder programmet."],
+        ["Endre PGM", "Rød: du redigerer det som er på lufta. Klikk igjen for å beskytte programmet."],
+        ["Forstørr", "Viser én destinasjon stort for nøyaktig plassering. <b>Vis alle</b> går tilbake."],
+    ], [38, 127])
+
+    s += [P("Cues og GO", h2)]
+    s += bullets([
+        "Slå på: <b>Innstillinger → Cues … → Aktiver cues</b>.",
+        "<b>+</b> i Cues-dokken: list opp scenene, med ventetider og en overgang for hver.",
+        "Hver scene starter <b>Automatisk</b> eller <b>På GO (mellomrom)</b>.",
+        "<b>Mellomrom</b> = GO: neste scene i en cue som venter, eller start cuen i forhåndsvisningen og legg den "
+        "neste i forhåndsvisningen.",
+    ])
+
+    s += [P("Projektorer", h2)]
+    s += [P("<b>Destinasjoner → Utgangsblending</b>: én utgang per projektor, dra dem til layouten så de "
+            "overlapper, og sett layoutstørrelsen. Juster med <b>Testbilde</b>, deretter gamma og svartnivå.")]
+
+    s += [P("Show og filer", h2)]
+    s += bullets([
+        "Et show = en scenesamling i OBS med alt studioet lagrer i den.",
+        "Mediefilene kopieres til <b>Documents/Multidestination Studio/&lt;show&gt;</b>.",
+        "<b>Eksporter show…</b> lager én .mdsshow-fil med alle mediefilene: <b>Importer show…</b> på en annen "
+        "datamaskin.",
+        "<b>Slett show…</b> sletter det lastede showet (mappen kan flyttes til papirkurven).",
+        "Ulagrede endringer: du blir spurt én gang, når du avslutter OBS (og før Nytt show eller Åpne show).",
+    ])
+
+    s += [P("MDS Simulator", h2)]
+    s += [P("<b>Destinasjoner → MDS Simulator…</b>: rommet ditt på én skjerm, ett <b>lag</b> per destinasjon, "
+            "direkte. Plasser lagene i vinduet (håndtak, eller skriv inn størrelse og posisjon). <b>Vis på "
+            "skjerm</b> = den låste direktevisningen; <b>Esc</b> går tilbake til vinduet.")]
+
+    s += [P("Taster", h2)]
+    s += table([
+        ["Tast", "Handling"],
+        ["Mellomrom", "GO (cues)"],
+        ["F11", "Fullskjerm av / på"],
+        ["Esc", "Gå ut av studioet, lukk en klikket projeksjon, gå ut av direktevisningen i Simulator"],
+        ["Delete", "Fjern utvalget (med bekreftelse)"],
+        ["F2 (Enter på macOS)", "Gi nytt navn"],
+        ["Ctrl+Z (Cmd+Z)", "Angre"],
+        ["Piltaster", "Finjuster valgt kilde"],
+    ], [45, 120])
+    return s
