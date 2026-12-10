@@ -26,3 +26,5 @@
 
 # Exclude CMake build number cache
 /cmake/.CMakeBuildNumber
+
+__pycache__/
