@@ -9,6 +9,7 @@
 !/docs
 !/companion
 !/src
+!/website
 !.clang-format
 !.gersemirc
 !.gitignore
