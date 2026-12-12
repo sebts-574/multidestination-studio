@@ -54,6 +54,7 @@ Documentation (PDF), in English, French and Norwegian:
 | User Guide (everything) | [User Guide](docs/Multidestination-Studio-1.4.1-User-Guide.pdf) | [Guide utilisateur](docs/Multidestination-Studio-1.4.1-Guide-utilisateur.pdf) | [Brukerveiledning](docs/Multidestination-Studio-1.4.1-Brukerveiledning.pdf) |
 | Quick Guide (the essentials) | [Quick Guide](docs/Multidestination-Studio-1.4.1-Quick-Guide.pdf) | [Guide rapide](docs/Multidestination-Studio-1.4.1-Guide-rapide.pdf) | [Hurtigguide](docs/Multidestination-Studio-1.4.1-Hurtigguide.pdf) |
 | Tutorial (learn step by step) | [Tutorial](docs/Multidestination-Studio-1.4.1-Tutorial.pdf) | [Tutoriel](docs/Multidestination-Studio-1.4.1-Tutoriel.pdf) | [Veiledning](docs/Multidestination-Studio-1.4.1-Veiledning.pdf) |
+| Companion module (Stream Deck) | [Companion Module Guide](docs/Multidestination-Studio-1.4.1-Companion-Module-Guide.pdf) | — | — |
 
 To control the studio from Bitfocus Companion or a Stream Deck, see [Companion / Stream Deck](docs/companion-module.md).
 

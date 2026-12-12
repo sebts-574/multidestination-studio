@@ -20,6 +20,7 @@ DOCS = {
     "user_guide": ({"en": "User-Guide", "fr": "Guide-utilisateur", "nb": "Brukerveiledning"}, True),
     "quick_guide": ({"en": "Quick-Guide", "fr": "Guide-rapide", "nb": "Hurtigguide"}, False),
     "tutorial": ({"en": "Tutorial", "fr": "Tutoriel", "nb": "Veiledning"}, False),
+    "companion_guide": ({"en": "Companion-Module-Guide", "fr": "", "nb": ""}, False),
 }
 LANGS = ("en", "fr", "nb")
 
