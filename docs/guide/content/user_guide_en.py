@@ -296,7 +296,8 @@ def content():
         "bottom of every scene of the destination. Under <b>Used in scenes</b>, tick or untick the scenes.",
         "<b>Add files…</b> adds images or videos: each file becomes a source named after it, at its original size "
         "and centred like a dropped file, and appears at once in every scene that uses the library. The files are copied to the "
-        "show folder. A new background is added in one place only.",
+        "show folder. A new background is added in one place only. <b>Add existing source…</b> puts sources "
+        "already in the show into the library, without copying them.",
         "One file is shown at a time. <b>Show in Preview</b> (or a double-click) shows it; as for every group, "
         "the change is in Preview and goes on air at the next transition.",
         "Drag the files into the order you want: it is the order of <b>Next</b> (the Companion <b>Group</b> "

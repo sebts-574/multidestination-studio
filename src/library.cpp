@@ -41,6 +41,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <cstring>
 
 namespace Library {
 
@@ -202,6 +203,8 @@ std::string UniqueName(const std::string &base)
 	}
 }
 
+bool AddSource(obs_source_t *group, Destination *d, obs_source_t *source);
+
 /* Une source par fichier, en haut du groupe, à sa taille d'origine et
  * centrée sur la destination. La première est affichée, les suivantes
  * cachées si une autre l'est déjà. */
@@ -224,7 +227,18 @@ bool AddFile(obs_source_t *group, Destination *d, const QString &path)
 	if (!source)
 		return false;
 	ShowFolder::AdoptSource(source);
+	return AddSource(group, d, source);
+}
 
+/* Source ajoutée à la bibliothèque (par référence), en haut du groupe, à sa
+ * taille d'origine et centrée sur la destination. La première est
+ * affichée, les suivantes cachées si une autre l'est déjà. */
+bool AddSource(obs_source_t *group, Destination *d, obs_source_t *source)
+{
+	obs_scene_t *gs = obs_group_from_source(group);
+	if (!gs || !source)
+		return false;
+	const std::string name = NameOf(source);
 	bool anyVisible = false;
 	for (obs_sceneitem_t *c : Children(group))
 		anyVisible = anyVisible || obs_sceneitem_visible(c);
@@ -305,9 +319,11 @@ public:
 		left->addWidget(files, 1);
 		auto *fileBtns = new QHBoxLayout();
 		addBtn = new QPushButton(Tr("MDS.LibAddFiles"), this);
+		existingBtn = new QPushButton(Tr("MDS.LibAddExisting"), this);
 		removeBtn = new QPushButton(Tr("MDS.LibRemoveFile"), this);
 		showBtn = new QPushButton(Tr("MDS.LibShow"), this);
 		fileBtns->addWidget(addBtn);
+		fileBtns->addWidget(existingBtn);
 		fileBtns->addWidget(removeBtn);
 		fileBtns->addStretch(1);
 		fileBtns->addWidget(showBtn);
@@ -336,6 +352,7 @@ public:
 		connect(renameBtn, &QPushButton::clicked, this, [this]() { RenameLibrary(); });
 		connect(deleteBtn, &QPushButton::clicked, this, [this]() { DeleteLibrary(); });
 		connect(addBtn, &QPushButton::clicked, this, [this]() { AddFiles(); });
+		connect(existingBtn, &QPushButton::clicked, this, [this]() { AddExisting(); });
 		connect(removeBtn, &QPushButton::clicked, this, [this]() { RemoveFile(); });
 		connect(showBtn, &QPushButton::clicked, this, [this]() { ShowSelected(); });
 		connect(files, &QListWidget::itemDoubleClicked, this, [this]() { ShowSelected(); });
@@ -353,8 +370,8 @@ private:
 	QComboBox *combo = nullptr;
 	QListWidget *files = nullptr;
 	QListWidget *scenes = nullptr;
-	QPushButton *renameBtn = nullptr, *deleteBtn = nullptr, *addBtn = nullptr, *removeBtn = nullptr,
-		    *showBtn = nullptr, *allBtn = nullptr;
+	QPushButton *renameBtn = nullptr, *deleteBtn = nullptr, *addBtn = nullptr, *existingBtn = nullptr,
+		    *removeBtn = nullptr, *showBtn = nullptr, *allBtn = nullptr;
 	bool filling = false;
 
 	OBSSource Current() const
@@ -391,7 +408,7 @@ private:
 		OBSSource lib = Current();
 		files->clear();
 		scenes->clear();
-		for (QPushButton *b : {renameBtn, deleteBtn, addBtn, removeBtn, showBtn, allBtn})
+		for (QPushButton *b : {renameBtn, deleteBtn, addBtn, existingBtn, removeBtn, showBtn, allBtn})
 			b->setEnabled(lib != nullptr);
 		if (lib) {
 			for (obs_sceneitem_t *c : Ordered(lib)) {
@@ -496,6 +513,64 @@ private:
 				"*.avi *.m4v *.ts *.mpg *.mpeg *.mxf)");
 		for (const QString &p : paths)
 			AddFile(lib, dest, p);
+		FillCurrent();
+	}
+
+	/* Sources vidéo du show (pas les scènes, groupes ni cadres) qui ne
+	 * sont pas déjà dans la bibliothèque. */
+	void AddExisting()
+	{
+		OBSSource lib = Current();
+		if (!lib)
+			return;
+		std::vector<std::string> inLib;
+		for (obs_sceneitem_t *c : Children(lib))
+			inLib.push_back(NameOf(obs_sceneitem_get_source(c)));
+		struct Ctx {
+			std::vector<std::string> *inLib;
+			QStringList *names;
+		};
+		QStringList names;
+		Ctx ctx{&inLib, &names};
+		obs_enum_sources(
+			[](void *param, obs_source_t *src) {
+				auto *c = static_cast<Ctx *>(param);
+				if (obs_source_is_group(src) || obs_source_is_scene(src) ||
+				    strcmp(obs_source_get_unversioned_id(src), FrameSource::ID) == 0 ||
+				    !(obs_source_get_output_flags(src) & OBS_SOURCE_VIDEO))
+					return true;
+				const std::string n = NameOf(src);
+				if (std::find(c->inLib->begin(), c->inLib->end(), n) == c->inLib->end())
+					c->names->append(QString::fromStdString(n));
+				return true;
+			},
+			&ctx);
+		names.sort(Qt::CaseInsensitive);
+		if (names.isEmpty()) {
+			QMessageBox::information(this, Tr("MDS.LibAddExisting"), Tr("MDS.LibNoSources"));
+			return;
+		}
+
+		QDialog pick(this);
+		pick.setWindowTitle(Tr("MDS.LibAddExisting"));
+		pick.resize(420, 460);
+		auto *layout = new QVBoxLayout(&pick);
+		auto *list = new QListWidget(&pick);
+		list->setSelectionMode(QAbstractItemView::ExtendedSelection);
+		list->addItems(names);
+		layout->addWidget(list, 1);
+		auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &pick);
+		layout->addWidget(buttons);
+		connect(buttons, &QDialogButtonBox::accepted, &pick, &QDialog::accept);
+		connect(buttons, &QDialogButtonBox::rejected, &pick, &QDialog::reject);
+		connect(list, &QListWidget::itemDoubleClicked, &pick, &QDialog::accept);
+		if (pick.exec() != QDialog::Accepted)
+			return;
+		for (QListWidgetItem *it : list->selectedItems()) {
+			OBSSourceAutoRelease src = obs_get_source_by_name(it->text().toUtf8().constData());
+			if (src)
+				AddSource(lib, dest, src);
+		}
 		FillCurrent();
 	}
 

@@ -293,7 +293,8 @@ def content():
         "krysset for scenene.",
         "<b>Legg til filer …</b> legger til bilder eller videoer: hver fil blir en kilde med filens navn, i "
         "originalstørrelse og sentrert som en sluppet fil, og vises med en gang i hver scene som bruker biblioteket. Filene kopieres til "
-        "showmappen. En ny bakgrunn legges til på ett sted.",
+        "showmappen. En ny bakgrunn legges til på ett sted. <b>Legg til eksisterende kilde …</b> legger kilder "
+        "som allerede finnes i showet, inn i biblioteket uten å kopiere dem.",
         "Én fil vises om gangen. <b>Vis i forhåndsvisning</b> (eller et dobbeltklikk) viser den; som for alle "
         "grupper skjer endringen i forhåndsvisningen og går på lufta ved neste overgang.",
         "Dra filene i ønsket rekkefølge: det er rekkefølgen for «neste» (Companion-knappen <b>Group</b>), "

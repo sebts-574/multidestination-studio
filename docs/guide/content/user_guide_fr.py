@@ -317,7 +317,9 @@ def content():
         "scènes.",
         "<b>Ajouter des fichiers…</b> ajoute des images ou des vidéos : chaque fichier devient une source à son "
         "nom, à sa taille d'origine et centrée comme un fichier déposé, et apparaît aussitôt dans chaque scène qui utilise la bibliothèque. "
-        "Les fichiers sont copiés dans le dossier du show. Un nouveau fond s'ajoute à un seul endroit.",
+        "Les fichiers sont copiés dans le dossier du show. Un nouveau fond s'ajoute à un seul endroit. "
+        "<b>Ajouter une source existante…</b> met dans la bibliothèque des sources déjà présentes dans le show, "
+        "sans les copier.",
         "Un seul fichier est affiché à la fois. <b>Afficher en Aperçu</b> (ou un double-clic) l'affiche ; comme "
         "pour tout groupe, le changement se fait en Aperçu et passe à l'antenne à la transition suivante.",
         "Faites glisser les fichiers dans l'ordre voulu : c'est l'ordre de « suivant » (le bouton Companion "

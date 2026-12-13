@@ -469,4 +469,6 @@ static const DefaultString DEFAULT_STRINGS[] = {
 	{"MDS.ShowImportIntoDone", "The show “%1” now has the imported content."},
 	{"MDS.SimCloseLive", "Close live view"},
 	{"MDS.SimLiveTitle", "MDS Simulator: live view"},
+	{"MDS.LibAddExisting", "Add existing source…"},
+	{"MDS.LibNoSources", "There is no other video source in this show."},
 };
