@@ -18,6 +18,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #include "blend-render.hpp"
 #include "cues.hpp"
+#include "library.hpp"
 #include "manager.hpp"
 #include "remote-control.hpp"
 #include "show.hpp"
@@ -194,8 +195,10 @@ static void FrontendEvent(enum obs_frontend_event event, void *)
 	case OBS_FRONTEND_EVENT_SCRIPTING_SHUTDOWN:
 		if (studio)
 			studio->Shutdown();
-		if (event == OBS_FRONTEND_EVENT_EXIT)
+		if (event == OBS_FRONTEND_EVENT_EXIT) {
 			Simulator::Shutdown();
+			Library::Stop();
+		}
 		TileWidget::ReleaseShared();
 		m.Reset();
 		/* Fenêtre indépendante (sans parent) : détruite ici, avant l'arrêt
@@ -290,7 +293,12 @@ void obs_module_post_load(void)
 	CueEngine::Get();
 	RemoteControl::Register();
 	/* MDS Simulator : ses layers suivent les destinations. */
-	QObject::connect(&Manager::Get(), &Manager::aboutToReset, []() { Simulator::OnReset(); });
+	QObject::connect(&Manager::Get(), &Manager::aboutToReset, []() {
+		Simulator::OnReset();
+		Library::OnReset();
+	});
+	/* Bibliothèques : même place dans toutes leurs scènes. */
+	Library::Start();
 	QObject::connect(&Manager::Get(), &Manager::aboutToRemove,
 			 [](Destination *d) { Simulator::OnDestinationRemoved(d); });
 	QObject::connect(&Manager::Get(), &Manager::loaded, []() { Simulator::OnLoaded(); });

@@ -26,6 +26,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #include <obs-frontend-api.h>
 
+#include <QApplication>
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -38,6 +39,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QStandardPaths>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -274,6 +276,111 @@ void ShowOnly(obs_source_t *group, const std::string &name)
 	}
 }
 
+/* Scènes (de toutes les destinations) où l'on cherche les bibliothèques. */
+std::vector<OBSSource> AllLinkedScenes()
+{
+	std::vector<OBSSource> out;
+	if (!Manager::Get().Ready())
+		return out;
+	for (OBSSource &s : Manager::MainScenes()) {
+		for (Destination *d : Manager::Get().Destinations()) {
+			OBSSource linked = d->LinkedScene(s);
+			if (linked && std::find(out.begin(), out.end(), linked) == out.end())
+				out.push_back(linked);
+		}
+	}
+	return out;
+}
+
+bool SameTransform(obs_sceneitem_t *a, obs_sceneitem_t *b)
+{
+	struct obs_transform_info ia = {}, ib = {};
+	struct obs_sceneitem_crop ca = {}, cb = {};
+	obs_sceneitem_get_info2(a, &ia);
+	obs_sceneitem_get_info2(b, &ib);
+	obs_sceneitem_get_crop(a, &ca);
+	obs_sceneitem_get_crop(b, &cb);
+	return memcmp(&ia, &ib, sizeof(ia)) == 0 && memcmp(&ca, &cb, sizeof(ca)) == 0;
+}
+
+/* Une bibliothèque est un seul groupe posé dans plusieurs scènes. OBS place
+ * les sources d'un groupe par rapport au groupe et, quand on en déplace ou
+ * redimensionne une, recalcule le cadre du groupe en corrigeant sa position
+ * dans la scène en cours seulement. La place du groupe (transformation et
+ * rognage) est donc recopiée dans toutes les scènes qui l'utilisent. */
+bool applying = false;
+
+void SyncPlacements(obs_sceneitem_t *from)
+{
+	if (applying || !from)
+		return;
+	obs_source_t *group = obs_sceneitem_get_source(from);
+	if (!IsLibrary(group))
+		return;
+	struct obs_transform_info info = {};
+	struct obs_sceneitem_crop crop = {};
+	obs_sceneitem_get_info2(from, &info);
+	obs_sceneitem_get_crop(from, &crop);
+	applying = true;
+	for (OBSSource &scene : AllLinkedScenes()) {
+		obs_sceneitem_t *other = ItemIn(scene, group);
+		if (!other || other == from || SameTransform(other, from))
+			continue;
+		obs_sceneitem_defer_update_begin(other);
+		obs_sceneitem_set_info2(other, &info);
+		obs_sceneitem_set_crop(other, &crop);
+		obs_sceneitem_defer_update_end(other);
+	}
+	applying = false;
+}
+
+/* Changements de transformation dans les scènes : signal "item_transform"
+ * de chaque scène, traité sur le fil de l'interface. */
+/* Référence forte sur la scène : son gestionnaire de signaux reste valide
+ * jusqu'à la déconnexion (le signal est détruit avant la scène). */
+std::vector<std::pair<OBSSource, OBSSignal>> watched;
+
+void OnItemTransform(void *, calldata_t *cd)
+{
+	auto *item = static_cast<obs_sceneitem_t *>(calldata_ptr(cd, "item"));
+	if (!item || applying)
+		return;
+	obs_source_t *src = obs_sceneitem_get_source(item);
+	if (!src || !obs_source_is_group(src))
+		return;
+	OBSWeakSource scene = OBSGetWeakRef(obs_scene_get_source(obs_sceneitem_get_scene(item)));
+	const int64_t id = obs_sceneitem_get_id(item);
+	QMetaObject::invokeMethod(
+		qApp,
+		[scene, id]() {
+			OBSSource s = OBSGetStrongRef(scene);
+			obs_scene_t *sc = s ? obs_scene_from_source(s) : nullptr;
+			if (obs_sceneitem_t *it = sc ? obs_scene_find_sceneitem_by_id(sc, id) : nullptr)
+				SyncPlacements(it);
+		},
+		Qt::QueuedConnection);
+}
+
+void RefreshWatches()
+{
+	const std::vector<OBSSource> scenes = AllLinkedScenes();
+	/* Scènes disparues. */
+	watched.erase(std::remove_if(watched.begin(), watched.end(),
+				     [&](const std::pair<OBSSource, OBSSignal> &w) {
+					     return std::find(scenes.begin(), scenes.end(), w.first) == scenes.end();
+				     }),
+		      watched.end());
+	for (const OBSSource &s : scenes) {
+		const bool known = std::any_of(watched.begin(), watched.end(),
+					       [&](const auto &w) { return w.first.Get() == s.Get(); });
+		if (!known)
+			watched.emplace_back(s, OBSSignal(obs_source_get_signal_handler(s), "item_transform",
+							  OnItemTransform, nullptr));
+	}
+}
+
+QTimer *watchTimer = nullptr;
+
 /* Pose la bibliothèque dans une scène : sous toutes les autres sources,
  * en haut à gauche. */
 void PlaceIn(obs_source_t *scene, obs_source_t *group)
@@ -287,6 +394,8 @@ void PlaceIn(obs_source_t *scene, obs_source_t *group)
 	struct vec2 pos = {0.0f, 0.0f};
 	obs_sceneitem_set_pos(item, &pos);
 	obs_sceneitem_set_order(item, OBS_ORDER_MOVE_BOTTOM);
+	/* Même place que dans les autres scènes de la bibliothèque. */
+	SyncPlacements(item);
 }
 
 class LibraryDialog : public QDialog {
@@ -663,6 +772,28 @@ std::vector<obs_sceneitem_t *> OrderedItems(obs_sceneitem_t *groupItem)
 	if (IsLibrary(group))
 		return Ordered(group);
 	return Children(group);
+}
+
+void Start()
+{
+	if (watchTimer)
+		return;
+	watchTimer = new QTimer(qApp);
+	watchTimer->setInterval(1500);
+	QObject::connect(watchTimer, &QTimer::timeout, qApp, []() { RefreshWatches(); });
+	watchTimer->start();
+}
+
+void OnReset()
+{
+	watched.clear();
+}
+
+void Stop()
+{
+	delete watchTimer;
+	watchTimer = nullptr;
+	watched.clear();
 }
 
 void ShowDialog(QWidget *parent, Destination *destination)

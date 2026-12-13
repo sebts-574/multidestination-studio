@@ -290,7 +290,8 @@ def content():
     s += bullets([
         "<b>Nytt bibliotek …</b> oppretter det (for eksempel Bakgrunner) og legger det, som én delt gruppe, "
         "nederst i hver scene for destinasjonen. Under <b>Brukt i scenene</b> krysser du av eller fjerner "
-        "krysset for scenene.",
+        "krysset for scenene. Biblioteket har samme plass og størrelse i alle: flytter du det eller endrer "
+        "størrelsen i én scene, følger de andre etter.",
         "<b>Legg til filer …</b> legger til bilder eller videoer: hver fil blir en kilde med filens navn, i "
         "originalstørrelse og sentrert som en sluppet fil, og vises med en gang i hver scene som bruker biblioteket. Filene kopieres til "
         "showmappen. En ny bakgrunn legges til på ett sted. <b>Legg til eksisterende kilde …</b> legger kilder "

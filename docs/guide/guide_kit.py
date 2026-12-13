@@ -23,7 +23,7 @@ from reportlab.platypus.tableofcontents import TableOfContents
 from reportlab.pdfbase.pdfmetrics import registerFontFamily
 
 SHOTS = "shots"
-VERSION = "1.4.2"
+VERSION = "1.4.3"
 
 # Texts of the layout itself, per language; L is the current one (set by setup()).
 LABELS = {

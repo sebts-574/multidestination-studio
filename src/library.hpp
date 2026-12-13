@@ -41,6 +41,13 @@ bool IsLibrary(obs_source_t *group);
  * groupe ordinaire : du haut vers le bas, comme la liste des sources). */
 std::vector<obs_sceneitem_t *> OrderedItems(obs_sceneitem_t *groupItem);
 
+/* Garde la même place à une bibliothèque dans toutes ses scènes (à lancer
+ * au démarrage, arrêter à la sortie d'OBS). */
+void Start();
+void Stop();
+/* Avant le changement de collection : plus aucune scène suivie. */
+void OnReset();
+
 /* Fenêtre des bibliothèques d'une destination. */
 void ShowDialog(QWidget *parent, Destination *destination);
 

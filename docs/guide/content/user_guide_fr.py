@@ -314,7 +314,8 @@ def content():
     s += bullets([
         "<b>Nouvelle bibliothèque…</b> la crée (par exemple Fonds) et la pose, comme un seul groupe partagé, en "
         "bas de chaque scène de la destination. Sous <b>Utilisée dans les scènes</b>, cochez ou décochez les "
-        "scènes.",
+        "scènes. La bibliothèque garde la même place et la même taille dans toutes : déplacez-la ou "
+        "redimensionnez-la dans une scène, les autres suivent.",
         "<b>Ajouter des fichiers…</b> ajoute des images ou des vidéos : chaque fichier devient une source à son "
         "nom, à sa taille d'origine et centrée comme un fichier déposé, et apparaît aussitôt dans chaque scène qui utilise la bibliothèque. "
         "Les fichiers sont copiés dans le dossier du show. Un nouveau fond s'ajoute à un seul endroit. "
