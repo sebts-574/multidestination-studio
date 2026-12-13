@@ -21,6 +21,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "destination.hpp"
 #include "frame-source.hpp"
 #include "manager.hpp"
+#include "scene-editor.hpp"
 #include "show-folder.hpp"
 #include "text.hpp"
 
@@ -248,6 +249,7 @@ bool AddSource(obs_source_t *group, Destination *d, obs_source_t *source)
 	obs_sceneitem_t *item = obs_scene_add(gs, source);
 	if (!item)
 		return false;
+	obs_sceneitem_set_id(item, SceneEditor::UniqueItemId());
 	/* Comme un fichier déposé dans le studio : taille d'origine, centré
 	 * sur la destination ; on l'étire ensuite librement. */
 	struct obs_transform_info info = {};
@@ -364,6 +366,9 @@ void OnItemTransform(void *, calldata_t *cd)
 void RefreshWatches()
 {
 	const std::vector<OBSSource> scenes = AllLinkedScenes();
+	/* Numéros en double (bibliothèques et cadres créés avant 1.4.3). */
+	for (const OBSSource &s : scenes)
+		SceneEditor::FixGroupIds(obs_scene_from_source(s));
 	/* Scènes disparues. */
 	watched.erase(std::remove_if(watched.begin(), watched.end(),
 				     [&](const std::pair<OBSSource, OBSSignal> &w) {

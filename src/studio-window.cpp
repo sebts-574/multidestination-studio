@@ -2787,6 +2787,7 @@ void StudioWindow::AddToFrame(obs_source_t *source, obs_sceneitem_t *frame)
 	obs_sceneitem_t *item = obs_scene_add(parent, source);
 	if (!item)
 		return;
+	obs_sceneitem_set_id(item, SceneEditor::UniqueItemId());
 
 	struct obs_transform_info info = {};
 	obs_sceneitem_get_info2(item, &info);

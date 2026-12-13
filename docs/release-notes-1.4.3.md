@@ -19,6 +19,9 @@ New since **1.4.1**. Windows, macOS and Linux · OBS Studio 31.1 or later.
 ## Improved
 - **MDS Simulator live view in its own window**: **Show on screen** no longer takes over the Simulator window. The live view covers the chosen screen while the Simulator stays open; **Close live view** (or Esc in the live view) closes it, and it closes by itself if its screen is unplugged. On macOS, it no longer opens in a separate full-screen Space.
 
+## Fixed
+- Clicking a source inside a frame could also select the frame group in the Sources dock (and move both). Sources added to a frame or a library now get their own number; existing shows are fixed when they are loaded.
+
 ## Documentation
 Updated for 1.4.3, in English, French and Norwegian, plus a Companion Module Guide in English.
 

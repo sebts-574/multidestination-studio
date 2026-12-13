@@ -24,12 +24,14 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <graphics/vec3.h>
 
 #include <algorithm>
+#include <set>
 #include <cmath>
 #include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
+#include <QDateTime>
 #include <obs.hpp>
 
 namespace SceneEditor {
@@ -245,6 +247,57 @@ void SetBox(obs_sceneitem_t *item, const Box &box)
 	struct vec2 pos;
 	vec2_set(&pos, box.x + ox, box.y + oy);
 	obs_sceneitem_set_pos(item, &pos);
+}
+
+int64_t UniqueItemId()
+{
+	/* Au-delà des numéros qu'OBS donne (compteur par scène), croissant d'une
+	 * session à l'autre. */
+	static int64_t next = 1000000000000000LL + QDateTime::currentMSecsSinceEpoch() * 100;
+	return next++;
+}
+
+bool FixGroupIds(obs_scene_t *scene)
+{
+	if (!scene)
+		return false;
+	struct Ctx {
+		std::set<int64_t> ids;
+		std::vector<obs_sceneitem_t *> groups;
+	} ctx;
+	obs_scene_enum_items(
+		scene,
+		[](obs_scene_t *, obs_sceneitem_t *item, void *param) {
+			auto *c = static_cast<Ctx *>(param);
+			c->ids.insert(obs_sceneitem_get_id(item));
+			if (obs_sceneitem_is_group(item))
+				c->groups.push_back(item);
+			return true;
+		},
+		&ctx);
+	bool changed = false;
+	for (obs_sceneitem_t *group : ctx.groups) {
+		std::vector<obs_sceneitem_t *> children;
+		obs_scene_enum_items(
+			obs_sceneitem_group_get_scene(group),
+			[](obs_scene_t *, obs_sceneitem_t *child, void *param) {
+				static_cast<std::vector<obs_sceneitem_t *> *>(param)->push_back(child);
+				return true;
+			},
+			&children);
+		for (obs_sceneitem_t *child : children) {
+			const int64_t id = obs_sceneitem_get_id(child);
+			if (ctx.ids.count(id)) {
+				const int64_t fresh = UniqueItemId();
+				obs_sceneitem_set_id(child, fresh);
+				ctx.ids.insert(fresh);
+				changed = true;
+			} else {
+				ctx.ids.insert(id);
+			}
+		}
+	}
+	return changed;
 }
 
 obs_sceneitem_t *FindItem(obs_scene_t *scene, int64_t id)

@@ -61,6 +61,17 @@ bool CroppedSourceSize(obs_sceneitem_t *item, float &w, float &h);
  * groupe hors de ses sources : le groupe. wholeGroup : le groupe entier. */
 int64_t HitTest(obs_scene_t *scene, float x, float y, int64_t prefer = -1, bool wholeGroup = false);
 
+/* Identifiants des éléments. OBS numérote les éléments par scène, et un
+ * groupe a sa propre scène : une source ajoutée directement dans un groupe
+ * peut prendre le même numéro qu'un élément de la scène qui le contient, et
+ * le studio les confondait (cliquer une source sélectionnait aussi le
+ * groupe). Les sources ajoutées dans un groupe par le plugin reçoivent un
+ * numéro unique, et FixGroupIds() renumérote celles qui sont en double. */
+int64_t UniqueItemId();
+/* Renumérote les sources des groupes de la scène dont le numéro est déjà
+ * pris au premier niveau ou dans un autre groupe ; true si changé. */
+bool FixGroupIds(obs_scene_t *scene);
+
 /* Élément par id, au premier niveau ou dans un groupe de la scène. */
 obs_sceneitem_t *FindItem(obs_scene_t *scene, int64_t id);
 /* Boîte en pixels du canvas, aussi pour un élément d'un groupe (converti
