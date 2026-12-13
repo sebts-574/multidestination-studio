@@ -48,6 +48,14 @@ void Stop();
 /* Avant le changement de collection : plus aucune scène suivie. */
 void OnReset();
 
+/* Bibliothèques d'une destination (par nom). */
+std::vector<OBSSource> Libraries(Destination *destination);
+/* La bibliothèque est-elle déjà dans cette scène (scène d'une destination) ? */
+bool InScene(obs_source_t *scene, obs_source_t *group);
+/* Ajoute la bibliothèque à une scène de sa destination, à la même place que
+ * dans ses autres scènes ; renvoie l'élément ajouté. */
+obs_sceneitem_t *AddToScene(obs_source_t *scene, obs_source_t *group);
+
 /* Fenêtre des bibliothèques d'une destination. */
 void ShowDialog(QWidget *parent, Destination *destination);
 

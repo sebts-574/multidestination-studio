@@ -801,6 +801,25 @@ void Stop()
 	watched.clear();
 }
 
+std::vector<OBSSource> Libraries(Destination *destination)
+{
+	return destination ? LibrariesOf(destination) : std::vector<OBSSource>();
+}
+
+bool InScene(obs_source_t *scene, obs_source_t *group)
+{
+	return scene && group && ItemIn(scene, group) != nullptr;
+}
+
+obs_sceneitem_t *AddToScene(obs_source_t *scene, obs_source_t *group)
+{
+	if (!scene || !group || ItemIn(scene, group))
+		return nullptr;
+	PlaceIn(scene, group);
+	RefreshWatches();
+	return ItemIn(scene, group);
+}
+
 void ShowDialog(QWidget *parent, Destination *destination)
 {
 	if (!destination)

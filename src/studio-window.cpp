@@ -2950,6 +2950,45 @@ void StudioWindow::FillAddSourceMenu(QMenu *menu)
 
 	/* Cadre vide où déposer des fichiers. */
 	connect(menu->addAction(Tr("MDS.AddFrame")), &QAction::triggered, this, &StudioWindow::AddFrame);
+
+	/* Bibliothèques de la destination : ajoutées directement à la scène
+	 * (sans passer par la fenêtre des bibliothèques). */
+	QMenu *libraries = menu->addMenu(Tr("MDS.LibAddToScene"));
+	Destination *dest = activeDest;
+	for (const OBSSource &group : Library::Libraries(dest)) {
+		QAction *action = libraries->addAction(QString::fromUtf8(obs_source_get_name(group)));
+		if (Library::InScene(sceneSource, group)) {
+			action->setCheckable(true);
+			action->setChecked(true);
+			action->setEnabled(false);
+			continue;
+		}
+		OBSWeakSource weak = OBSGetWeakRef(group);
+		connect(action, &QAction::triggered, this, [this, weak]() {
+			OBSSource g = OBSGetStrongRef(weak);
+			obs_scene_t *s = ActiveScene();
+			if (!g || !s)
+				return;
+			obs_sceneitem_t *item = Library::AddToScene(obs_scene_get_source(s), g);
+			if (!item)
+				return;
+			const int64_t id = obs_sceneitem_get_id(item);
+			Undo::PushAdded(s, id);
+			SelectItem(id);
+			AfterEdit();
+		});
+	}
+	if (libraries->isEmpty())
+		libraries->addAction(Tr("MDS.None"))->setEnabled(false);
+	libraries->addSeparator();
+	if (dest) {
+		connect(libraries->addAction(Tr("MDS.LibMenu")), &QAction::triggered, this, [this, dest]() {
+			OpenOnStudio([this, dest]() {
+				Library::ShowDialog(this, dest);
+				RefreshSources();
+			});
+		});
+	}
 	menu->addSeparator();
 
 	/* Nouveaux types de sources, comme le « + » d'OBS. */

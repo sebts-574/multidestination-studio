@@ -481,4 +481,5 @@ static const DefaultString DEFAULT_STRINGS[] = {
 	 "The scene “%1” has been added to this show, with its sources and media files. Sources that already existed here (same name and type) are shared with it."},
 	{"MDS.SceneImportMissing",
 	 "These destinations don’t exist in this show, so their version of the scene was not imported: %1"},
+	{"MDS.LibAddToScene", "Source library"},
 };
