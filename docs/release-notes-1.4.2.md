@@ -5,7 +5,7 @@ New since **1.4.1**. Windows, macOS and Linux · OBS Studio 31.1 or later.
 ## New
 
 ### Source libraries
-**Destinations → (destination) → Source libraries…** keeps the files you switch between on one destination, such as its backgrounds, in one place for all its scenes. A library is one shared group, placed in the scenes you tick: add a file once and it is in every one of them. Each file becomes a source named after it, at its original size and centred, like a dropped file; one is shown at a time, in Preview, and goes on air at the next transition. Drag the files into the order you want for **Next**, whatever their order in a scene. With Companion, each file has its own button (**Group: show …**), found by its name, and **Group** follows the library order.
+**Destinations → (destination) → Source libraries…** keeps the files you switch between on one destination, such as its backgrounds, in one place for all its scenes. A library is one shared group, placed in the scenes you tick: add a file once and it is in every one of them. Each file becomes a source named after it, at its original size and centred, like a dropped file; one is shown at a time, in Preview, and goes on air at the next transition. Drag the files into the order you want for **Next**, whatever their order in a scene. Sources already in the show can be added with **Add existing source…**. With Companion, each file has its own button (**Group: show …**), found by its name, and **Group** follows the library order.
 
 ### Import into this show
 **Show → Import into this show…** replaces the content of the loaded show with another show of this computer, a .mdsshow file or a show folder, and keeps its name. Use it to start a new show from an existing one.
