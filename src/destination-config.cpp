@@ -23,10 +23,18 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "show-folder.hpp"
 #include "text.hpp"
 
+#include <obs-frontend-api.h>
+#include <util/config-file.h>
 #include <obs.hpp>
 #include <plugin-support.h>
 
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QDir>
+#include <QFileInfo>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QVBoxLayout>
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QPushButton>
@@ -50,18 +58,15 @@ QString ConfigDir()
 
 } // namespace
 
-bool Export(QWidget *parent)
+namespace {
+
+constexpr const char *SETTINGS_SECTION = "MultidestinationStudio";
+constexpr const char *DEFAULT_KEY = "DefaultDestinationConfig";
+
+/* Écrit les destinations du show dans un fichier .mdsdest. */
+bool WriteFile(const QString &path)
 {
 	Manager &m = Manager::Get();
-	if (!m.Ready())
-		return false;
-
-	const QString path = QFileDialog::getSaveFileName(
-		parent, Tr("MDS.DestConfigExportTitle"),
-		ConfigDir() + "/" + Tr("MDS.DestConfigDefaultName") + ".mdsdest", Tr("MDS.DestConfigFilter"));
-	if (path.isEmpty())
-		return false;
-
 	OBSDataAutoRelease root = obs_data_create();
 	obs_data_set_string(root, "format", FORMAT);
 	obs_data_set_int(root, "version", 1);
@@ -86,11 +91,29 @@ bool Export(QWidget *parent)
 	}
 	obs_data_set_array(root, "destinations", list);
 
-	if (!obs_data_save_json_pretty_safe(root, path.toUtf8().constData(), "tmp", "bak")) {
+	if (!obs_data_save_json_pretty_safe(root, path.toUtf8().constData(), "tmp", "bak"))
+		return false;
+	obs_log(LOG_INFO, "destination configuration exported to %s", path.toUtf8().constData());
+	return true;
+}
+
+} // namespace
+
+bool Export(QWidget *parent)
+{
+	Manager &m = Manager::Get();
+	if (!m.Ready())
+		return false;
+
+	const QString path = QFileDialog::getSaveFileName(
+		parent, Tr("MDS.DestConfigExportTitle"),
+		ConfigDir() + "/" + Tr("MDS.DestConfigDefaultName") + ".mdsdest", Tr("MDS.DestConfigFilter"));
+	if (path.isEmpty())
+		return false;
+	if (!WriteFile(path)) {
 		QMessageBox::warning(parent, Tr("MDS.DestConfigExportTitle"), Tr("MDS.SimExportFailed"));
 		return false;
 	}
-	obs_log(LOG_INFO, "destination configuration exported to %s", path.toUtf8().constData());
 	QMessageBox::information(
 		parent, Tr("MDS.DestConfigExportTitle"),
 		Tr("MDS.DestConfigExported").arg(int(m.Destinations().size()) - 1).arg(QDir::toNativeSeparators(path)));
@@ -99,13 +122,19 @@ bool Export(QWidget *parent)
 
 bool Import(QWidget *parent, bool askMode)
 {
-	Manager &m = Manager::Get();
-	if (!m.Ready())
+	if (!Manager::Get().Ready())
 		return false;
-
 	const QString path = QFileDialog::getOpenFileName(parent, Tr("MDS.DestConfigImportTitle"), ConfigDir(),
 							  Tr("MDS.DestConfigFilter"));
 	if (path.isEmpty())
+		return false;
+	return ApplyFile(parent, path, askMode);
+}
+
+bool ApplyFile(QWidget *parent, const QString &path, bool askMode)
+{
+	Manager &m = Manager::Get();
+	if (!m.Ready())
 		return false;
 
 	OBSDataAutoRelease root = obs_data_create_from_json_file(path.toUtf8().constData());
@@ -175,6 +204,90 @@ bool Import(QWidget *parent, bool askMode)
 	obs_log(LOG_INFO, "destination configuration imported from %s (%d destinations)", path.toUtf8().constData(),
 		added);
 	return true;
+}
+
+QString DefaultPath()
+{
+	const char *p = config_get_string(obs_frontend_get_user_config(), SETTINGS_SECTION, DEFAULT_KEY);
+	return p ? QString::fromUtf8(p) : QString();
+}
+
+void SetDefaultPath(const QString &path)
+{
+	config_set_string(obs_frontend_get_user_config(), SETTINGS_SECTION, DEFAULT_KEY, path.toUtf8().constData());
+}
+
+bool ApplyDefault(QWidget *parent)
+{
+	const QString path = DefaultPath();
+	if (path.isEmpty())
+		return false;
+	if (!QFileInfo::exists(path)) {
+		obs_log(LOG_WARNING, "default destination configuration not found: %s", path.toUtf8().constData());
+		return false;
+	}
+	return ApplyFile(parent, path, false);
+}
+
+/* Réglage : configuration de destinations par défaut de cet ordinateur,
+ * appliquée sans question à chaque nouveau show. */
+void EditDefault(QWidget *parent)
+{
+	QDialog dialog(parent);
+	dialog.setWindowTitle(Tr("MDS.DestDefaultTitle"));
+	auto *layout = new QVBoxLayout(&dialog);
+	auto *intro = new QLabel(Tr("MDS.DestDefaultIntro"), &dialog);
+	intro->setWordWrap(true);
+	layout->addWidget(intro);
+	auto *current = new QLabel(&dialog);
+	current->setWordWrap(true);
+	current->setTextInteractionFlags(Qt::TextSelectableByMouse);
+	layout->addWidget(current);
+
+	QString chosen = DefaultPath();
+	auto show = [&]() {
+		current->setText(chosen.isEmpty() ? Tr("MDS.DestDefaultNone")
+						  : Tr("MDS.DestDefaultCurrent").arg(QDir::toNativeSeparators(chosen)));
+	};
+	show();
+
+	auto *row = new QHBoxLayout();
+	auto *choose = new QPushButton(Tr("MDS.DestDefaultChoose"), &dialog);
+	auto *useCurrent = new QPushButton(Tr("MDS.DestDefaultUseCurrent"), &dialog);
+	auto *none = new QPushButton(Tr("MDS.DestDefaultClear"), &dialog);
+	row->addWidget(choose);
+	row->addWidget(useCurrent);
+	row->addWidget(none);
+	row->addStretch(1);
+	layout->addLayout(row);
+	auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+	layout->addWidget(buttons);
+
+	QObject::connect(choose, &QPushButton::clicked, &dialog, [&]() {
+		const QString p = QFileDialog::getOpenFileName(&dialog, Tr("MDS.DestDefaultTitle"), ConfigDir(),
+							       Tr("MDS.DestConfigFilter"));
+		if (!p.isEmpty()) {
+			chosen = p;
+			show();
+		}
+	});
+	QObject::connect(useCurrent, &QPushButton::clicked, &dialog, [&]() {
+		const QString p = ConfigDir() + "/" + Tr("MDS.DestDefaultFileName") + ".mdsdest";
+		if (!Manager::Get().Ready() || !WriteFile(p)) {
+			QMessageBox::warning(&dialog, Tr("MDS.DestDefaultTitle"), Tr("MDS.SimExportFailed"));
+			return;
+		}
+		chosen = p;
+		show();
+	});
+	QObject::connect(none, &QPushButton::clicked, &dialog, [&]() {
+		chosen.clear();
+		show();
+	});
+	QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+	QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+	if (dialog.exec() == QDialog::Accepted)
+		SetDefaultPath(chosen);
 }
 
 } // namespace DestinationConfig

@@ -64,6 +64,8 @@ void Load(QWidget *parent, const QString &name);
  * Son dossier (médias) peut être mis à la corbeille. Impossible s'il n'y a
  * qu'un show. */
 void Delete(QWidget *parent);
+/* Renomme le show chargé (fenêtre de nom d'OBS) ; son dossier suit. */
+void Rename(QWidget *parent);
 void Import(QWidget *parent);
 void Export(QWidget *parent);
 

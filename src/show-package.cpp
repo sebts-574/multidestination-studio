@@ -30,6 +30,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QInputDialog>
+#include <QMetaObject>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -228,13 +230,13 @@ void ExportFile(QWidget *parent)
 					 .arg(double(total) / (1024.0 * 1024.0), 0, 'f', 1));
 }
 
-void ImportFile(QWidget *parent)
-{
-	const QString path = QFileDialog::getOpenFileName(parent, Tr("MDS.ShowImportTitle"), ShowFolder::BaseDir(),
-							  Tr("MDS.ShowPackageFilter"));
-	if (path.isEmpty())
-		return;
+namespace {
 
+/* Lit un fichier .mdsshow : la collection, avec ses médias extraits dans
+ * mediaDir et ses chemins réécrits vers eux. */
+bool ReadPackage(QWidget *parent, const QString &title, const QString &path, const QString &mediaDir,
+		 QJsonObject &collection, QString *showName)
+{
 	QFile in(path);
 	QJsonObject header;
 	qint64 dataStart = 0;
@@ -251,49 +253,174 @@ void ImportFile(QWidget *parent)
 		}
 	}
 	if (header.isEmpty() || !header["collection"].isObject()) {
-		QMessageBox::warning(parent, Tr("MDS.ShowImportTitle"), Tr("MDS.SimBadFile"));
-		return;
+		QMessageBox::warning(parent, title, Tr("MDS.SimBadFile"));
+		return false;
 	}
-	if (!SaveCurrentFirst(parent, Tr("MDS.ShowImportTitle")))
-		return;
+	if (showName)
+		*showName = header["name"].toString();
+	QDir().mkpath(mediaDir);
 
-	const QString name = UniqueShowName(header["name"].toString());
-	const QString media = ShowFolder::BaseDir() + "/" + ShowFolder::SafeName(name) + "/Media";
-	QDir().mkpath(media);
-
-	QApplication::setOverrideCursor(Qt::WaitCursor);
 	std::map<QString, QString> paths;
 	in.seek(dataStart);
-	bool ok = true;
 	for (const QJsonValue v : header["media"].toArray()) {
 		const QJsonObject m = v.toObject();
 		qint64 left = qint64(m["size"].toDouble());
 		/* Nom d'origine dans le dossier du show (le préfixe numéroté
 		 * n'est qu'un nom unique dans le fichier). */
 		QString fileName = ShowFolder::SafeName(QFileInfo(m["path"].toString()).fileName());
-		QString target = media + "/" + fileName;
+		QString target = mediaDir + "/" + fileName;
 		for (int n = 2; QFileInfo::exists(target); n++)
 			target = QString("%1/%2 (%3).%4")
-					 .arg(media)
+					 .arg(mediaDir)
 					 .arg(QFileInfo(fileName).completeBaseName())
 					 .arg(n)
 					 .arg(QFileInfo(fileName).suffix());
 		QSaveFile out(target);
-		ok = out.open(QIODevice::WriteOnly);
+		bool ok = out.open(QIODevice::WriteOnly);
 		while (ok && left > 0) {
 			const QByteArray chunk = in.read(std::min<qint64>(left, 4 << 20));
 			ok = !chunk.isEmpty() && out.write(chunk) == chunk.size();
 			left -= chunk.size();
 		}
-		ok = ok && out.commit();
-		if (!ok)
-			break;
+		if (!ok || !out.commit())
+			return false;
 		paths[m["path"].toString()] = QDir::fromNativeSeparators(target);
 	}
-	if (ok)
-		ok = CreateShow(Rewrite(header["collection"], paths, QString()).toObject(), name);
-	QApplication::restoreOverrideCursor();
+	collection = Rewrite(header["collection"], paths, QString()).toObject();
+	return true;
+}
 
+/* Lit un dossier de show (show.json) : ses médias sont copiés dans target
+ * (le dossier du show sur cet ordinateur) et ses chemins « ./ » pointent
+ * vers lui. */
+bool ReadFolder(QWidget *parent, const QString &title, const QString &folder, const QString &target,
+		QJsonObject &collection, QString *showName)
+{
+	QFile f(folder + "/show.json");
+	const QJsonDocument doc = f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()) : QJsonDocument();
+	if (!doc.isObject() || doc.object()["format"].toString() != "mds-show" ||
+	    !doc.object()["collection"].isObject()) {
+		QMessageBox::warning(parent, title, Tr("MDS.ShowFolderBad"));
+		return false;
+	}
+	if (showName)
+		*showName = doc.object()["name"].toString();
+	if (QDir(folder).canonicalPath() != QDir(target).canonicalPath()) {
+		QDir().mkpath(target + "/Media");
+		for (const QFileInfo &info : QDir(folder + "/Media").entryInfoList(QDir::Files)) {
+			if (!CopyFile(info.absoluteFilePath(), target + "/Media/" + info.fileName()))
+				return false;
+		}
+	}
+	collection = Rewrite(doc.object()["collection"], {}, QDir::fromNativeSeparators(target)).toObject();
+	return true;
+}
+
+/* Lit un autre show de cet ordinateur : ses médias sont copiés dans
+ * mediaDir. */
+bool ReadShow(const QString &name, const QString &mediaDir, QJsonObject &collection)
+{
+	QFile f(Show::FilePath(name));
+	const QJsonDocument doc = f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()) : QJsonDocument();
+	if (!doc.isObject())
+		return false;
+	QStringList files;
+	CollectFiles(doc.object(), files);
+	QDir().mkpath(mediaDir);
+	std::map<QString, QString> paths;
+	for (const QString &file : files) {
+		const QString fileName = ShowFolder::SafeName(QFileInfo(file).fileName());
+		QString target = mediaDir + "/" + fileName;
+		if (QFileInfo(file).canonicalFilePath() != QFileInfo(target).canonicalFilePath()) {
+			for (int n = 2; QFileInfo::exists(target); n++)
+				target = QString("%1/%2 (%3).%4")
+						 .arg(mediaDir)
+						 .arg(QFileInfo(fileName).completeBaseName())
+						 .arg(n)
+						 .arg(QFileInfo(fileName).suffix());
+			if (!QFile::copy(file, target))
+				return false;
+		}
+		paths[file] = QDir::fromNativeSeparators(target);
+	}
+	collection = Rewrite(doc.object(), paths, QString()).toObject();
+	return true;
+}
+
+/* Remplace le contenu du show chargé (même nom). OBS ne sait pas recharger
+ * la collection en cours : on passe sur un autre show (ou un show
+ * temporaire, supprimé ensuite), on réécrit le fichier, puis on revient. */
+bool ReplaceCurrent(QJsonObject collection)
+{
+	const QString name = Show::CurrentName();
+	const QString file = Show::FilePath(name);
+	if (name.isEmpty() || file.isEmpty())
+		return false;
+	QString other;
+	for (const QString &n : Show::Names()) {
+		if (n.compare(name, Qt::CaseInsensitive) != 0) {
+			other = n;
+			break;
+		}
+	}
+	bool temporary = false;
+	if (other.isEmpty()) {
+		other = UniqueShowName(name + " (import)");
+		if (!obs_frontend_add_scene_collection(other.toUtf8().constData()))
+			return false;
+		temporary = true;
+	} else {
+		obs_frontend_set_current_scene_collection(other.toUtf8().constData());
+	}
+	collection["name"] = name;
+	QSaveFile f(file);
+	const bool written = f.open(QIODevice::WriteOnly) && f.write(QJsonDocument(collection).toJson()) > 0 &&
+			     f.commit();
+	if (temporary) {
+		/* Supprime le show temporaire (sans la question d'OBS) : OBS
+		 * charge alors le seul show restant. */
+		auto *main = static_cast<QWidget *>(obs_frontend_get_main_window());
+		if (!main || !QMetaObject::invokeMethod(main, "on_actionRemoveSceneCollection_triggered",
+							Qt::DirectConnection, Q_ARG(bool, true)))
+			obs_log(LOG_WARNING, "show: temporary show \"%s\" left in place", other.toUtf8().constData());
+	}
+	if (Show::CurrentName() != name)
+		obs_frontend_set_current_scene_collection(name.toUtf8().constData());
+	return written && Show::CurrentName() == name;
+}
+
+} // namespace
+
+void ImportFile(QWidget *parent)
+{
+	const QString path = QFileDialog::getOpenFileName(parent, Tr("MDS.ShowImportTitle"), ShowFolder::BaseDir(),
+							  Tr("MDS.ShowPackageFilter"));
+	if (path.isEmpty())
+		return;
+	if (!SaveCurrentFirst(parent, Tr("MDS.ShowImportTitle")))
+		return;
+
+	/* Nom du show lu d'abord dans l'en-tête, pour choisir son dossier. */
+	QJsonObject collection;
+	QString wanted;
+	{
+		QFile in(path);
+		quint64 length = 0;
+		if (in.open(QIODevice::ReadOnly) && in.read(8) == QByteArray(MAGIC, 8) &&
+		    in.read(reinterpret_cast<char *>(&length), sizeof(length)) == qint64(sizeof(length))) {
+			length = qFromLittleEndian<quint64>(length);
+			if (length > 0 && length < (512ull << 20))
+				wanted = QJsonDocument::fromJson(in.read(qint64(length))).object()["name"].toString();
+		}
+	}
+	const QString name = UniqueShowName(wanted);
+	const QString media = ShowFolder::BaseDir() + "/" + ShowFolder::SafeName(name) + "/Media";
+
+	QApplication::setOverrideCursor(Qt::WaitCursor);
+	bool ok = ReadPackage(parent, Tr("MDS.ShowImportTitle"), path, media, collection, nullptr);
+	if (ok)
+		ok = CreateShow(collection, name);
+	QApplication::restoreOverrideCursor();
 	if (!ok) {
 		QMessageBox::warning(parent, Tr("MDS.ShowImportTitle"), Tr("MDS.SimImportFailed"));
 		return;
@@ -310,8 +437,7 @@ void ImportFolder(QWidget *parent)
 		return;
 	QFile f(folder + "/show.json");
 	const QJsonDocument doc = f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()) : QJsonDocument();
-	if (!doc.isObject() || doc.object()["format"].toString() != "mds-show" ||
-	    !doc.object()["collection"].isObject()) {
+	if (!doc.isObject() || doc.object()["format"].toString() != "mds-show") {
 		QMessageBox::warning(parent, Tr("MDS.ShowImportFolderTitle"), Tr("MDS.ShowFolderBad"));
 		return;
 	}
@@ -320,31 +446,81 @@ void ImportFolder(QWidget *parent)
 
 	const QString name = UniqueShowName(doc.object()["name"].toString());
 	const QString target = ShowFolder::BaseDir() + "/" + ShowFolder::SafeName(name);
-
-	/* Dossier choisi ailleurs (clé USB, téléchargement) : ses médias sont
-	 * copiés dans le dossier du show sur cet ordinateur. */
+	QJsonObject collection;
 	QApplication::setOverrideCursor(Qt::WaitCursor);
-	bool ok = true;
-	if (QDir(folder).canonicalPath() != QDir(target).canonicalPath()) {
-		QDir().mkpath(target + "/Media");
-		for (const QFileInfo &info : QDir(folder + "/Media").entryInfoList(QDir::Files)) {
-			if (!CopyFile(info.absoluteFilePath(), target + "/Media/" + info.fileName())) {
-				ok = false;
-				break;
-			}
-		}
-	}
+	bool ok = ReadFolder(parent, Tr("MDS.ShowImportFolderTitle"), folder, target, collection, nullptr);
 	if (ok)
-		ok = CreateShow(Rewrite(doc.object()["collection"], {}, QDir::fromNativeSeparators(target)).toObject(),
-				name);
+		ok = CreateShow(collection, name);
 	QApplication::restoreOverrideCursor();
-
 	if (!ok) {
 		QMessageBox::warning(parent, Tr("MDS.ShowImportFolderTitle"), Tr("MDS.SimImportFailed"));
 		return;
 	}
 	QMessageBox::information(parent, Tr("MDS.ShowImportFolderTitle"),
 				 Tr("MDS.ShowImported").arg(name).arg(QDir::toNativeSeparators(target + "/Media")));
+}
+
+void ImportInto(QWidget *parent)
+{
+	const QString current = Show::CurrentName();
+	if (current.isEmpty())
+		return;
+	const QString title = Tr("MDS.ShowImportIntoTitle");
+	QMessageBox box(parent);
+	box.setIcon(QMessageBox::Question);
+	box.setWindowTitle(title);
+	box.setText(Tr("MDS.ShowImportIntoQuestion").arg(current));
+	box.setInformativeText(Tr("MDS.ShowImportIntoInfo"));
+	QPushButton *fromShow = box.addButton(Tr("MDS.ShowImportIntoShow"), QMessageBox::AcceptRole);
+	QPushButton *fromFile = box.addButton(Tr("MDS.ShowImportIntoFile"), QMessageBox::AcceptRole);
+	QPushButton *fromFolder = box.addButton(Tr("MDS.ShowImportIntoFolder"), QMessageBox::AcceptRole);
+	QPushButton *cancel = box.addButton(Tr("MDS.Cancel"), QMessageBox::RejectRole);
+	box.setDefaultButton(fromShow);
+	box.setEscapeButton(cancel);
+	box.exec();
+
+	const QString showDir = ShowFolder::BaseDir() + "/" + ShowFolder::SafeName(current);
+	QJsonObject collection;
+	bool ok = false;
+	if (box.clickedButton() == fromShow) {
+		QStringList others = Show::Names();
+		others.removeAll(current);
+		if (others.isEmpty()) {
+			QMessageBox::information(parent, title, Tr("MDS.ShowImportIntoNoShow"));
+			return;
+		}
+		bool picked = false;
+		const QString source =
+			QInputDialog::getItem(parent, title, Tr("MDS.ShowImportIntoPick"), others, 0, false, &picked);
+		if (!picked || source.isEmpty())
+			return;
+		Show::WriteToDisk();
+		QApplication::setOverrideCursor(Qt::WaitCursor);
+		ok = ReadShow(source, showDir + "/Media", collection);
+	} else if (box.clickedButton() == fromFile) {
+		const QString path =
+			QFileDialog::getOpenFileName(parent, title, ShowFolder::BaseDir(), Tr("MDS.ShowPackageFilter"));
+		if (path.isEmpty())
+			return;
+		QApplication::setOverrideCursor(Qt::WaitCursor);
+		ok = ReadPackage(parent, title, path, showDir + "/Media", collection, nullptr);
+	} else if (box.clickedButton() == fromFolder) {
+		const QString folder = QFileDialog::getExistingDirectory(parent, title, ShowFolder::BaseDir());
+		if (folder.isEmpty())
+			return;
+		QApplication::setOverrideCursor(Qt::WaitCursor);
+		ok = ReadFolder(parent, title, folder, showDir, collection, nullptr);
+	} else {
+		return;
+	}
+	if (ok)
+		ok = ReplaceCurrent(collection);
+	QApplication::restoreOverrideCursor();
+	if (!ok) {
+		QMessageBox::warning(parent, title, Tr("MDS.SimImportFailed"));
+		return;
+	}
+	QMessageBox::information(parent, title, Tr("MDS.ShowImportIntoDone").arg(current));
 }
 
 void OpenFolder()

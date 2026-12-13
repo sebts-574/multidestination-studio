@@ -19,6 +19,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "frame-source.hpp"
 #include "remote-control.hpp"
 #include "cues.hpp"
+#include "library.hpp"
 #include "manager.hpp"
 #include "obs-websocket-api.h"
 
@@ -288,21 +289,12 @@ std::vector<obs_sceneitem_t *> AllGroupItems()
 	return groups;
 }
 
-/* Sources d'un groupe, du haut vers le bas (comme la liste des sources). */
+/* Sources d'un groupe dans l'ordre de passage : celui de la bibliothèque,
+ * ou du haut vers le bas (comme la liste des sources) pour un groupe
+ * ordinaire. Le cadre (frame) n'est pas une source à choisir. */
 std::vector<obs_sceneitem_t *> GroupChildren(obs_sceneitem_t *group)
 {
-	std::vector<obs_sceneitem_t *> children;
-	obs_scene_enum_items(
-		obs_sceneitem_group_get_scene(group),
-		[](obs_scene_t *, obs_sceneitem_t *child, void *param) {
-			auto *list = static_cast<std::vector<obs_sceneitem_t *> *>(param);
-			/* Le cadre (frame) n'est pas une source à choisir. */
-			if (!FrameSource::IsItem(child))
-				list->insert(list->begin(), child);
-			return true;
-		},
-		&children);
-	return children;
+	return Library::OrderedItems(group);
 }
 
 const char *ItemName(obs_sceneitem_t *item)
@@ -322,6 +314,7 @@ obs_data_array_t *GroupsState()
 		names.push_back(name);
 		OBSDataAutoRelease item = obs_data_create();
 		obs_data_set_string(item, "groupName", name.c_str());
+		obs_data_set_bool(item, "library", Library::IsLibrary(obs_sceneitem_get_source(group)));
 		OBSDataArrayAutoRelease sources = obs_data_array_create();
 		std::string current;
 		for (obs_sceneitem_t *child : GroupChildren(group)) {

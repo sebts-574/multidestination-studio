@@ -1,0 +1,602 @@
+/*
+Multidestination Studio
+Copyright (C) 2026 sebts
+
+This program is free software; you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation; either version 2 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>
+*/
+
+#include "library.hpp"
+
+#include "destination.hpp"
+#include "frame-source.hpp"
+#include "manager.hpp"
+#include "show-folder.hpp"
+#include "text.hpp"
+
+#include <obs-frontend-api.h>
+
+#include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QHBoxLayout>
+#include <QInputDialog>
+#include <QLabel>
+#include <QListWidget>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QStandardPaths>
+#include <QVBoxLayout>
+
+#include <algorithm>
+
+namespace Library {
+
+namespace {
+
+constexpr const char *DEST_KEY = "mds_library_dest";
+constexpr const char *ORDER_KEY = "mds_library_order";
+
+std::string NameOf(obs_source_t *s)
+{
+	const char *n = s ? obs_source_get_name(s) : nullptr;
+	return n ? n : "";
+}
+
+std::string DestOf(obs_source_t *group)
+{
+	OBSDataAutoRelease priv = obs_source_get_private_settings(group);
+	return obs_data_get_string(priv, DEST_KEY);
+}
+
+/* Scènes de la destination : sa version de chaque scène qui la couvre. */
+struct SceneRef {
+	OBSSource main;
+	OBSSource linked;
+};
+std::vector<SceneRef> ScenesOf(Destination *d)
+{
+	std::vector<SceneRef> out;
+	for (OBSSource &s : Manager::MainScenes()) {
+		if (!d->Covers(s))
+			continue;
+		if (OBSSource linked = d->LinkedScene(s))
+			out.push_back({s, linked});
+	}
+	return out;
+}
+
+obs_sceneitem_t *ItemIn(obs_source_t *scene, obs_source_t *group)
+{
+	obs_scene_t *sc = obs_scene_from_source(scene);
+	return sc ? obs_scene_find_source(sc, NameOf(group).c_str()) : nullptr;
+}
+
+/* Bibliothèques d'une destination, trouvées dans ses scènes. */
+std::vector<OBSSource> LibrariesOf(Destination *d)
+{
+	std::vector<OBSSource> libs;
+	const std::string id = d->Id();
+	for (const SceneRef &ref : ScenesOf(d)) {
+		struct Ctx {
+			std::vector<OBSSource> *libs;
+			const std::string *id;
+		} ctx{&libs, &id};
+		obs_scene_enum_items(
+			obs_scene_from_source(ref.linked),
+			[](obs_scene_t *, obs_sceneitem_t *item, void *param) {
+				auto *c = static_cast<Ctx *>(param);
+				obs_source_t *src = obs_sceneitem_get_source(item);
+				if (!obs_sceneitem_is_group(item) || !IsLibrary(src) || DestOf(src) != *c->id)
+					return true;
+				for (const OBSSource &l : *c->libs) {
+					if (l.Get() == src)
+						return true;
+				}
+				c->libs->push_back(OBSSource(src));
+				return true;
+			},
+			&ctx);
+	}
+	std::sort(libs.begin(), libs.end(),
+		  [](const OBSSource &a, const OBSSource &b) { return NameOf(a) < NameOf(b); });
+	return libs;
+}
+
+std::vector<obs_sceneitem_t *> Children(obs_source_t *group)
+{
+	std::vector<obs_sceneitem_t *> items;
+	obs_scene_t *gs = obs_group_from_source(group);
+	if (!gs)
+		return items;
+	obs_scene_enum_items(
+		gs,
+		[](obs_scene_t *, obs_sceneitem_t *child, void *param) {
+			auto *list = static_cast<std::vector<obs_sceneitem_t *> *>(param);
+			if (!FrameSource::IsItem(child))
+				list->insert(list->begin(), child);
+			return true;
+		},
+		&items);
+	return items;
+}
+
+std::vector<std::string> StoredOrder(obs_source_t *group)
+{
+	std::vector<std::string> names;
+	OBSDataAutoRelease priv = obs_source_get_private_settings(group);
+	OBSDataArrayAutoRelease arr = obs_data_get_array(priv, ORDER_KEY);
+	for (size_t i = 0; i < obs_data_array_count(arr); i++) {
+		OBSDataAutoRelease e = obs_data_array_item(arr, i);
+		names.push_back(obs_data_get_string(e, "name"));
+	}
+	return names;
+}
+
+void StoreOrder(obs_source_t *group, const std::vector<std::string> &names)
+{
+	OBSDataAutoRelease priv = obs_source_get_private_settings(group);
+	OBSDataArrayAutoRelease arr = obs_data_array_create();
+	for (const std::string &n : names) {
+		OBSDataAutoRelease e = obs_data_create();
+		obs_data_set_string(e, "name", n.c_str());
+		obs_data_array_push_back(arr, e);
+	}
+	obs_data_set_array(priv, ORDER_KEY, arr);
+}
+
+/* Ordre de passage : l'ordre enregistré, puis les sources ajoutées
+ * ailleurs (dans le dock Sources), du haut vers le bas. */
+std::vector<obs_sceneitem_t *> Ordered(obs_source_t *group)
+{
+	std::vector<obs_sceneitem_t *> children = Children(group);
+	std::vector<obs_sceneitem_t *> out;
+	for (const std::string &n : StoredOrder(group)) {
+		auto it = std::find_if(children.begin(), children.end(),
+				       [&](obs_sceneitem_t *c) { return NameOf(obs_sceneitem_get_source(c)) == n; });
+		if (it != children.end()) {
+			out.push_back(*it);
+			children.erase(it);
+		}
+	}
+	out.insert(out.end(), children.begin(), children.end());
+	return out;
+}
+
+const char *TypeForFile(const QString &path, const char **key)
+{
+	const QString ext = QFileInfo(path).suffix().toLower();
+	static const QStringList images = {"png", "jpg", "jpeg", "bmp", "gif", "webp", "tga", "psd", "jxr"};
+	static const QStringList videos = {"mp4", "mov", "mkv", "webm", "avi", "m4v", "ts", "mpg", "mpeg", "mxf"};
+	if (images.contains(ext)) {
+		*key = "file";
+		return "image_source";
+	}
+	if (videos.contains(ext)) {
+		*key = "local_file";
+		return "ffmpeg_source";
+	}
+	return nullptr;
+}
+
+std::string UniqueName(const std::string &base)
+{
+	std::string name = base;
+	for (int i = 2;; i++) {
+		OBSSourceAutoRelease existing = obs_get_source_by_name(name.c_str());
+		if (!existing)
+			return name;
+		name = base + " " + std::to_string(i);
+	}
+}
+
+/* Une source par fichier, en haut du groupe, couvrant toute la
+ * destination (comme un fond). La première est affichée, les suivantes
+ * cachées si une autre l'est déjà. */
+bool AddFile(obs_source_t *group, Destination *d, const QString &path)
+{
+	const char *key = nullptr;
+	const char *type = TypeForFile(path, &key);
+	obs_scene_t *gs = obs_group_from_source(group);
+	if (!type || !gs)
+		return false;
+	OBSDataAutoRelease settings = obs_data_create();
+	obs_data_set_string(settings, key, path.toUtf8().constData());
+	if (strcmp(type, "ffmpeg_source") == 0) {
+		obs_data_set_bool(settings, "is_local_file", true);
+		obs_data_set_bool(settings, "looping", true);
+		obs_data_set_bool(settings, "restart_on_activate", true);
+	}
+	const std::string name = UniqueName(QFileInfo(path).completeBaseName().toStdString());
+	OBSSourceAutoRelease source = obs_source_create(type, name.c_str(), settings, nullptr);
+	if (!source)
+		return false;
+	ShowFolder::AdoptSource(source);
+
+	bool anyVisible = false;
+	for (obs_sceneitem_t *c : Children(group))
+		anyVisible = anyVisible || obs_sceneitem_visible(c);
+
+	obs_sceneitem_t *item = obs_scene_add(gs, source);
+	if (!item)
+		return false;
+	struct obs_transform_info info = {};
+	obs_sceneitem_get_info2(item, &info);
+	vec2_set(&info.pos, 0.0f, 0.0f);
+	vec2_set(&info.scale, 1.0f, 1.0f);
+	info.rot = 0.0f;
+	info.alignment = OBS_ALIGN_LEFT | OBS_ALIGN_TOP;
+	info.bounds_type = OBS_BOUNDS_SCALE_OUTER;
+	info.bounds_alignment = OBS_ALIGN_CENTER;
+	vec2_set(&info.bounds, float(d->Width()), float(d->Height()));
+	info.crop_to_bounds = true;
+	obs_sceneitem_set_info2(item, &info);
+	obs_sceneitem_set_visible(item, !anyVisible);
+
+	std::vector<std::string> order = StoredOrder(group);
+	order.push_back(name);
+	StoreOrder(group, order);
+	return true;
+}
+
+/* Affiche une source de la bibliothèque et cache les autres (Aperçu). */
+void ShowOnly(obs_source_t *group, const std::string &name)
+{
+	for (obs_sceneitem_t *c : Children(group)) {
+		const bool show = NameOf(obs_sceneitem_get_source(c)) == name;
+		if (obs_sceneitem_visible(c) != show)
+			obs_sceneitem_set_visible(c, show);
+	}
+}
+
+/* Pose la bibliothèque dans une scène : sous toutes les autres sources,
+ * en haut à gauche. */
+void PlaceIn(obs_source_t *scene, obs_source_t *group)
+{
+	obs_scene_t *sc = obs_scene_from_source(scene);
+	if (!sc || ItemIn(scene, group))
+		return;
+	obs_sceneitem_t *item = obs_scene_add(sc, group);
+	if (!item)
+		return;
+	struct vec2 pos = {0.0f, 0.0f};
+	obs_sceneitem_set_pos(item, &pos);
+	obs_sceneitem_set_order(item, OBS_ORDER_MOVE_BOTTOM);
+}
+
+class LibraryDialog : public QDialog {
+public:
+	LibraryDialog(QWidget *parent, Destination *d) : QDialog(parent), dest(d)
+	{
+		setWindowTitle(Tr("MDS.LibTitle").arg(QString::fromStdString(d->Name())));
+		resize(760, 520);
+		auto *root = new QVBoxLayout(this);
+
+		auto *top = new QHBoxLayout();
+		top->addWidget(new QLabel(Tr("MDS.LibLibrary"), this));
+		combo = new QComboBox(this);
+		combo->setMinimumWidth(220);
+		top->addWidget(combo, 1);
+		auto *newBtn = new QPushButton(Tr("MDS.LibNew"), this);
+		renameBtn = new QPushButton(Tr("MDS.LibRename"), this);
+		deleteBtn = new QPushButton(Tr("MDS.LibDelete"), this);
+		top->addWidget(newBtn);
+		top->addWidget(renameBtn);
+		top->addWidget(deleteBtn);
+		root->addLayout(top);
+
+		auto *body = new QHBoxLayout();
+		auto *left = new QVBoxLayout();
+		left->addWidget(new QLabel(Tr("MDS.LibFiles"), this));
+		files = new QListWidget(this);
+		files->setDragDropMode(QAbstractItemView::InternalMove);
+		files->setSelectionMode(QAbstractItemView::SingleSelection);
+		left->addWidget(files, 1);
+		auto *fileBtns = new QHBoxLayout();
+		addBtn = new QPushButton(Tr("MDS.LibAddFiles"), this);
+		removeBtn = new QPushButton(Tr("MDS.LibRemoveFile"), this);
+		showBtn = new QPushButton(Tr("MDS.LibShow"), this);
+		fileBtns->addWidget(addBtn);
+		fileBtns->addWidget(removeBtn);
+		fileBtns->addStretch(1);
+		fileBtns->addWidget(showBtn);
+		left->addLayout(fileBtns);
+		body->addLayout(left, 3);
+
+		auto *right = new QVBoxLayout();
+		right->addWidget(new QLabel(Tr("MDS.LibScenes"), this));
+		scenes = new QListWidget(this);
+		right->addWidget(scenes, 1);
+		allBtn = new QPushButton(Tr("MDS.LibAllScenes"), this);
+		right->addWidget(allBtn);
+		body->addLayout(right, 2);
+		root->addLayout(body, 1);
+
+		auto *hint = new QLabel(Tr("MDS.LibHint"), this);
+		hint->setWordWrap(true);
+		hint->setStyleSheet("color: palette(placeholder-text);");
+		root->addWidget(hint);
+		auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
+		root->addWidget(buttons);
+
+		connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+		connect(combo, &QComboBox::currentIndexChanged, this, [this]() { FillCurrent(); });
+		connect(newBtn, &QPushButton::clicked, this, [this]() { NewLibrary(); });
+		connect(renameBtn, &QPushButton::clicked, this, [this]() { RenameLibrary(); });
+		connect(deleteBtn, &QPushButton::clicked, this, [this]() { DeleteLibrary(); });
+		connect(addBtn, &QPushButton::clicked, this, [this]() { AddFiles(); });
+		connect(removeBtn, &QPushButton::clicked, this, [this]() { RemoveFile(); });
+		connect(showBtn, &QPushButton::clicked, this, [this]() { ShowSelected(); });
+		connect(files, &QListWidget::itemDoubleClicked, this, [this]() { ShowSelected(); });
+		connect(files->model(), &QAbstractItemModel::rowsMoved, this, [this]() { SaveOrder(); });
+		connect(scenes, &QListWidget::itemChanged, this, [this](QListWidgetItem *it) { SceneToggled(it); });
+		connect(allBtn, &QPushButton::clicked, this, [this]() {
+			for (int i = 0; i < scenes->count(); i++)
+				scenes->item(i)->setCheckState(Qt::Checked);
+		});
+		FillLibraries();
+	}
+
+private:
+	Destination *dest;
+	QComboBox *combo = nullptr;
+	QListWidget *files = nullptr;
+	QListWidget *scenes = nullptr;
+	QPushButton *renameBtn = nullptr, *deleteBtn = nullptr, *addBtn = nullptr, *removeBtn = nullptr,
+		    *showBtn = nullptr, *allBtn = nullptr;
+	bool filling = false;
+
+	OBSSource Current() const
+	{
+		const QString name = combo->currentData().toString();
+		if (name.isEmpty())
+			return nullptr;
+		for (OBSSource &l : LibrariesOf(dest)) {
+			if (QString::fromStdString(NameOf(l)) == name)
+				return l;
+		}
+		return nullptr;
+	}
+
+	void FillLibraries(const std::string &select = "")
+	{
+		filling = true;
+		combo->clear();
+		for (OBSSource &l : LibrariesOf(dest)) {
+			const QString n = QString::fromStdString(NameOf(l));
+			combo->addItem(n, n);
+		}
+		if (!select.empty())
+			combo->setCurrentIndex(combo->findData(QString::fromStdString(select)));
+		filling = false;
+		FillCurrent();
+	}
+
+	void FillCurrent()
+	{
+		if (filling)
+			return;
+		filling = true;
+		OBSSource lib = Current();
+		files->clear();
+		scenes->clear();
+		for (QPushButton *b : {renameBtn, deleteBtn, addBtn, removeBtn, showBtn, allBtn})
+			b->setEnabled(lib != nullptr);
+		if (lib) {
+			for (obs_sceneitem_t *c : Ordered(lib)) {
+				auto *it = new QListWidgetItem(
+					QString::fromStdString(NameOf(obs_sceneitem_get_source(c))));
+				if (obs_sceneitem_visible(c)) {
+					QFont f = it->font();
+					f.setBold(true);
+					it->setFont(f);
+				}
+				files->addItem(it);
+			}
+			for (const SceneRef &ref : ScenesOf(dest)) {
+				auto *it = new QListWidgetItem(QString::fromStdString(NameOf(ref.main)));
+				it->setFlags(it->flags() | Qt::ItemIsUserCheckable);
+				it->setCheckState(ItemIn(ref.linked, lib) ? Qt::Checked : Qt::Unchecked);
+				it->setData(Qt::UserRole, QString::fromStdString(NameOf(ref.main)));
+				scenes->addItem(it);
+			}
+		}
+		filling = false;
+	}
+
+	std::string AskName(const QString &title, const QString &initial)
+	{
+		for (;;) {
+			bool ok = false;
+			const QString n =
+				QInputDialog::getText(this, title, Tr("MDS.Name"), QLineEdit::Normal, initial, &ok)
+					.trimmed();
+			if (!ok || n.isEmpty())
+				return "";
+			OBSSourceAutoRelease existing = obs_get_source_by_name(n.toUtf8().constData());
+			if (!existing)
+				return n.toStdString();
+			QMessageBox::warning(this, title, Tr("MDS.SourceExists"));
+		}
+	}
+
+	void NewLibrary()
+	{
+		const std::vector<SceneRef> refs = ScenesOf(dest);
+		if (refs.empty()) {
+			QMessageBox::information(this, Tr("MDS.LibNew"), Tr("MDS.LibNoScenes"));
+			return;
+		}
+		const std::string name = AskName(Tr("MDS.LibNew"), Tr("MDS.LibDefaultName"));
+		if (name.empty())
+			return;
+		/* Le groupe est créé dans la première scène, puis posé par
+		 * référence dans toutes les scènes de la destination. */
+		obs_sceneitem_t *item =
+			obs_scene_add_group2(obs_scene_from_source(refs.front().linked), name.c_str(), true);
+		if (!item)
+			return;
+		obs_source_t *group = obs_sceneitem_get_source(item);
+		OBSDataAutoRelease priv = obs_source_get_private_settings(group);
+		obs_data_set_string(priv, DEST_KEY, dest->Id().c_str());
+		obs_sceneitem_set_order(item, OBS_ORDER_MOVE_BOTTOM);
+		for (size_t i = 1; i < refs.size(); i++)
+			PlaceIn(refs[i].linked, group);
+		FillLibraries(name);
+	}
+
+	void RenameLibrary()
+	{
+		OBSSource lib = Current();
+		if (!lib)
+			return;
+		const std::string name = AskName(Tr("MDS.LibRename"), QString::fromStdString(NameOf(lib)));
+		if (name.empty())
+			return;
+		obs_source_set_name(lib, name.c_str());
+		FillLibraries(name);
+	}
+
+	void DeleteLibrary()
+	{
+		OBSSource lib = Current();
+		if (!lib)
+			return;
+		if (QMessageBox::question(this, Tr("MDS.LibDelete"),
+					  Tr("MDS.LibDeleteQuestion").arg(QString::fromStdString(NameOf(lib)))) !=
+		    QMessageBox::Yes)
+			return;
+		for (const SceneRef &ref : ScenesOf(dest)) {
+			if (obs_sceneitem_t *item = ItemIn(ref.linked, lib))
+				obs_sceneitem_remove(item);
+		}
+		FillLibraries();
+	}
+
+	void AddFiles()
+	{
+		OBSSource lib = Current();
+		if (!lib)
+			return;
+		const QStringList paths = QFileDialog::getOpenFileNames(
+			this, Tr("MDS.LibAddFiles"), QStandardPaths::writableLocation(QStandardPaths::PicturesLocation),
+			Tr("MDS.LibFileFilter") +
+				" (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tga *.psd *.jxr *.mp4 *.mov *.mkv *.webm "
+				"*.avi *.m4v *.ts *.mpg *.mpeg *.mxf)");
+		for (const QString &p : paths)
+			AddFile(lib, dest, p);
+		FillCurrent();
+	}
+
+	void RemoveFile()
+	{
+		OBSSource lib = Current();
+		QListWidgetItem *sel = files->currentItem();
+		if (!lib || !sel)
+			return;
+		const std::string name = sel->text().toStdString();
+		for (obs_sceneitem_t *c : Children(lib)) {
+			if (NameOf(obs_sceneitem_get_source(c)) == name) {
+				obs_sceneitem_remove(c);
+				break;
+			}
+		}
+		std::vector<std::string> order = StoredOrder(lib);
+		order.erase(std::remove(order.begin(), order.end(), name), order.end());
+		StoreOrder(lib, order);
+		FillCurrent();
+	}
+
+	void ShowSelected()
+	{
+		OBSSource lib = Current();
+		QListWidgetItem *sel = files->currentItem();
+		if (!lib || !sel)
+			return;
+		ShowOnly(lib, sel->text().toStdString());
+		const int row = files->currentRow();
+		FillCurrent();
+		files->setCurrentRow(row);
+	}
+
+	void SaveOrder()
+	{
+		OBSSource lib = Current();
+		if (!lib)
+			return;
+		std::vector<std::string> order;
+		for (int i = 0; i < files->count(); i++)
+			order.push_back(files->item(i)->text().toStdString());
+		StoreOrder(lib, order);
+	}
+
+	void SceneToggled(QListWidgetItem *it)
+	{
+		if (filling)
+			return;
+		OBSSource lib = Current();
+		if (!lib)
+			return;
+		const std::string sceneName = it->data(Qt::UserRole).toString().toStdString();
+		int placed = 0;
+		const std::vector<SceneRef> refs = ScenesOf(dest);
+		for (const SceneRef &ref : refs)
+			placed += ItemIn(ref.linked, lib) ? 1 : 0;
+		for (const SceneRef &ref : refs) {
+			if (NameOf(ref.main) != sceneName)
+				continue;
+			if (it->checkState() == Qt::Checked) {
+				PlaceIn(ref.linked, lib);
+			} else if (obs_sceneitem_t *item = ItemIn(ref.linked, lib)) {
+				/* La bibliothèque vit dans ses scènes : la retirer de la
+				 * dernière la supprime. */
+				if (placed <= 1) {
+					DeleteLibrary();
+					FillCurrent();
+					return;
+				}
+				obs_sceneitem_remove(item);
+			}
+		}
+	}
+};
+
+} // namespace
+
+bool IsLibrary(obs_source_t *group)
+{
+	if (!group || !obs_source_is_group(group))
+		return false;
+	OBSDataAutoRelease priv = obs_source_get_private_settings(group);
+	return obs_data_has_user_value(priv, DEST_KEY);
+}
+
+std::vector<obs_sceneitem_t *> OrderedItems(obs_sceneitem_t *groupItem)
+{
+	obs_source_t *group = obs_sceneitem_get_source(groupItem);
+	if (IsLibrary(group))
+		return Ordered(group);
+	return Children(group);
+}
+
+void ShowDialog(QWidget *parent, Destination *destination)
+{
+	if (!destination)
+		return;
+	LibraryDialog dialog(parent, destination);
+	dialog.exec();
+}
+
+} // namespace Library

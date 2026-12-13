@@ -30,6 +30,10 @@ namespace ShowPackage {
 void ExportFile(QWidget *parent);
 void ImportFile(QWidget *parent);
 void ImportFolder(QWidget *parent);
+/* Remplace le contenu du show chargé par celui d'un autre show (de cet
+ * ordinateur, d'un fichier .mdsshow ou d'un dossier de show), en gardant
+ * son nom ; les médias sont copiés dans son dossier. */
+void ImportInto(QWidget *parent);
 /* Ouvre le dossier du show dans le gestionnaire de fichiers. */
 void OpenFolder();
 

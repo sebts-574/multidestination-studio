@@ -400,8 +400,11 @@ void New(QWidget *parent)
 		return;
 	ShowFolder::CurrentDir();
 
-	/* Destinations du nouveau show : à partir de zéro, ou une configuration
-	 * de destinations enregistrée. */
+	/* Destinations du nouveau show : la configuration par défaut de cet
+	 * ordinateur si elle est réglée, sinon à partir de zéro ou d'une
+	 * configuration de destinations enregistrée. */
+	if (DestinationConfig::ApplyDefault(PromptParent(parent)))
+		return;
 	QMessageBox box(PromptParent(parent));
 	box.setIcon(QMessageBox::Question);
 	box.setWindowTitle(Tr("MDS.ShowNewTitle"));
@@ -437,6 +440,12 @@ void Load(QWidget *parent, const QString &name)
 	if (name.isEmpty() || name == CurrentName())
 		return;
 	SwitchShow(parent, [&]() { obs_frontend_set_current_scene_collection(name.toUtf8().constData()); });
+}
+
+void Rename(QWidget *)
+{
+	if (QAction *rename = ObsAction("actionRenameSceneCollection"))
+		rename->trigger();
 }
 
 void Delete(QWidget *parent)

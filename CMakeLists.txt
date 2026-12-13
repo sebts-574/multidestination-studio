@@ -57,6 +57,7 @@ target_sources(
     src/destination.cpp
     src/destination.hpp
     src/frame-source.cpp
+    src/library.cpp
     src/frame-source.hpp
     src/destination-config.cpp
     src/destination-config.hpp

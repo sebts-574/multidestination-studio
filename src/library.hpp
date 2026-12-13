@@ -1,0 +1,47 @@
+/*
+Multidestination Studio
+Copyright (C) 2026 sebts
+
+This program is free software; you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation; either version 2 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>
+*/
+
+#pragma once
+
+#include <obs.hpp>
+
+#include <string>
+#include <vector>
+
+class Destination;
+class QWidget;
+
+/* Bibliothèques de sources : par destination, un groupe OBS (par exemple
+ * « Backgrounds ») posé par référence dans les scènes choisies. Ajouter un
+ * fichier à la bibliothèque l'ajoute donc à toutes ces scènes. Une source
+ * par fichier, nommée d'après le fichier : on en affiche une à la fois,
+ * par son nom (bouton Companion « Group: show … ») ou dans l'ordre de la
+ * bibliothèque (bouton « Group », suivante / précédente). Comme pour tous
+ * les groupes, le changement se fait en Aperçu ; la scène à l'antenne garde
+ * sa copie jusqu'à la transition suivante. */
+namespace Library {
+
+bool IsLibrary(obs_source_t *group);
+/* Sources du groupe dans l'ordre de passage de la bibliothèque (pour un
+ * groupe ordinaire : du haut vers le bas, comme la liste des sources). */
+std::vector<obs_sceneitem_t *> OrderedItems(obs_sceneitem_t *groupItem);
+
+/* Fenêtre des bibliothèques d'une destination. */
+void ShowDialog(QWidget *parent, Destination *destination);
+
+} // namespace Library

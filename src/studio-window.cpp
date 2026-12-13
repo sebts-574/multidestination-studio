@@ -21,6 +21,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "destination.hpp"
 #include "dialogs.hpp"
 #include "dock-style.hpp"
+#include "library.hpp"
 #include "manager.hpp"
 #include "media-controls.hpp"
 #include "projector-window.hpp"
@@ -987,6 +988,12 @@ void StudioWindow::BuildMenus()
 	connect(showMenu->addAction(Tr("MDS.ShowSave")), &QAction::triggered, this, []() { Show::Save(); });
 	connect(showMenu->addAction(Tr("MDS.ShowSaveAs")), &QAction::triggered, this,
 		[this]() { OpenOnStudio([this]() { Show::SaveAs(this); }); });
+	connect(showMenu->addAction(Tr("MDS.ShowRename")), &QAction::triggered, this, [this]() {
+		OpenOnStudio([this]() {
+			Show::Rename(this);
+			FillShowMenu();
+		});
+	});
 	loadShowMenu = showMenu->addMenu(Tr("MDS.ShowLoad"));
 	connect(showMenu->addAction(Tr("MDS.ShowDelete")), &QAction::triggered, this, [this]() {
 		Show::Delete(this);
@@ -999,6 +1006,8 @@ void StudioWindow::BuildMenus()
 		[this]() { ShowPackage::ImportFile(this); });
 	connect(showMenu->addAction(Tr("MDS.ShowImportFolder")), &QAction::triggered, this,
 		[this]() { ShowPackage::ImportFolder(this); });
+	connect(showMenu->addAction(Tr("MDS.ShowImportInto")), &QAction::triggered, this,
+		[this]() { ShowPackage::ImportInto(this); });
 	connect(showMenu->addAction(Tr("MDS.ShowOpenFolder")), &QAction::triggered, this,
 		[]() { ShowPackage::OpenFolder(); });
 	/* Collections OBS seules : menu Collection de scènes d'OBS. */
@@ -1025,6 +1034,8 @@ void StudioWindow::BuildMenus()
 	settingsMenu->addSeparator();
 	connect(settingsMenu->addAction(Tr("MDS.SettingStartupMenu")), &QAction::triggered, this,
 		[this]() { Dialogs::EditStartupSetting(this); });
+	connect(settingsMenu->addAction(Tr("MDS.DestDefaultMenu")), &QAction::triggered, this,
+		[this]() { DestinationConfig::EditDefault(this); });
 	connect(settingsMenu->addAction(Tr("MDS.SettingLanguageMenu")), &QAction::triggered, this, [this]() {
 		std::string locale = Manager::Get().Language();
 		if (!Dialogs::EditLanguageSetting(this, locale) || locale == Manager::Get().Language())
@@ -3884,6 +3895,12 @@ void StudioWindow::FillDestinationsMenu()
 
 		connect(sub->addAction(Tr("MDS.DestinationSettings")), &QAction::triggered, this,
 			[this, d]() { EditDestination(d); });
+		connect(sub->addAction(Tr("MDS.LibMenu")), &QAction::triggered, this, [this, d]() {
+			OpenOnStudio([this, d]() {
+				Library::ShowDialog(this, d);
+				RefreshSources();
+			});
+		});
 
 		if (!d->IsMain()) {
 			connect(sub->addAction(Tr("MDS.OutputBlendingMenu")), &QAction::triggered, this,
