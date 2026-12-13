@@ -20,6 +20,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #include <QCoreApplication>
 #include <QTimer>
+#include <QUuid>
 
 #include <algorithm>
 #include "scene-editor.hpp"
@@ -49,7 +50,11 @@ Destination *Destination::CreateMain()
 	return dest;
 }
 
-Destination::Destination(std::string name_) : name(std::move(name_)) {}
+Destination::Destination(std::string name_)
+	: name(std::move(name_)),
+	  key(QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString())
+{
+}
 
 Destination::~Destination()
 {
@@ -901,6 +906,7 @@ void Destination::Save(obs_data_t *data) const
 		return;
 
 	obs_data_set_string(data, "name", name.c_str());
+	obs_data_set_string(data, "key", key.c_str());
 	{
 		OBSDataAutoRelease blendData = obs_data_create();
 		Blend().Save(blendData);
@@ -930,6 +936,9 @@ void Destination::Load(obs_data_t *data)
 	obs_data_set_default_int(data, "height", 1080);
 
 	name = obs_data_get_string(data, "name");
+	/* Shows d'avant la 1.4.3 : la clé créée à la construction est gardée
+	 * et enregistrée avec le show. */
+	SetKey(obs_data_get_string(data, "key"));
 	{
 		OBSDataAutoRelease blendData = obs_data_get_obj(data, "blend");
 		BlendConfig config;

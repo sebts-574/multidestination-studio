@@ -58,6 +58,16 @@ public:
 	bool IsMain() const { return isMain; }
 	std::string Id() const;
 	const std::string &Name() const { return name; }
+	/* Identifiant caché et durable de la destination (pas affiché) : il
+	 * suit la destination dans les configurations exportées et les scènes
+	 * exportées, pour la retrouver même renommée. « main » pour la
+	 * destination par défaut. */
+	std::string Key() const { return isMain ? std::string("main") : key; }
+	void SetKey(const std::string &k)
+	{
+		if (!k.empty())
+			key = k;
+	}
 	void SetName(const std::string &newName);
 
 	/* Trouve le canvas (par UUID puis par nom) ou le crée, puis démarre sa
@@ -149,6 +159,7 @@ private:
 
 	bool isMain = false;
 	std::string name;
+	std::string key;
 	bool locked = false;
 	bool disabled = false;
 

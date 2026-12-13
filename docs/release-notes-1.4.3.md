@@ -11,7 +11,7 @@ New since **1.4.1**. Windows, macOS and Linux · OBS Studio 31.1 or later.
 **Show → Import into this show…** replaces the content of the loaded show with another show of this computer, a .mdsshow file or a show folder, and keeps its name. Use it to start a new show from an existing one.
 
 ### Export and import a single scene
-**Export scene…** (right-click a scene, or the **Show** menu) saves one scene to a .mdsscene file: the scene, its version in each destination, all its sources with their settings, filters and transforms (groups, frames and libraries included), and their media files. **Show → Import a scene…** adds it to the loaded show; its media files are copied into the show folder. Destinations are matched by name, and a source that already exists in the show with the same name and type is shared instead of duplicated.
+**Export scene…** (right-click a scene, or the **Show** menu) saves one scene to a .mdsscene file: the scene, its version in each destination, all its sources with their settings, filters and transforms (groups, frames and libraries included), and their media files. **Show → Import a scene…** adds it to the loaded show; its media files are copied into the show folder. Destinations are found by a hidden identifier that follows them when renamed and travels with exported destination configurations (by name for older shows), and a source that already exists in the show with the same name and type is shared instead of duplicated.
 
 ### Rename show
 **Show → Rename show…** renames the loaded show; its show folder follows.

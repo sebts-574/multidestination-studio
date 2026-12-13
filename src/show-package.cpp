@@ -645,7 +645,10 @@ void ExportScene(QWidget *parent, obs_source_t *mainScene)
 		OBSSource linked = d->LinkedScene(mainScene);
 		if (!linked)
 			continue;
-		canvases[QString::fromStdString(d->Id())] = QString::fromStdString(d->Name());
+		QJsonObject dest;
+		dest["name"] = QString::fromStdString(d->Name());
+		dest["key"] = QString::fromStdString(d->Key());
+		canvases[QString::fromStdString(d->Id())] = dest;
 		addScene(linked);
 	}
 
@@ -715,10 +718,18 @@ void ImportScene(QWidget *parent)
 			keptCanvases.insert(it.key());
 			continue;
 		}
-		const QString destName = it.value().toString();
+		/* Par la clé cachée de la destination (elle suit les
+		 * renommages), sinon par son nom. */
+		const QJsonObject dest = it.value().toObject();
+		const QString destName = it.value().isString() ? it.value().toString() : dest["name"].toString();
+		const std::string destKey = dest["key"].toString().toStdString();
 		Destination *found = nullptr;
 		for (Destination *d : Manager::Get().Destinations()) {
-			if (!d->IsMain() && d->Attached() &&
+			if (!d->IsMain() && d->Attached() && !destKey.empty() && d->Key() == destKey)
+				found = d;
+		}
+		for (Destination *d : Manager::Get().Destinations()) {
+			if (!found && !d->IsMain() && d->Attached() &&
 			    QString::fromStdString(d->Name()).compare(destName, Qt::CaseInsensitive) == 0)
 				found = d;
 		}

@@ -81,6 +81,7 @@ bool WriteFile(const QString &path)
 			obs_data_set_bool(item, "disabled", d->Disabled());
 		} else {
 			obs_data_set_string(item, "name", d->Name().c_str());
+			obs_data_set_string(item, "key", d->Key().c_str());
 			obs_data_set_int(item, "width", d->Width());
 			obs_data_set_int(item, "height", d->Height());
 			OBSDataAutoRelease blend = obs_data_create();
@@ -190,6 +191,14 @@ bool ApplyFile(QWidget *parent, const QString &path, bool askMode)
 		Destination *d = m.Add(obs_data_get_string(item, "name"), w, h, true);
 		if (!d)
 			continue;
+		/* Même clé que dans la configuration (si aucune autre destination
+		 * de ce show ne l'a déjà) : les scènes exportées la retrouvent. */
+		const std::string key = obs_data_get_string(item, "key");
+		bool keyUsed = false;
+		for (Destination *other : m.Destinations())
+			keyUsed = keyUsed || (other != d && other->Key() == key);
+		if (!keyUsed)
+			d->SetKey(key);
 		d->SetOutputScreen(obs_data_get_string(item, "output_screen"));
 		d->SetLocked(obs_data_get_bool(item, "locked"));
 		OBSDataAutoRelease blendData = obs_data_get_obj(item, "blend");
