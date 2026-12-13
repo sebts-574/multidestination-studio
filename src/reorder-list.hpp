@@ -140,6 +140,14 @@ public:
 		delegate = new TrailingIconDelegate(this);
 		setItemDelegate(delegate);
 		setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+		/* Jamais de défilement horizontal : une ligne de groupe plus
+		 * large que la liste la faisait glisser vers la gauche au clic
+		 * (flèches et début des noms masqués). Les noms trop longs sont
+		 * raccourcis avec « … ». */
+		setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+		setTextElideMode(Qt::ElideRight);
+		header()->setStretchLastSection(false);
+		header()->setSectionResizeMode(0, QHeaderView::Stretch);
 		if (columns > 1) {
 			header()->setStretchLastSection(false);
 			header()->setSectionResizeMode(0, QHeaderView::Stretch);
