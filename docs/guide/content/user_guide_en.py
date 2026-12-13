@@ -294,8 +294,8 @@ def content():
     s += bullets([
         "<b>New library…</b> creates it (for example Backgrounds) and puts it, as one shared group, at the "
         "bottom of every scene of the destination. Under <b>Used in scenes</b>, tick or untick the scenes.",
-        "<b>Add files…</b> adds images or videos: each file becomes a source named after it, filling the "
-        "destination, and appears at once in every scene that uses the library. The files are copied to the "
+        "<b>Add files…</b> adds images or videos: each file becomes a source named after it, at its original size "
+        "and centred like a dropped file, and appears at once in every scene that uses the library. The files are copied to the "
         "show folder. A new background is added in one place only.",
         "One file is shown at a time. <b>Show in Preview</b> (or a double-click) shows it; as for every group, "
         "the change is in Preview and goes on air at the next transition.",

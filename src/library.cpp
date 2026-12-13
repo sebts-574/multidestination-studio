@@ -202,8 +202,8 @@ std::string UniqueName(const std::string &base)
 	}
 }
 
-/* Une source par fichier, en haut du groupe, couvrant toute la
- * destination (comme un fond). La première est affichée, les suivantes
+/* Une source par fichier, en haut du groupe, à sa taille d'origine et
+ * centrée sur la destination. La première est affichée, les suivantes
  * cachées si une autre l'est déjà. */
 bool AddFile(obs_source_t *group, Destination *d, const QString &path)
 {
@@ -232,16 +232,15 @@ bool AddFile(obs_source_t *group, Destination *d, const QString &path)
 	obs_sceneitem_t *item = obs_scene_add(gs, source);
 	if (!item)
 		return false;
+	/* Comme un fichier déposé dans le studio : taille d'origine, centré
+	 * sur la destination ; on l'étire ensuite librement. */
 	struct obs_transform_info info = {};
 	obs_sceneitem_get_info2(item, &info);
-	vec2_set(&info.pos, 0.0f, 0.0f);
+	vec2_set(&info.pos, float(d->Width()) / 2.0f, float(d->Height()) / 2.0f);
 	vec2_set(&info.scale, 1.0f, 1.0f);
 	info.rot = 0.0f;
-	info.alignment = OBS_ALIGN_LEFT | OBS_ALIGN_TOP;
-	info.bounds_type = OBS_BOUNDS_SCALE_OUTER;
-	info.bounds_alignment = OBS_ALIGN_CENTER;
-	vec2_set(&info.bounds, float(d->Width()), float(d->Height()));
-	info.crop_to_bounds = true;
+	info.alignment = OBS_ALIGN_CENTER;
+	info.bounds_type = OBS_BOUNDS_NONE;
 	obs_sceneitem_set_info2(item, &info);
 	obs_sceneitem_set_visible(item, !anyVisible);
 

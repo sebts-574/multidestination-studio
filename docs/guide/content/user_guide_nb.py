@@ -291,8 +291,8 @@ def content():
         "<b>Nytt bibliotek …</b> oppretter det (for eksempel Bakgrunner) og legger det, som én delt gruppe, "
         "nederst i hver scene for destinasjonen. Under <b>Brukt i scenene</b> krysser du av eller fjerner "
         "krysset for scenene.",
-        "<b>Legg til filer …</b> legger til bilder eller videoer: hver fil blir en kilde med filens navn, som "
-        "fyller destinasjonen, og vises med en gang i hver scene som bruker biblioteket. Filene kopieres til "
+        "<b>Legg til filer …</b> legger til bilder eller videoer: hver fil blir en kilde med filens navn, i "
+        "originalstørrelse og sentrert som en sluppet fil, og vises med en gang i hver scene som bruker biblioteket. Filene kopieres til "
         "showmappen. En ny bakgrunn legges til på ett sted.",
         "Én fil vises om gangen. <b>Vis i forhåndsvisning</b> (eller et dobbeltklikk) viser den; som for alle "
         "grupper skjer endringen i forhåndsvisningen og går på lufta ved neste overgang.",
