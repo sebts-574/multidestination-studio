@@ -121,10 +121,11 @@ def content():
                          "destination, export et import des configurations de destinations (chapitres 5 et 10), "
                          "MDS Simulator (chapitre 14)."],
         ["Docks", "Afficher ou masquer chaque dock, Réinitialiser les docks, Plein écran (F11)."],
-        ["Show", "Nouveau show, Enregistrer le show, Enregistrer le show sous, Charger un show, Supprimer le "
-                 "show, Exporter le show, Importer un show, Importer un dossier de show, Ouvrir le dossier du "
-                 "show (chapitre 15)."],
-        ["Configuration", "Après une transition, Destinations affichées, Cues, Démarrage, Langue (chapitre 13)."],
+        ["Show", "Nouveau show, Enregistrer le show, Enregistrer le show sous, Renommer le show, Charger un "
+                 "show, Supprimer le show, Exporter le show, Importer un show, Importer un dossier de show, "
+                 "Importer dans ce show, Ouvrir le dossier du show (chapitre 15)."],
+        ["Configuration", "Après une transition, Destinations affichées, Cues, Démarrage, Configuration de "
+                          "destinations par défaut, Langue (chapitre 13)."],
     ], [42, 123])
     s += [P("À côté des menus, une info rappelle que <b>F11</b> active ou désactive le plein écran. En plein "
             "écran, amener la souris dans le coin supérieur droit fait apparaître <b>Réduire</b>, <b>Quitter le "
@@ -227,7 +228,9 @@ def content():
             "destinations…</b> les enregistre dans un fichier <b>.mdsdest</b> (par défaut dans "
             "Documents/Multidestination Studio/Destination configs) ; <b>Importer une configuration de "
             "destinations…</b> les ajoute au show, ou remplace ses destinations. Chaque <b>Nouveau show</b> "
-            "propose de partir de zéro ou d'une configuration de destinations.")]
+            "propose de partir de zéro ou d'une configuration de destinations, sauf si cet ordinateur a une "
+            "<b>configuration de destinations par défaut</b> (chapitre 13) : le nouveau show démarre alors avec "
+            "elle, sans question.")]
 
     # 6 -------------------------------------------------------------
     s += [PageBreak(), P("6. Scènes", h1)]
@@ -304,6 +307,23 @@ def content():
     s += shot("La fenêtre Nouveau cadre.", 45, "frame-dialog.png")
     s += shot("Un cadre vide dans une vignette d'Aperçu : les pointillés ne sont visibles que dans le studio.", 60,
               "frame-preview.png")
+    s += [P("Bibliothèques de sources", h2)]
+    s += [P("Une <b>bibliothèque de sources</b> range au même endroit, pour toutes les scènes d'une destination, "
+            "les fichiers entre lesquels vous passez, par exemple ses fonds. Ouvrez-la depuis le sous-menu de "
+            "la destination : <b>Destinations → (destination) → Bibliothèques de sources…</b>.")]
+    s += bullets([
+        "<b>Nouvelle bibliothèque…</b> la crée (par exemple Fonds) et la pose, comme un seul groupe partagé, en "
+        "bas de chaque scène de la destination. Sous <b>Utilisée dans les scènes</b>, cochez ou décochez les "
+        "scènes.",
+        "<b>Ajouter des fichiers…</b> ajoute des images ou des vidéos : chaque fichier devient une source à son "
+        "nom, qui remplit la destination, et apparaît aussitôt dans chaque scène qui utilise la bibliothèque. "
+        "Les fichiers sont copiés dans le dossier du show. Un nouveau fond s'ajoute à un seul endroit.",
+        "Un seul fichier est affiché à la fois. <b>Afficher en Aperçu</b> (ou un double-clic) l'affiche ; comme "
+        "pour tout groupe, le changement se fait en Aperçu et passe à l'antenne à la transition suivante.",
+        "Faites glisser les fichiers dans l'ordre voulu : c'est l'ordre de « suivant » (le bouton Companion "
+        "<b>Group</b>), quel que soit leur ordre dans une scène. Avec Companion, chaque fichier a aussi son "
+        "bouton (<b>Group: show …</b>), retrouvé par son nom.",
+    ])
     s += [P("Visibilité, verrouillage et dossiers", h2)]
     s += bullets([
         "L'<b>œil</b> affiche ou masque une source ; le <b>cadenas</b> l'empêche d'être déplacée ou "
@@ -625,6 +645,11 @@ def content():
         ["Cues…", "<b>Activer les cues</b> : oui ou non (non par défaut). Affiche le dock Cues (chapitre 9)."],
         ["Démarrage…", "<b>Ouvrir Multidestination Studio au démarrage d'OBS</b> et <b>Ouvrir chaque destination "
                        "sur son écran de sortie au démarrage</b> : oui ou non (non par défaut pour les deux)."],
+        ["Configuration de destinations par défaut…", "Un fichier de configuration de destinations "
+                                                       "(chapitre 5) avec lequel chaque nouveau show démarre, "
+                                                       "sans question. <b>Utiliser les destinations de ce "
+                                                       "show</b> en fait la configuration par défaut ; "
+                                                       "<b>Aucune</b> la désactive."],
         ["Langue…", "Comme OBS, English, Français ou Norsk (Bokmål). Prend effet au redémarrage d'OBS."],
     ], [42, 123])
     s += shot("Le menu Configuration.", 40, "settings-menu.png")
@@ -651,9 +676,10 @@ def content():
         "plusieurs layers pour qu'ils aient exactement la même taille.",
         "Clic droit sur un layer pour changer sa destination, le modifier, le <b>Dupliquer</b> (la même "
         "destination montrée deux fois) ou le supprimer.",
-        "<b>Afficher sur un écran</b> met la salle seule en plein écran sur l'écran choisi. C'est la vue live : "
-        "chaque layer ne montre que son image avec un fin contour (ni en-tête ni poignées) et est verrouillé ; "
-        "réglez les layers dans la fenêtre. <b>Échap</b> ramène la fenêtre, à sa place et à sa taille.",
+        "<b>Afficher sur un écran</b> ouvre la vue live dans sa propre fenêtre, qui couvre l'écran choisi : "
+        "chaque layer ne montre que son image avec un fin contour (ni en-tête ni poignées) et est verrouillé. "
+        "La fenêtre du Simulator reste ouverte pour régler les layers ; <b>Fermer la vue live</b>, ou "
+        "<b>Échap</b> dans la vue live, la ferme. Elle se ferme aussi si son écran est débranché.",
         "Le layout est enregistré avec le show et part avec lui dans Exporter le show. <b>Exporter le "
         "layout…</b> et <b>Importer un layout…</b> enregistrent ou chargent le layout seul (.mdslayout) ; à "
         "l'import, les layers sont associés aux destinations du show par leur nom.",
@@ -682,6 +708,7 @@ def content():
         ["Enregistrer le show sous…", "Enregistre l'état actuel comme un nouveau show (OBS demande son nom) et le "
                                       "charge. L'ancien show reste tel qu'il était enregistré."],
         ["Charger un show", "Liste les shows ; celui qui est chargé est coché. En choisir un autre le charge."],
+        ["Renommer le show…", "Renomme le show chargé (OBS demande le nom) ; son dossier suit."],
         ["Supprimer le show…", "Supprime le show chargé après confirmation, et en charge un autre. Son dossier "
                                "(médias) peut aussi aller à la corbeille. Le dernier show ne peut pas être "
                                "supprimé."],
@@ -692,6 +719,10 @@ def content():
                               "dossier de show."],
         ["Importer un dossier de show…", "Ajoute un show depuis un dossier de show copié d'un autre ordinateur "
                                          "(voir plus bas) et le charge."],
+        ["Importer dans ce show…", "Remplace le contenu du show chargé (scènes, destinations, cues, layout "
+                                   "du Simulator) par un autre show de cet ordinateur, un fichier .mdsshow ou "
+                                   "un dossier de show, en gardant son nom. Les médias sont copiés dans son "
+                                   "dossier. Pour partir d'un show existant dans un nouveau show."],
         ["Ouvrir le dossier du show", "Ouvre le dossier du show chargé dans le gestionnaire de fichiers."],
     ], [38, 127])
     s += [P("Une simple collection de scènes OBS (venant d'OBS ou d'un autre logiciel) s'importe ou s'exporte avec "

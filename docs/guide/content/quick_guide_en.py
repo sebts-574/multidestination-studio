@@ -66,14 +66,22 @@ def content():
         "A show = an OBS scene collection with everything the studio keeps in it.",
         "Its media files are copied to <b>Documents/Multidestination Studio/&lt;show&gt;</b>.",
         "<b>Export show…</b> makes one .mdsshow file with all the media: <b>Import show…</b> on another computer.",
-        "<b>Delete show…</b> removes the loaded show (its folder can go to the trash).",
+        "<b>Rename show…</b>, <b>Delete show…</b> (its folder can go to the trash).",
+        "<b>Import into this show…</b> copies another show into the loaded one: start a new show from an "
+        "existing one.",
+        "<b>Configuration Settings → Default destination configuration…</b>: every new show starts with it.",
         "Unsaved changes: you are asked once, when you quit OBS (and before New show or Load show).",
     ])
 
     s += [P("MDS Simulator", h2)]
     s += [P("<b>Destinations → MDS Simulator…</b>: your room on one screen, one <b>layer</b> per destination, live. "
-            "Place the layers in the window (handles, or type size and position). <b>Show on screen</b> = the "
-            "locked live view; <b>Esc</b> returns to the window.")]
+            "Place the layers in the window (handles, or type size and position). <b>Show on screen</b> opens the "
+            "locked live view in its own window; <b>Close live view</b> or <b>Esc</b> closes it.")]
+
+    s += [P("Source libraries", h2)]
+    s += [P("<b>Destinations → (destination) → Source libraries…</b>: one shared set of files per destination, "
+            "such as backgrounds, in every scene you tick. Add a file once, show one at a time in Preview, and "
+            "drag them into the order of Next. On a Stream Deck: one button per file.")]
 
     s += [P("Keys", h2)]
     s += table([

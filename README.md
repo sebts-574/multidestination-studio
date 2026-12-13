@@ -2,7 +2,7 @@
 
 **Multidestination Studio** is a plugin for [OBS Studio](https://obsproject.com) that turns OBS into a multi-output show controller. It adds independent **destinations** (an LED wall, a set of blended projectors, stage monitors, the stream), each with its own resolution, Preview and Program, all driven from one full-screen studio view with a single TAKE.
 
-Version **1.4.1** · Windows, macOS, Linux · OBS Studio 31.1 or later · GPL-2.0-or-later
+Version **1.4.2** · Windows, macOS, Linux · OBS Studio 31.1 or later · GPL-2.0-or-later
 
 ## Features
 
@@ -15,7 +15,8 @@ Version **1.4.1** · Windows, macOS, Linux · OBS Studio 31.1 or later · GPL-2.
 - **MDS Simulator**: a room view where layers show your destinations live (blended destinations included), to practise or prepare a show without the real screens.
 - **Show folders**: every show keeps its media in Documents/Multidestination Studio/<show>; shows export to one file or travel as a folder; destination configurations can be reused from show to show.
 - **Frames**: empty frames on a destination; files dropped on a frame fill it with their proportions kept.
-- **Shows**: a Show menu to create, save, save as, load, delete, export and import shows (with their media), with a save prompt when you quit OBS.
+- **Source libraries**: one shared set of files per destination (such as backgrounds) in every scene you choose, switched by file name, with your own order for Next.
+- **Shows**: a Show menu to create, save, save as, rename, load, delete, export and import shows, or import another show into the loaded one (with their media), with a save prompt when you quit OBS.
 - **Organisation**: scene folders (collapsible), OBS source groups, scene duplication.
 - **Cues** (optional): play several scenes one after the other, each with its pre-wait, transition, duration and post-wait, or Auto-follow at the end of a video, or a wait for GO; the space bar runs the show cue after cue; Stop fades to black.
 - **Companion / Stream Deck**: a Companion module with Multidestination Studio presets (scenes, transitions, settings, cues, cue status, group source selector), and obs-websocket vendor requests (`multidestination-studio`).
@@ -30,9 +31,9 @@ Download the file for your system from the [Releases](https://github.com/sebts-5
 
 | System | File | Notes |
 |---|---|---|
-| Windows 10/11 (x64) | `multidestination-studio-1.4.1-windows-x64-installer.exe` | Installs to `C:\ProgramData\obs-studio\plugins\multidestination-studio`. The installer is not code-signed: Windows SmartScreen may ask you to confirm. |
+| Windows 10/11 (x64) | `multidestination-studio-1.4.2-windows-x64-installer.exe` | Installs to `C:\ProgramData\obs-studio\plugins\multidestination-studio`. The installer is not code-signed: Windows SmartScreen may ask you to confirm. |
 | macOS (Apple Silicon and Intel) | the `.pkg` package (universal) | Not signed: System Settings → Privacy & Security → Open Anyway. |
-| Ubuntu 24.04 (x86_64) | `multidestination-studio-1.4.1-x86_64-linux-gnu.deb` | `sudo apt install ./multidestination-studio-1.4.1-x86_64-linux-gnu.deb` |
+| Ubuntu 24.04 (x86_64) | `multidestination-studio-1.4.2-x86_64-linux-gnu.deb` | `sudo apt install ./multidestination-studio-1.4.2-x86_64-linux-gnu.deb` |
 | Bitfocus Companion | `obs-studio-4.0.0-multidestination.3.tgz` | Companion OBS Studio module with the Multidestination Studio presets: see [Companion / Stream Deck](docs/companion-module.md). |
 
 Then open OBS and click **Multidestination Studio** in the Controls dock (or Tools → Multidestination Studio).
@@ -51,10 +52,10 @@ Documentation (PDF), in English, French and Norwegian:
 
 | Document | English | Français | Norsk |
 |---|---|---|---|
-| User Guide (everything) | [User Guide](docs/Multidestination-Studio-1.4.1-User-Guide.pdf) | [Guide utilisateur](docs/Multidestination-Studio-1.4.1-Guide-utilisateur.pdf) | [Brukerveiledning](docs/Multidestination-Studio-1.4.1-Brukerveiledning.pdf) |
-| Quick Guide (the essentials) | [Quick Guide](docs/Multidestination-Studio-1.4.1-Quick-Guide.pdf) | [Guide rapide](docs/Multidestination-Studio-1.4.1-Guide-rapide.pdf) | [Hurtigguide](docs/Multidestination-Studio-1.4.1-Hurtigguide.pdf) |
-| Tutorial (learn step by step) | [Tutorial](docs/Multidestination-Studio-1.4.1-Tutorial.pdf) | [Tutoriel](docs/Multidestination-Studio-1.4.1-Tutoriel.pdf) | [Veiledning](docs/Multidestination-Studio-1.4.1-Veiledning.pdf) |
-| Companion module (Stream Deck) | [Companion Module Guide](docs/Multidestination-Studio-1.4.1-Companion-Module-Guide.pdf) | — | — |
+| User Guide (everything) | [User Guide](docs/Multidestination-Studio-1.4.2-User-Guide.pdf) | [Guide utilisateur](docs/Multidestination-Studio-1.4.2-Guide-utilisateur.pdf) | [Brukerveiledning](docs/Multidestination-Studio-1.4.2-Brukerveiledning.pdf) |
+| Quick Guide (the essentials) | [Quick Guide](docs/Multidestination-Studio-1.4.2-Quick-Guide.pdf) | [Guide rapide](docs/Multidestination-Studio-1.4.2-Guide-rapide.pdf) | [Hurtigguide](docs/Multidestination-Studio-1.4.2-Hurtigguide.pdf) |
+| Tutorial (learn step by step) | [Tutorial](docs/Multidestination-Studio-1.4.2-Tutorial.pdf) | [Tutoriel](docs/Multidestination-Studio-1.4.2-Tutoriel.pdf) | [Veiledning](docs/Multidestination-Studio-1.4.2-Veiledning.pdf) |
+| Companion module (Stream Deck) | [Companion Module Guide](docs/Multidestination-Studio-1.4.2-Companion-Module-Guide.pdf) | — | — |
 
 To control the studio from Bitfocus Companion or a Stream Deck, see [Companion / Stream Deck](docs/companion-module.md).
 

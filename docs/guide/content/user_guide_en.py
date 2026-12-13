@@ -116,10 +116,10 @@ def content():
                          "export and import of destination configurations (chapters 5 and 10), MDS Simulator "
                          "(chapter 14)."],
         ["Docks", "Show or hide each dock, Reset docks, Fullscreen (F11)."],
-        ["Show", "New show, Save show, Save show as, Load show, Delete show, Export show, Import show, Import show folder, "
-                 "Open show folder (chapter 15)."],
-        ["Configuration Settings", "After a transition, Destinations shown, Cues, Startup Settings, Language "
-                                   "(chapter 13)."],
+        ["Show", "New show, Save show, Save show as, Rename show, Load show, Delete show, Export show, Import "
+                 "show, Import show folder, Import into this show, Open show folder (chapter 15)."],
+        ["Configuration Settings", "After a transition, Destinations shown, Cues, Startup Settings, Default "
+                                   "destination configuration, Language (chapter 13)."],
     ], [42, 123])
     s += [P("Next to the menus, an information hint reminds you that <b>F11</b> switches full screen on or "
             "off. In full screen, moving the mouse to the top-right corner reveals <b>Minimize</b>, <b>Exit "
@@ -213,7 +213,8 @@ def content():
             "configuration…</b> saves them in a <b>.mdsdest</b> file (in Documents/Multidestination Studio/"
             "Destination configs by default); <b>Import destination configuration…</b> adds them to the show, or "
             "replaces its destinations. Each <b>New show</b> asks whether to start from blank or from a "
-            "destination configuration.")]
+            "destination configuration, unless this computer has a <b>default destination configuration</b> "
+            "(chapter 13): then the new show starts with it, without asking.")]
 
     # 6 -------------------------------------------------------------
     s += [PageBreak(), P("6. Scenes", h1)]
@@ -286,6 +287,22 @@ def content():
     s += shot("The New frame dialog.", 45, "frame-dialog.png")
     s += shot("An empty frame in a Preview tile: the dotted outline is shown in the studio only.", 60,
               "frame-preview.png")
+    s += [P("Source libraries", h2)]
+    s += [P("A <b>source library</b> keeps the files you switch between on one destination, such as its "
+            "backgrounds, in one place for all its scenes. Open it from the destination submenu: "
+            "<b>Destinations → (destination) → Source libraries…</b>.")]
+    s += bullets([
+        "<b>New library…</b> creates it (for example Backgrounds) and puts it, as one shared group, at the "
+        "bottom of every scene of the destination. Under <b>Used in scenes</b>, tick or untick the scenes.",
+        "<b>Add files…</b> adds images or videos: each file becomes a source named after it, filling the "
+        "destination, and appears at once in every scene that uses the library. The files are copied to the "
+        "show folder. A new background is added in one place only.",
+        "One file is shown at a time. <b>Show in Preview</b> (or a double-click) shows it; as for every group, "
+        "the change is in Preview and goes on air at the next transition.",
+        "Drag the files into the order you want: it is the order of <b>Next</b> (the Companion <b>Group</b> "
+        "button), whatever their order in a scene. With Companion, each file also has its own button "
+        "(<b>Group: show …</b>), found by its name.",
+    ])
     s += [P("Visibility, lock and folders", h2)]
     s += bullets([
         "The <b>eye</b> shows or hides a source; the <b>lock</b> stops it from being moved or resized with the "
@@ -589,6 +606,10 @@ def content():
         ["Cues…", "<b>Activate Cues</b>: on or off (off by default). Shows the Cues dock (chapter 9)."],
         ["Startup Settings…", "<b>Launch Multidestination Studio on startup</b> and <b>Open every destination on "
                               "its output screen at startup</b>: on or off (both off by default)."],
+        ["Default destination configuration…", "A destination configuration file (chapter 5) that every new "
+                                                "show starts with, without asking. <b>Use the destinations of "
+                                                "this show</b> saves the current ones as the default; <b>None</b> "
+                                                "turns it off."],
         ["Language…", "Same as OBS, English, Français or Norsk (Bokmål). Takes effect when OBS restarts."],
     ], [42, 123])
     s += shot("The Configuration Settings menu.", 40, "settings-menu.png")
@@ -615,10 +636,10 @@ def content():
         "the same size.",
         "Right-click a layer to change its destination, edit it, <b>Duplicate</b> it (the same destination shown "
         "twice) or remove it.",
-        "<b>Show on screen</b> puts the room alone in full screen on a screen you choose. It is the live view: "
-        "each layer shows only its image with a thin outline (no header, no handles) and is locked; set the "
-        "layers up in the window. <b>Esc</b> "
-        "brings the window back, at its place and size.",
+        "<b>Show on screen</b> opens the live view in its own window, covering the screen you choose: each "
+        "layer shows only its image with a thin outline (no header, no handles) and is locked. The Simulator "
+        "window stays open to set the layers up; <b>Close live view</b> there, or <b>Esc</b> in the live view, "
+        "closes it. It also closes if its screen is unplugged.",
         "The layout is saved with the show, and goes with it in Export show. <b>Export layout…</b> and "
         "<b>Import layout…</b> save or load the layout alone (.mdslayout); on import, layers are matched to the "
         "destinations of the show by name.",
@@ -644,6 +665,7 @@ def content():
         ["Save show as…", "Saves the current state as a new show (OBS asks for its name) and loads it. The "
                           "previous show stays as it was last saved."],
         ["Load show", "Lists the shows; the loaded one is checked. Choosing another one loads it."],
+        ["Rename show…", "Renames the loaded show (OBS asks for the name); its show folder follows."],
         ["Delete show…", "Deletes the loaded show after a confirmation, and loads another one. Its show folder "
                          "(media files) can go to the trash too. The last show cannot be deleted."],
         ["Export show…", "Saves the show in one <b>.mdsshow</b> file: the scene collection with its "
@@ -652,6 +674,10 @@ def content():
                          "folder."],
         ["Import show folder…", "Adds a show from a show folder copied from another computer (see below) and "
                                 "loads it."],
+        ["Import into this show…", "Replaces the content of the loaded show (scenes, destinations, cues, "
+                                    "Simulator layout) with another show of this computer, a .mdsshow file or "
+                                    "a show folder, and keeps its name. The media files are copied to its "
+                                    "folder. Use it to start a new show from an existing one."],
         ["Open show folder", "Opens the folder of the loaded show in the file manager."],
     ], [38, 127])
     s += [P("A plain OBS scene collection (from OBS or another program) is imported or exported with the OBS "

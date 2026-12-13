@@ -28,6 +28,8 @@ def content():
         ["Cues", "—", "<b>Cue to Preview</b>, <b>Stop Cue</b>, <b>Running Cue Status</b> (step and time left)"],
         ["Source groups", "—", "<b>Group</b> (each press shows the next source) and <b>Group: show …</b> (one "
                                "per source), changed in Preview, on air at the next transition"],
+        ["Source libraries", "—", "One button per file of a library (such as backgrounds), found by name; "
+                                  "<b>Group</b> follows the order set in the library"],
         ["Button colours", "OBS Preview / Program", "Green in Preview and red on air, following the studio live"],
         ["Your own buttons", "OBS actions and variables", "Actions and feedbacks named <b>Multidestination Studio "
                                                           "- …</b>, and variables such as "

@@ -73,7 +73,11 @@ def content():
         "Ses médias sont copiés dans <b>Documents/Multidestination Studio/&lt;show&gt;</b>.",
         "<b>Exporter le show…</b> crée un seul fichier .mdsshow avec tous les médias : <b>Importer un show…</b> "
         "sur un autre ordinateur.",
-        "<b>Supprimer le show…</b> supprime le show chargé (son dossier peut aller à la corbeille).",
+        "<b>Renommer le show…</b>, <b>Supprimer le show…</b> (son dossier peut aller à la corbeille).",
+        "<b>Importer dans ce show…</b> copie un autre show dans le show chargé : pour partir d'un show "
+        "existant.",
+        "<b>Configuration → Configuration de destinations par défaut…</b> : chaque nouveau show démarre avec "
+        "elle.",
         "Changements non enregistrés : la question est posée une fois, en quittant OBS (et avant Nouveau show "
         "ou Charger un show).",
     ])
@@ -81,7 +85,14 @@ def content():
     s += [P("MDS Simulator", h2)]
     s += [P("<b>Destinations → MDS Simulator…</b> : votre salle sur un seul écran, un <b>layer</b> par destination, "
             "en direct. Placez les layers dans la fenêtre (poignées, ou taille et position tapées). <b>Afficher "
-            "sur un écran</b> = la vue live verrouillée ; <b>Échap</b> revient à la fenêtre.")]
+            "sur un écran</b> ouvre la vue live verrouillée dans sa propre fenêtre ; <b>Fermer la vue live</b> "
+            "ou <b>Échap</b> la ferme.")]
+
+    s += [P("Bibliothèques de sources", h2)]
+    s += [P("<b>Destinations → (destination) → Bibliothèques de sources…</b> : un ensemble de fichiers partagé "
+            "par destination, par exemple les fonds, dans chaque scène cochée. Ajoutez un fichier une seule "
+            "fois, affichez-en un à la fois en Aperçu, et rangez-les dans l'ordre de « suivant ». Sur un Stream "
+            "Deck : un bouton par fichier.")]
 
     s += [P("Touches", h2)]
     s += table([

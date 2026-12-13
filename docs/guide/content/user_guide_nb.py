@@ -112,10 +112,11 @@ def content():
                           "destinasjon, eksport og import av destinasjonsoppsett (kapittel 5 og 10), MDS "
                           "Simulator (kapittel 14)."],
         ["Dokker", "Vis eller skjul hver dokk, Tilbakestill dokker, Fullskjerm (F11)."],
-        ["Show", "Nytt show, Lagre show, Lagre show som, Åpne show, Slett show, Eksporter show, Importer show, "
-                 "Importer showmappe, Åpne showmappen (kapittel 15)."],
-        ["Innstillinger", "Etter en overgang, Viste destinasjoner, Cues, Oppstartsinnstillinger, Språk "
-                          "(kapittel 13)."],
+        ["Show", "Nytt show, Lagre show, Lagre show som, Gi showet nytt navn, Åpne show, Slett show, "
+                 "Eksporter show, Importer show, Importer showmappe, Importer til dette showet, Åpne showmappen "
+                 "(kapittel 15)."],
+        ["Innstillinger", "Etter en overgang, Viste destinasjoner, Cues, Oppstartsinnstillinger, Standard "
+                          "destinasjonsoppsett, Språk (kapittel 13)."],
     ], [42, 123])
     s += [P("Ved siden av menyene minner et infotegn om at <b>F11</b> slår fullskjerm av og på. I fullskjerm viser "
             "musen i øvre høyre hjørne <b>Minimer</b>, <b>Avslutt fullskjerm</b> og <b>Avslutt</b>; de forsvinner "
@@ -208,7 +209,9 @@ def content():
             "standarddestinasjonen i OBS er aktiv. <b>Destinasjoner → Eksporter destinasjonsoppsett…</b> lagrer "
             "dem i en <b>.mdsdest</b>-fil (som standard i Documents/Multidestination Studio/Destination configs); "
             "<b>Importer destinasjonsoppsett…</b> legger dem til i showet eller erstatter destinasjonene. Hvert "
-            "<b>Nytt show</b> spør om du vil starte fra bunnen eller fra et destinasjonsoppsett.")]
+            "<b>Nytt show</b> spør om du vil starte fra bunnen eller fra et destinasjonsoppsett, med mindre "
+            "denne datamaskinen har et <b>standard destinasjonsoppsett</b> (kapittel 13): da starter det nye "
+            "showet med det, uten spørsmål.")]
 
     # 6 -------------------------------------------------------------
     s += [PageBreak(), P("6. Scener", h1)]
@@ -280,6 +283,23 @@ def content():
     s += shot("Dialogen Ny ramme.", 45, "frame-dialog.png")
     s += shot("En tom ramme i en forhåndsvisningsflis: den stiplede kanten vises bare i studioet.", 60,
               "frame-preview.png")
+    s += [P("Kildebiblioteker", h2)]
+    s += [P("Et <b>kildebibliotek</b> samler filene du bytter mellom på én destinasjon, for eksempel "
+            "bakgrunnene, på ett sted for alle scenene. Åpne det fra undermenyen til destinasjonen: "
+            "<b>Destinasjoner → (destinasjon) → Kildebiblioteker …</b>.")]
+    s += bullets([
+        "<b>Nytt bibliotek …</b> oppretter det (for eksempel Bakgrunner) og legger det, som én delt gruppe, "
+        "nederst i hver scene for destinasjonen. Under <b>Brukt i scenene</b> krysser du av eller fjerner "
+        "krysset for scenene.",
+        "<b>Legg til filer …</b> legger til bilder eller videoer: hver fil blir en kilde med filens navn, som "
+        "fyller destinasjonen, og vises med en gang i hver scene som bruker biblioteket. Filene kopieres til "
+        "showmappen. En ny bakgrunn legges til på ett sted.",
+        "Én fil vises om gangen. <b>Vis i forhåndsvisning</b> (eller et dobbeltklikk) viser den; som for alle "
+        "grupper skjer endringen i forhåndsvisningen og går på lufta ved neste overgang.",
+        "Dra filene i ønsket rekkefølge: det er rekkefølgen for «neste» (Companion-knappen <b>Group</b>), "
+        "uansett rekkefølge i en scene. Med Companion har hver fil også sin egen knapp (<b>Group: show …</b>), "
+        "funnet etter navnet.",
+    ])
     s += [P("Synlighet, lås og mapper", h2)]
     s += bullets([
         "<b>Øyet</b> viser eller skjuler en kilde; <b>låsen</b> hindrer at den flyttes eller endrer størrelse med "
@@ -581,6 +601,9 @@ def content():
         ["Oppstartsinnstillinger …", "<b>Start Multidestination Studio når OBS starter</b> og <b>Åpne hver "
                                      "destinasjon på utgangsskjermen ved oppstart</b>: på eller av (begge av som "
                                      "standard)."],
+        ["Standard destinasjonsoppsett …", "En fil med destinasjonsoppsett (kapittel 5) som hvert nytt show "
+                                           "starter med, uten spørsmål. <b>Bruk destinasjonene i dette "
+                                           "showet</b> gjør dem til standard; <b>Ingen</b> slår det av."],
         ["Språk …", "Samme som OBS, English, Français eller Norsk (bokmål). Gjelder når OBS startes på nytt."],
     ], [42, 123])
     s += shot("Innstillinger-menyen.", 40, "settings-menu.png")
@@ -607,9 +630,10 @@ def content():
         "dem nøyaktig like store.",
         "Høyreklikk et lag for å bytte destinasjon, redigere det, duplisere det (<b>Dupliser</b>: samme "
         "destinasjon vist to ganger) eller fjerne det.",
-        "<b>Vis på skjerm</b> viser rommet alene i fullskjerm på en skjerm du velger. Det er direktevisningen: "
-        "hvert lag viser bare bildet med en tynn kant (ingen topptekst, ingen håndtak) og er låst; lagene settes "
-        "opp i vinduet. <b>Esc</b> henter vinduet tilbake, på samme plass og i samme størrelse.",
+        "<b>Vis på skjerm</b> åpner direktevisningen i et eget vindu som dekker skjermen du velger: hvert lag "
+        "viser bare bildet med en tynn kant (ingen topptekst, ingen håndtak) og er låst. Simulator-vinduet "
+        "forblir åpent for å sette opp lagene; <b>Lukk direktevisningen</b> der, eller <b>Esc</b> i "
+        "direktevisningen, lukker den. Den lukkes også hvis skjermen kobles fra.",
         "Layouten lagres med showet og følger med i Eksporter show. <b>Eksporter layout…</b> og <b>Importer "
         "layout…</b> lagrer eller åpner bare layouten (.mdslayout); ved import kobles lagene til destinasjonene "
         "i showet etter navn.",
@@ -636,6 +660,8 @@ def content():
         ["Lagre show som…", "Lagrer gjeldende tilstand som et nytt show (OBS spør om navnet) og laster det. Det "
                             "forrige showet blir slik det sist ble lagret."],
         ["Åpne show", "Viser showene; det lastede er avkrysset. Velger du et annet, lastes det."],
+        ["Gi showet nytt navn …", "Gir det lastede showet nytt navn (OBS spør om navnet); showmappen følger "
+                                  "med."],
         ["Slett show…", "Sletter det lastede showet etter bekreftelse og laster et annet. Showmappen (mediefiler) "
                         "kan også flyttes til papirkurven. Det siste showet kan ikke slettes."],
         ["Eksporter show…", "Lagrer showet i én <b>.mdsshow</b>-fil: scenesamlingen med destinasjoner, cues og "
@@ -644,6 +670,11 @@ def content():
                            "showmappen."],
         ["Importer showmappe…", "Legger til et show fra en showmappe kopiert fra en annen datamaskin (se nedenfor) "
                                 "og laster det."],
+        ["Importer til dette showet …", "Erstatter innholdet i det lastede showet (scener, destinasjoner, cues, "
+                                        "Simulator-layout) med et annet show på denne datamaskinen, en "
+                                        ".mdsshow-fil eller en showmappe, og beholder navnet. Mediefilene "
+                                        "kopieres til mappen. Slik starter du et nytt show fra et "
+                                        "eksisterende."],
         ["Åpne showmappen", "Åpner mappen til det lastede showet i filbehandleren."],
     ], [38, 127])
     s += [P("En vanlig scenesamling i OBS (fra OBS eller et annet program) importeres eller eksporteres med "

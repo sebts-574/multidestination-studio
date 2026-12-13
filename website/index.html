@@ -511,10 +511,11 @@
   }
   heroLink();
 
-  /* Guides: PDFs of the current version */
+  /* Guides: the PDFs in the repository (named after the version of the documentation) */
+  var DOCS_VERSION = "1.4.2";
   function docLinks() {
     document.querySelectorAll("[data-doc]").forEach(function (a) {
-      a.href = "https://github.com/" + REPO + "/blob/main/docs/Multidestination-Studio-" + version + "-" + a.dataset.doc + ".pdf";
+      a.href = "https://github.com/" + REPO + "/blob/main/docs/Multidestination-Studio-" + DOCS_VERSION + "-" + a.dataset.doc + ".pdf";
     });
   }
   docLinks();

@@ -68,14 +68,23 @@ def content():
         "Mediefilene kopieres til <b>Documents/Multidestination Studio/&lt;show&gt;</b>.",
         "<b>Eksporter show…</b> lager én .mdsshow-fil med alle mediefilene: <b>Importer show…</b> på en annen "
         "datamaskin.",
-        "<b>Slett show…</b> sletter det lastede showet (mappen kan flyttes til papirkurven).",
+        "<b>Gi showet nytt navn …</b>, <b>Slett show…</b> (mappen kan flyttes til papirkurven).",
+        "<b>Importer til dette showet …</b> kopierer et annet show inn i det lastede: start et nytt show fra et "
+        "eksisterende.",
+        "<b>Innstillinger → Standard destinasjonsoppsett …</b>: hvert nytt show starter med det.",
         "Ulagrede endringer: du blir spurt én gang, når du avslutter OBS (og før Nytt show eller Åpne show).",
     ])
 
     s += [P("MDS Simulator", h2)]
     s += [P("<b>Destinasjoner → MDS Simulator…</b>: rommet ditt på én skjerm, ett <b>lag</b> per destinasjon, "
             "direkte. Plasser lagene i vinduet (håndtak, eller skriv inn størrelse og posisjon). <b>Vis på "
-            "skjerm</b> = den låste direktevisningen; <b>Esc</b> går tilbake til vinduet.")]
+            "skjerm</b> åpner den låste direktevisningen i et eget vindu; <b>Lukk direktevisningen</b> eller "
+            "<b>Esc</b> lukker den.")]
+
+    s += [P("Kildebiblioteker", h2)]
+    s += [P("<b>Destinasjoner → (destinasjon) → Kildebiblioteker …</b>: ett delt sett med filer per destinasjon, "
+            "for eksempel bakgrunner, i hver avkrysset scene. Legg til en fil én gang, vis én om gangen i "
+            "forhåndsvisningen, og dra dem i rekkefølgen for «neste». På en Stream Deck: én knapp per fil.")]
 
     s += [P("Taster", h2)]
     s += table([
