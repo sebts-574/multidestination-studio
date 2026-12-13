@@ -19,6 +19,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "show-package.hpp"
 #include "show-folder.hpp"
 #include "show.hpp"
+#include "destination.hpp"
+#include "manager.hpp"
 #include "text.hpp"
 
 #include <obs-frontend-api.h>
@@ -39,10 +41,13 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QPushButton>
 #include <QSaveFile>
 #include <QUrl>
+#include <QUuid>
 #include <QtEndian>
 
 #include <algorithm>
 #include <map>
+#include <set>
+#include <vector>
 
 namespace ShowPackage {
 
@@ -154,6 +159,99 @@ bool CopyFile(const QString &from, const QString &to)
 	return QFile::copy(from, to);
 }
 
+/* Écrit un paquet : magic (8 octets), longueur de l'en-tête JSON, l'en-tête
+ * (complété par la liste des médias), puis le contenu des médias. */
+bool WritePackage(const QString &path, const char *magic, QJsonObject header, const QStringList &files, qint64 &total)
+{
+	QJsonArray media;
+	total = 0;
+	for (int i = 0; i < files.size(); i++) {
+		const QFileInfo info(files[i]);
+		QJsonObject m;
+		m["path"] = files[i];
+		m["file"] = QString("%1_%2").arg(i + 1, 3, 10, QChar('0')).arg(info.fileName());
+		m["size"] = double(info.size());
+		total += info.size();
+		media.append(m);
+	}
+	header["media"] = media;
+
+	QSaveFile out(path);
+	bool ok = out.open(QIODevice::WriteOnly);
+	if (ok) {
+		const QByteArray json = QJsonDocument(header).toJson(QJsonDocument::Compact);
+		const quint64 length = qToLittleEndian<quint64>(quint64(json.size()));
+		ok = out.write(magic, 8) == 8 &&
+		     out.write(reinterpret_cast<const char *>(&length), sizeof(length)) == qint64(sizeof(length)) &&
+		     out.write(json) == json.size();
+		for (int i = 0; ok && i < files.size(); i++) {
+			QFile in(files[i]);
+			ok = in.open(QIODevice::ReadOnly);
+			qint64 copied = 0;
+			QByteArray buffer;
+			while (ok && !(buffer = in.read(4 << 20)).isEmpty()) {
+				ok = out.write(buffer) == buffer.size();
+				copied += buffer.size();
+			}
+			ok = ok && copied == QFileInfo(files[i]).size();
+		}
+		ok = ok && out.commit();
+	}
+	return ok;
+}
+
+/* Lit l'en-tête d'un paquet ; in est ensuite placé au début des médias. */
+bool ReadHeader(QFile &in, const char *magic, const char *format, QJsonObject &header)
+{
+	if (!in.isOpen() && !in.open(QIODevice::ReadOnly))
+		return false;
+	if (in.read(8) != QByteArray(magic, 8))
+		return false;
+	quint64 length = 0;
+	if (in.read(reinterpret_cast<char *>(&length), sizeof(length)) != qint64(sizeof(length)))
+		return false;
+	length = qFromLittleEndian<quint64>(length);
+	if (length == 0 || length >= (512ull << 20))
+		return false;
+	const QJsonDocument doc = QJsonDocument::fromJson(in.read(qint64(length)));
+	if (!doc.isObject() || doc.object()["format"].toString() != format)
+		return false;
+	header = doc.object();
+	return true;
+}
+
+/* Extrait les médias d'un paquet (in placé au début des médias) dans
+ * mediaDir ; paths reçoit ancien chemin -> nouveau chemin. */
+bool ExtractMedia(QFile &in, const QJsonArray &media, const QString &mediaDir, std::map<QString, QString> &paths)
+{
+	QDir().mkpath(mediaDir);
+	for (const QJsonValue v : media) {
+		const QJsonObject m = v.toObject();
+		qint64 left = qint64(m["size"].toDouble());
+		/* Nom d'origine dans le dossier du show (le préfixe numéroté
+		 * n'est qu'un nom unique dans le fichier). */
+		QString fileName = ShowFolder::SafeName(QFileInfo(m["path"].toString()).fileName());
+		QString target = mediaDir + "/" + fileName;
+		for (int n = 2; QFileInfo::exists(target); n++)
+			target = QString("%1/%2 (%3).%4")
+					 .arg(mediaDir)
+					 .arg(QFileInfo(fileName).completeBaseName())
+					 .arg(n)
+					 .arg(QFileInfo(fileName).suffix());
+		QSaveFile out(target);
+		bool ok = out.open(QIODevice::WriteOnly);
+		while (ok && left > 0) {
+			const QByteArray chunk = in.read(std::min<qint64>(left, 4 << 20));
+			ok = !chunk.isEmpty() && out.write(chunk) == chunk.size();
+			left -= chunk.size();
+		}
+		if (!ok || !out.commit())
+			return false;
+		paths[m["path"].toString()] = QDir::fromNativeSeparators(target);
+	}
+	return true;
+}
+
 } // namespace
 
 void ExportFile(QWidget *parent)
@@ -183,40 +281,8 @@ void ExportFile(QWidget *parent)
 	header["version"] = 1;
 	header["name"] = showName;
 	header["collection"] = collection;
-	QJsonArray media;
 	qint64 total = 0;
-	for (int i = 0; i < files.size(); i++) {
-		const QFileInfo info(files[i]);
-		QJsonObject m;
-		m["path"] = files[i];
-		m["file"] = QString("%1_%2").arg(i + 1, 3, 10, QChar('0')).arg(info.fileName());
-		m["size"] = double(info.size());
-		total += info.size();
-		media.append(m);
-	}
-	header["media"] = media;
-
-	QSaveFile out(path);
-	bool ok = out.open(QIODevice::WriteOnly);
-	if (ok) {
-		const QByteArray json = QJsonDocument(header).toJson(QJsonDocument::Compact);
-		const quint64 length = qToLittleEndian<quint64>(quint64(json.size()));
-		ok = out.write(MAGIC, 8) == 8 &&
-		     out.write(reinterpret_cast<const char *>(&length), sizeof(length)) == qint64(sizeof(length)) &&
-		     out.write(json) == json.size();
-		for (int i = 0; ok && i < files.size(); i++) {
-			QFile in(files[i]);
-			ok = in.open(QIODevice::ReadOnly);
-			qint64 copied = 0;
-			QByteArray buffer;
-			while (ok && !(buffer = in.read(4 << 20)).isEmpty()) {
-				ok = out.write(buffer) == buffer.size();
-				copied += buffer.size();
-			}
-			ok = ok && copied == QFileInfo(files[i]).size();
-		}
-		ok = ok && out.commit();
-	}
+	const bool ok = WritePackage(path, MAGIC, header, files, total);
 	QApplication::restoreOverrideCursor();
 
 	if (!ok) {
@@ -239,53 +305,15 @@ bool ReadPackage(QWidget *parent, const QString &title, const QString &path, con
 {
 	QFile in(path);
 	QJsonObject header;
-	qint64 dataStart = 0;
-	if (in.open(QIODevice::ReadOnly) && in.read(8) == QByteArray(MAGIC, 8)) {
-		quint64 length = 0;
-		if (in.read(reinterpret_cast<char *>(&length), sizeof(length)) == qint64(sizeof(length))) {
-			length = qFromLittleEndian<quint64>(length);
-			if (length > 0 && length < (512ull << 20)) {
-				const QJsonDocument doc = QJsonDocument::fromJson(in.read(qint64(length)));
-				if (doc.isObject() && doc.object()["format"].toString() == "mds-show")
-					header = doc.object();
-				dataStart = in.pos();
-			}
-		}
-	}
-	if (header.isEmpty() || !header["collection"].isObject()) {
+	if (!ReadHeader(in, MAGIC, "mds-show", header) || !header["collection"].isObject()) {
 		QMessageBox::warning(parent, title, Tr("MDS.SimBadFile"));
 		return false;
 	}
 	if (showName)
 		*showName = header["name"].toString();
-	QDir().mkpath(mediaDir);
-
 	std::map<QString, QString> paths;
-	in.seek(dataStart);
-	for (const QJsonValue v : header["media"].toArray()) {
-		const QJsonObject m = v.toObject();
-		qint64 left = qint64(m["size"].toDouble());
-		/* Nom d'origine dans le dossier du show (le préfixe numéroté
-		 * n'est qu'un nom unique dans le fichier). */
-		QString fileName = ShowFolder::SafeName(QFileInfo(m["path"].toString()).fileName());
-		QString target = mediaDir + "/" + fileName;
-		for (int n = 2; QFileInfo::exists(target); n++)
-			target = QString("%1/%2 (%3).%4")
-					 .arg(mediaDir)
-					 .arg(QFileInfo(fileName).completeBaseName())
-					 .arg(n)
-					 .arg(QFileInfo(fileName).suffix());
-		QSaveFile out(target);
-		bool ok = out.open(QIODevice::WriteOnly);
-		while (ok && left > 0) {
-			const QByteArray chunk = in.read(std::min<qint64>(left, 4 << 20));
-			ok = !chunk.isEmpty() && out.write(chunk) == chunk.size();
-			left -= chunk.size();
-		}
-		if (!ok || !out.commit())
-			return false;
-		paths[m["path"].toString()] = QDir::fromNativeSeparators(target);
-	}
+	if (!ExtractMedia(in, header["media"].toArray(), mediaDir, paths))
+		return false;
 	collection = Rewrite(header["collection"], paths, QString()).toObject();
 	return true;
 }
@@ -526,6 +554,353 @@ void ImportInto(QWidget *parent)
 void OpenFolder()
 {
 	QDesktopServices::openUrl(QUrl::fromLocalFile(ShowFolder::CurrentDir()));
+}
+
+/* ------------------------------------------------------------------ */
+/* Export / import d'une scène                                         */
+/* ------------------------------------------------------------------ */
+
+namespace {
+
+/* .mdsscene : même enveloppe que .mdsshow. En-tête : nom de la scène, UUID
+ * de la scène commune, canvas -> nom de destination, sources (format
+ * d'enregistrement d'OBS : réglages, filtres, transformations…). */
+constexpr const char *SCENE_MAGIC = "MDSSCEN1";
+
+/* Sources utilisées par une scène ou un groupe, groupes et scènes imbriquées
+ * compris. */
+void CollectUsed(obs_source_t *container, std::vector<OBSSource> &out, std::set<obs_source_t *> &seen)
+{
+	obs_scene_t *scene = obs_group_or_scene_from_source(container);
+	if (!scene)
+		return;
+	std::vector<obs_source_t *> children;
+	obs_scene_enum_items(
+		scene,
+		[](obs_scene_t *, obs_sceneitem_t *item, void *param) {
+			static_cast<std::vector<obs_source_t *> *>(param)->push_back(obs_sceneitem_get_source(item));
+			return true;
+		},
+		&children);
+	for (obs_source_t *child : children) {
+		if (!child || !seen.insert(child).second)
+			continue;
+		out.emplace_back(child);
+		CollectUsed(child, out, seen);
+	}
+}
+
+QString MainCanvasUuid()
+{
+	obs_canvas_t *main = obs_get_main_canvas();
+	const char *uuid = main ? obs_canvas_get_uuid(main) : nullptr;
+	const QString out = QString::fromUtf8(uuid ? uuid : "");
+	obs_canvas_release(main);
+	return out;
+}
+
+/* Les « uuid » des filtres d'une source (ils doivent rester uniques). */
+void CollectFilterUuids(const QJsonObject &source, std::map<QString, QString> &remap)
+{
+	for (const QJsonValue f : source["filters"].toArray()) {
+		const QString uuid = f.toObject()["uuid"].toString();
+		if (!uuid.isEmpty())
+			remap[uuid] = QUuid::createUuid().toString(QUuid::WithoutBraces);
+	}
+}
+
+} // namespace
+
+void ExportScene(QWidget *parent, obs_source_t *mainScene)
+{
+	const QString title = Tr("MDS.SceneExportTitle");
+	if (!mainScene) {
+		QMessageBox::information(parent, title, Tr("MDS.SceneNoSelection"));
+		return;
+	}
+	const QString sceneName = QString::fromUtf8(obs_source_get_name(mainScene));
+	const QString path = QFileDialog::getSaveFileName(
+		parent, title, ShowFolder::BaseDir() + "/" + ShowFolder::SafeName(sceneName) + ".mdsscene",
+		Tr("MDS.ScenePackageFilter"));
+	if (path.isEmpty())
+		return;
+
+	QApplication::setOverrideCursor(Qt::WaitCursor);
+	/* La scène commune, sa version dans chaque destination, et tout ce
+	 * qu'elles utilisent. */
+	std::vector<OBSSource> sources;
+	std::set<obs_source_t *> seen;
+	auto addScene = [&](obs_source_t *scene) {
+		if (seen.insert(scene).second)
+			sources.emplace_back(scene);
+		CollectUsed(scene, sources, seen);
+	};
+	addScene(mainScene);
+	QJsonObject canvases;
+	const QString mainCanvas = MainCanvasUuid();
+	canvases[mainCanvas] = QString();
+	for (Destination *d : Manager::Get().Destinations()) {
+		if (d->IsMain())
+			continue;
+		OBSSource linked = d->LinkedScene(mainScene);
+		if (!linked)
+			continue;
+		canvases[QString::fromStdString(d->Id())] = QString::fromStdString(d->Name());
+		addScene(linked);
+	}
+
+	QJsonArray list;
+	for (OBSSource &source : sources) {
+		OBSDataAutoRelease data = obs_save_source(source);
+		const char *json = data ? obs_data_get_json(data) : nullptr;
+		if (json)
+			list.append(QJsonDocument::fromJson(json).object());
+	}
+	QStringList files;
+	CollectFiles(list, files);
+
+	QJsonObject header;
+	header["format"] = "mds-scene";
+	header["version"] = 1;
+	header["name"] = sceneName;
+	header["show"] = Show::CurrentName();
+	header["mainUuid"] = QString::fromUtf8(obs_source_get_uuid(mainScene));
+	header["mainCanvas"] = mainCanvas;
+	header["canvases"] = canvases;
+	header["sources"] = list;
+	qint64 total = 0;
+	const bool ok = WritePackage(path, SCENE_MAGIC, header, files, total);
+	QApplication::restoreOverrideCursor();
+
+	if (!ok) {
+		QMessageBox::warning(parent, title, Tr("MDS.SimExportFailed"));
+		return;
+	}
+	QMessageBox::information(parent, title,
+				 Tr("MDS.SimExported")
+					 .arg(QDir::toNativeSeparators(path))
+					 .arg(files.size())
+					 .arg(double(total) / (1024.0 * 1024.0), 0, 'f', 1));
+}
+
+void ImportScene(QWidget *parent)
+{
+	const QString title = Tr("MDS.SceneImportTitle");
+	const QString path =
+		QFileDialog::getOpenFileName(parent, title, ShowFolder::BaseDir(), Tr("MDS.ScenePackageFilter"));
+	if (path.isEmpty())
+		return;
+	QFile in(path);
+	QJsonObject header;
+	if (!ReadHeader(in, SCENE_MAGIC, "mds-scene", header) || !header["sources"].isArray()) {
+		QMessageBox::warning(parent, title, Tr("MDS.SimBadFile"));
+		return;
+	}
+	const QString mainUuid = header["mainUuid"].toString();
+	const QString oldMainCanvas = header["mainCanvas"].toString();
+	const QString mainCanvas = MainCanvasUuid();
+
+	/* Ancien texte -> nouveau : UUID de sources et de filtres, canvas,
+	 * chemins des médias. */
+	std::map<QString, QString> remap;
+
+	/* Canvas : destination par défaut -> canvas principal ; les autres
+	 * destinations par leur nom. */
+	std::set<QString> keptCanvases;
+	QStringList missing;
+	const QJsonObject canvases = header["canvases"].toObject();
+	for (auto it = canvases.begin(); it != canvases.end(); ++it) {
+		if (it.key() == oldMainCanvas) {
+			remap[it.key()] = mainCanvas;
+			keptCanvases.insert(it.key());
+			continue;
+		}
+		const QString destName = it.value().toString();
+		Destination *found = nullptr;
+		for (Destination *d : Manager::Get().Destinations()) {
+			if (!d->IsMain() && d->Attached() &&
+			    QString::fromStdString(d->Name()).compare(destName, Qt::CaseInsensitive) == 0)
+				found = d;
+		}
+		if (found) {
+			remap[it.key()] = QString::fromStdString(found->Id());
+			keptCanvases.insert(it.key());
+		} else {
+			missing << destName;
+		}
+	}
+
+	/* Sources par UUID, puis celles qu'utilisent les scènes gardées. */
+	std::map<QString, QJsonObject> byUuid;
+	QStringList order;
+	for (const QJsonValue v : header["sources"].toArray()) {
+		const QJsonObject s = v.toObject();
+		const QString uuid = s["uuid"].toString();
+		if (uuid.isEmpty() || byUuid.count(uuid))
+			continue;
+		byUuid[uuid] = s;
+		order << uuid;
+	}
+	auto canvasOf = [&](const QJsonObject &s) {
+		const QString c = s["canvas_uuid"].toString();
+		return c.isEmpty() ? oldMainCanvas : c;
+	};
+	auto isExported = [&](const QJsonObject &s) {
+		return s["id"].toString() == "scene" &&
+		       (s["uuid"].toString() == mainUuid ||
+			s["private_settings"].toObject()[Destination::LINK_KEY].toString() == mainUuid);
+	};
+	QStringList pending;
+	for (const QString &uuid : order) {
+		const QJsonObject &s = byUuid[uuid];
+		if (isExported(s) && keptCanvases.count(canvasOf(s)))
+			pending << uuid;
+	}
+	if (!pending.contains(mainUuid)) {
+		QMessageBox::warning(parent, title, Tr("MDS.SimBadFile"));
+		return;
+	}
+	/* La scène commune d'abord : ses versions par destination s'y
+	 * rattachent. */
+	pending.removeAll(mainUuid);
+	pending.prepend(mainUuid);
+
+	/* Noms pris (dans OBS et par cet import), par espace de noms : les
+	 * sources et les scènes du canvas principal partagent le même. */
+	std::map<QString, std::set<QString>> reserved;
+	auto taken = [&](const QString &space, const QString &name) {
+		if (reserved[space].count(name))
+			return true;
+		OBSSourceAutoRelease existing;
+		if (space == mainCanvas) {
+			existing = obs_get_source_by_name(name.toUtf8().constData());
+		} else {
+			obs_canvas_t *canvas = obs_get_canvas_by_uuid(space.toUtf8().constData());
+			if (canvas)
+				existing = obs_canvas_get_source_by_name(canvas, name.toUtf8().constData());
+			obs_canvas_release(canvas);
+		}
+		return existing.Get() != nullptr;
+	};
+	auto unique = [&](const QString &space, const QString &base) {
+		QString name = base.isEmpty() ? QStringLiteral("Source") : base;
+		for (int n = 2; taken(space, name); n++)
+			name = QString("%1 (%2)").arg(base).arg(n);
+		reserved[space].insert(name);
+		return name;
+	};
+
+	/* La scène importée garde son nom s'il est libre (sinon « (2) »…),
+	 * le même dans chaque destination. */
+	const QString sceneName = unique(mainCanvas, byUuid[mainUuid]["name"].toString());
+
+	/* Créer ou réutiliser : une source de même nom et de même type qui
+	 * existe déjà (caméra, micro, bibliothèque…) est reliée plutôt que
+	 * dupliquée ; la scène importée est toujours nouvelle. */
+	std::map<QString, QString> nameOf; /* nouvel UUID -> nom */
+	std::vector<QJsonObject> toCreate;
+	std::set<QString> visited;
+	while (!pending.isEmpty()) {
+		const QString uuid = pending.takeFirst();
+		if (!visited.insert(uuid).second)
+			continue;
+		QJsonObject s = byUuid[uuid];
+		const QString id = s["id"].toString();
+		const bool container = id == "scene" || id == "group";
+		const QString space = container && remap.count(canvasOf(s)) ? remap[canvasOf(s)] : mainCanvas;
+		const QString name = s["name"].toString();
+		const bool exported = isExported(s);
+		if (!exported) {
+			OBSSourceAutoRelease existing;
+			if (space == mainCanvas) {
+				existing = obs_get_source_by_name(name.toUtf8().constData());
+			} else {
+				obs_canvas_t *canvas = obs_get_canvas_by_uuid(space.toUtf8().constData());
+				if (canvas)
+					existing = obs_canvas_get_source_by_name(canvas, name.toUtf8().constData());
+				obs_canvas_release(canvas);
+			}
+			if (existing && id == QString::fromUtf8(obs_source_get_unversioned_id(existing))) {
+				const QString existingUuid = QString::fromUtf8(obs_source_get_uuid(existing));
+				remap[uuid] = existingUuid;
+				nameOf[existingUuid] = name;
+				continue;
+			}
+		}
+		QString finalName;
+		if (exported && space == mainCanvas) {
+			finalName = sceneName;
+		} else if (exported && !taken(space, sceneName)) {
+			finalName = sceneName;
+			reserved[space].insert(sceneName);
+		} else {
+			finalName = unique(space, exported ? sceneName : name);
+		}
+		const QString newUuid = QUuid::createUuid().toString(QUuid::WithoutBraces);
+		remap[uuid] = newUuid;
+		nameOf[newUuid] = finalName;
+		CollectFilterUuids(s, remap);
+		s["name"] = finalName;
+		toCreate.push_back(s);
+		/* Ses sources (une source réutilisée garde les siennes). */
+		for (const QJsonValue item : s["settings"].toObject()["items"].toArray()) {
+			const QString child = item.toObject()["source_uuid"].toString();
+			if (byUuid.count(child) && !visited.count(child))
+				pending << child;
+		}
+	}
+
+	QApplication::setOverrideCursor(Qt::WaitCursor);
+	if (!ExtractMedia(in, header["media"].toArray(), ShowFolder::MediaDir(), remap)) {
+		QApplication::restoreOverrideCursor();
+		QMessageBox::warning(parent, title, Tr("MDS.SimImportFailed"));
+		return;
+	}
+
+	/* UUID, canvas et chemins réécrits ; les éléments des scènes prennent
+	 * le nom final de leur source. */
+	Manager &manager = Manager::Get();
+	manager.SetCreatingScene(true);
+	std::vector<obs_source_t *> created;
+	for (const QJsonObject &original : toCreate) {
+		QJsonObject s = Rewrite(original, remap, QString()).toObject();
+		QJsonObject settings = s["settings"].toObject();
+		if (settings.contains("items")) {
+			QJsonArray items;
+			for (const QJsonValue v : settings["items"].toArray()) {
+				QJsonObject item = v.toObject();
+				auto it = nameOf.find(item["source_uuid"].toString());
+				if (it != nameOf.end())
+					item["name"] = it->second;
+				items.append(item);
+			}
+			settings["items"] = items;
+			s["settings"] = settings;
+		}
+		OBSDataAutoRelease data =
+			obs_data_create_from_json(QJsonDocument(s).toJson(QJsonDocument::Compact).constData());
+		if (obs_source_t *source = data ? obs_load_source(data) : nullptr)
+			created.push_back(source);
+	}
+	for (obs_source_t *source : created)
+		obs_source_load2(source);
+	manager.SetCreatingScene(false);
+	OBSSourceAutoRelease scene = obs_get_source_by_uuid(remap[mainUuid].toUtf8().constData());
+	for (obs_source_t *source : created)
+		obs_source_release(source);
+	manager.NotifyScenesChanged();
+	if (scene)
+		manager.SetPreviewScene(scene.Get());
+	QApplication::restoreOverrideCursor();
+
+	if (!scene) {
+		QMessageBox::warning(parent, title, Tr("MDS.SimImportFailed"));
+		return;
+	}
+	QString text = Tr("MDS.SceneImported").arg(sceneName);
+	if (!missing.isEmpty())
+		text += "\n\n" + Tr("MDS.SceneImportMissing").arg(missing.join(", "));
+	QMessageBox::information(parent, title, text);
 }
 
 } // namespace ShowPackage

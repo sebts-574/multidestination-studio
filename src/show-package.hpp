@@ -18,6 +18,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #pragma once
 
+#include <obs.h>
+
 class QWidget;
 
 /* Export et import d'un show complet : la collection de scènes (avec ses
@@ -34,6 +36,13 @@ void ImportFolder(QWidget *parent);
  * ordinateur, d'un fichier .mdsshow ou d'un dossier de show), en gardant
  * son nom ; les médias sont copiés dans son dossier. */
 void ImportInto(QWidget *parent);
+/* Une seule scène (.mdsscene) : la scène commune, sa version dans chaque
+ * destination, toutes ses sources (réglages, filtres, transformations,
+ * groupes et bibliothèques) et ses médias. À l'import, les destinations
+ * sont retrouvées par leur nom ; une source de même nom et de même type
+ * déjà présente est reliée au lieu d'être dupliquée. */
+void ExportScene(QWidget *parent, obs_source_t *mainScene);
+void ImportScene(QWidget *parent);
 /* Ouvre le dossier du show dans le gestionnaire de fichiers. */
 void OpenFolder();
 

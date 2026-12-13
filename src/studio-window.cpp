@@ -536,6 +536,8 @@ void StudioWindow::BuildDocks()
 					[this, scene]() { EditScene(scene); });
 				connect(menu.addAction(Tr("MDS.DuplicateScene")), &QAction::triggered, this,
 					[this, scene]() { DuplicateScene(scene); });
+				connect(menu.addAction(Tr("MDS.SceneExport")), &QAction::triggered, this,
+					[this, scene]() { ShowPackage::ExportScene(this, scene); });
 			}
 			connect(menu.addAction(Tr("MDS.MoveUp")), &QAction::triggered, this,
 				[this]() { MoveScene(-1); });
@@ -901,6 +903,12 @@ QAction *StudioWindow::MakeEditAction(const QString &text, const QList<QKeySeque
 void StudioWindow::BuildMenus()
 {
 	QMenuBar *bar = menuBar();
+#ifdef __APPLE__
+	/* Barre de menus dans la fenêtre du studio, pas dans celle de macOS :
+	 * ses menus (en verre transparent depuis macOS 26) restaient peu
+	 * lisibles. Les menus dessinés par Qt sont opaques. */
+	bar->setNativeMenuBar(false);
+#endif
 
 	/* --- Fichier --- */
 	QMenu *file = bar->addMenu(Tr("MDS.MenuFile"));
@@ -1008,6 +1016,12 @@ void StudioWindow::BuildMenus()
 		[this]() { ShowPackage::ImportFolder(this); });
 	connect(showMenu->addAction(Tr("MDS.ShowImportInto")), &QAction::triggered, this,
 		[this]() { ShowPackage::ImportInto(this); });
+	showMenu->addSeparator();
+	connect(showMenu->addAction(Tr("MDS.SceneExport")), &QAction::triggered, this,
+		[this]() { ShowPackage::ExportScene(this, SelectedScene()); });
+	connect(showMenu->addAction(Tr("MDS.SceneImport")), &QAction::triggered, this,
+		[this]() { ShowPackage::ImportScene(this); });
+	showMenu->addSeparator();
 	connect(showMenu->addAction(Tr("MDS.ShowOpenFolder")), &QAction::triggered, this,
 		[]() { ShowPackage::OpenFolder(); });
 	/* Collections OBS seules : menu Collection de scènes d'OBS. */

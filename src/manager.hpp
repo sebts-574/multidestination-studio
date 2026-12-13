@@ -48,6 +48,10 @@ public:
 	void SetMainDisabled(bool disabled);
 	void Remove(Destination *dest);
 	void NotifyDestinationsChanged() { emit destinationsChanged(); }
+	void NotifyScenesChanged() { emit scenesChanged(); }
+	/* Scènes créées par le plugin (import) : pas de question des
+	 * destinations. */
+	void SetCreatingScene(bool on) { creatingScene = on; }
 
 	/* --- Scènes communes (= scènes OBS) --- */
 	static std::vector<OBSSource> MainScenes();

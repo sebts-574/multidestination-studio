@@ -10,6 +10,9 @@ New since **1.4.1**. Windows, macOS and Linux · OBS Studio 31.1 or later.
 ### Import into this show
 **Show → Import into this show…** replaces the content of the loaded show with another show of this computer, a .mdsshow file or a show folder, and keeps its name. Use it to start a new show from an existing one.
 
+### Export and import a single scene
+**Export scene…** (right-click a scene, or the **Show** menu) saves one scene to a .mdsscene file: the scene, its version in each destination, all its sources with their settings, filters and transforms (groups, frames and libraries included), and their media files. **Show → Import a scene…** adds it to the loaded show; its media files are copied into the show folder. Destinations are matched by name, and a source that already exists in the show with the same name and type is shared instead of duplicated.
+
 ### Rename show
 **Show → Rename show…** renames the loaded show; its show folder follows.
 
@@ -19,7 +22,10 @@ New since **1.4.1**. Windows, macOS and Linux · OBS Studio 31.1 or later.
 ## Improved
 - **MDS Simulator live view in its own window**: **Show on screen** no longer takes over the Simulator window. The live view covers the chosen screen while the Simulator stays open; **Close live view** (or Esc in the live view) closes it, and it closes by itself if its screen is unplugged. On macOS, it no longer opens in a separate full-screen Space.
 
+- **macOS menus**: the studio's menu bar is now in its own window, with solid menus, instead of the translucent macOS menu bar.
+
 ## Fixed
+- Clicking a row in a group could slide the Sources list sideways, hiding the group arrows and the start of the names. Lists no longer scroll sideways; long names end with “…”.
 - Clicking a source inside a frame could also select the frame group in the Sources dock (and move both). Sources added to a frame or a library now get their own number; existing shows are fixed when they are loaded.
 
 ## Documentation
