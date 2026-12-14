@@ -30,6 +30,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <obs-module.h>
 #include <plugin-support.h>
 
+#include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QContextMenuEvent>
@@ -92,6 +93,11 @@ struct Layer {
 };
 
 std::vector<Layer> layers;
+
+/* false (par défaut) : chaque layer montre le programme interne de sa
+ * destination, sans blending visible. true : une destination blendée montre
+ * ses sorties à leur place, recouvrements et dégradés compris. */
+bool showBlending = false;
 
 Layer *FindLayer(const std::string &id)
 {
@@ -440,9 +446,11 @@ bool LayerTile::Refresh()
 	std::vector<Part> newParts;
 	double cw = d ? double(std::max<uint32_t>(1, d->Width())) : 1920.0;
 	double ch = d ? double(std::max<uint32_t>(1, d->Height())) : 1080.0;
+	size_t blendedOutputs = 0;
 	if (d && d->IsBlended()) {
 		/* Destination blendée : ses sorties à leur place dans le layout ;
-		 * leurs recouvrements s'additionnent comme sur l'écran. */
+		 * leurs recouvrements s'additionnent comme sur l'écran (seulement
+		 * avec l'option d'affichage du blending). */
 		const BlendConfig config = d->Blend();
 		double minX = 1e12, minY = 1e12, maxX = -1e12, maxY = -1e12;
 		for (size_t i = 0; i < config.outputs.size(); i++) {
@@ -469,13 +477,20 @@ bool LayerTile::Refresh()
 			cw = std::max(1.0, maxX - minX);
 			ch = std::max(1.0, maxY - minY);
 		}
+		blendedOutputs = newParts.size();
+		if (!showBlending) {
+			/* Programme interne de la destination, à sa résolution. */
+			newParts.clear();
+			cw = double(std::max<uint32_t>(1, d->Width()));
+			ch = double(std::max<uint32_t>(1, d->Height()));
+		}
 	}
 
 	title->setText(l ? QString::fromStdString(l->name) : QString());
 	if (d) {
 		QString info = QString("%1 · %2×%3").arg(DestinationLabel(d)).arg(int(cw)).arg(int(ch));
-		if (!newParts.empty())
-			info += " · " + Tr("MDS.SimBlended").arg(newParts.size());
+		if (blendedOutputs > 0)
+			info += " · " + Tr("MDS.SimBlended").arg(blendedOutputs);
 		status->setText(info);
 	} else {
 		status->setText(Tr("MDS.SimNoDestination"));
@@ -943,6 +958,7 @@ QString LayersSignature()
 	for (const Layer &l : layers)
 		s += QString::fromStdString(l.id + "|" + l.destination + "|") +
 		     QString("%1,%2,%3;").arg(l.x).arg(l.y).arg(l.w);
+	s += showBlending ? "B" : "P";
 	return s;
 }
 
@@ -1071,6 +1087,11 @@ public:
 		closeLive->setEnabled(false);
 		row->addWidget(closeLive);
 		row->addSpacing(12);
+		blendingBox = new QCheckBox(Tr("MDS.SimShowBlending"), bar);
+		blendingBox->setToolTip(Tr("MDS.SimShowBlendingTip"));
+		blendingBox->setChecked(showBlending);
+		row->addWidget(blendingBox);
+		row->addSpacing(12);
 		auto *hint = new QLabel(Tr("MDS.SimHint"), bar);
 		hint->setWordWrap(true);
 		hint->setStyleSheet("color: #8c92a3;");
@@ -1082,6 +1103,13 @@ public:
 
 		connect(add, &QPushButton::clicked, this, [this]() { AddLayer(); });
 		connect(closeLive, &QPushButton::clicked, this, [this]() { CloseLive(); });
+		connect(blendingBox, &QCheckBox::toggled, this, [this](bool on) {
+			if (on == showBlending)
+				return;
+			showBlending = on;
+			view->RefreshTiles();
+			MarkChanged();
+		});
 		connect(import, &QPushButton::clicked, this, [this]() { ImportLayout(); });
 		connect(exportButton, &QPushButton::clicked, this, [this]() { ExportLayout(); });
 
@@ -1188,6 +1216,16 @@ private:
 	RoomView *view = nullptr;
 	QPushButton *closeLive = nullptr;
 	QPointer<LiveWindow> live;
+	QCheckBox *blendingBox = nullptr;
+
+public:
+	void SyncOptions()
+	{
+		const QSignalBlocker block(blendingBox);
+		blendingBox->setChecked(showBlending);
+	}
+
+private:
 };
 
 QPointer<SimulatorWindow> window;
@@ -1212,6 +1250,7 @@ void Save(obs_data_t *data)
 	OBSDataAutoRelease layout = obs_data_create_from_json(json.constData());
 	if (layout)
 		obs_data_set_obj(data, SAVE_KEY, layout);
+	obs_data_set_bool(data, "sim_show_blending", showBlending);
 }
 
 void Load(obs_data_t *data)
@@ -1223,8 +1262,11 @@ void Load(obs_data_t *data)
 		if (doc.isObject())
 			layers = LayersFromJson(doc.object(), false);
 	}
-	if (window)
+	showBlending = data && obs_data_get_bool(data, "sim_show_blending");
+	if (window) {
+		window->SyncOptions();
 		window->View()->Rebuild();
+	}
 }
 
 void OnReset()

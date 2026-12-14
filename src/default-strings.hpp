@@ -482,4 +482,7 @@ static const DefaultString DEFAULT_STRINGS[] = {
 	{"MDS.SceneImportMissing",
 	 "These destinations don’t exist in this show, so their version of the scene was not imported: %1"},
 	{"MDS.LibAddToScene", "Source library"},
+	{"MDS.SimShowBlending", "Show blending"},
+	{"MDS.SimShowBlendingTip",
+	 "Off: each layer shows its destination's program, without blending. On: a blended destination shows its outputs in place, with overlaps and fades."},
 };
