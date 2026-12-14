@@ -348,28 +348,28 @@
   <div class="wrap">
     <div class="dl-head">
       <h2>Download</h2>
-      <p id="dl-version">Version 1.4.1. Free and open source.</p>
+      <p id="dl-version">Version 1.4.4. Free and open source.</p>
     </div>
     <div class="os-grid">
       <div class="os" data-os="windows">
         <span class="you-tag">Your system</span>
         <h3>Windows</h3>
         <span class="file" data-file>Installer for Windows 10 and 11, 64-bit</span>
-        <a class="btn" data-link href="https://github.com/sebts-574/multidestination-studio/releases/download/1.4.1/multidestination-studio-1.4.1-windows-x64-installer.exe">Download for Windows</a>
+        <a class="btn" data-link href="https://github.com/sebts-574/multidestination-studio/releases/download/1.4.4/multidestination-studio-1.4.4-windows-x64-installer.exe">Download for Windows</a>
         <p class="note">The installer is not signed yet. If SmartScreen stops it, choose More info, then Run anyway.</p>
       </div>
       <div class="os" data-os="mac">
         <span class="you-tag">Your system</span>
         <h3>macOS</h3>
         <span class="file" data-file>Package for Apple Silicon and Intel Macs</span>
-        <a class="btn" data-link href="https://github.com/sebts-574/multidestination-studio/releases/download/1.4.1/multidestination-studio-1.4.1-macos-universal.pkg">Download for macOS</a>
+        <a class="btn" data-link href="https://github.com/sebts-574/multidestination-studio/releases/download/1.4.4/multidestination-studio-1.4.4-macos-universal.pkg">Download for macOS</a>
         <p class="note">The package is not signed yet. If macOS blocks it, open System Settings, Privacy &amp; Security, and choose Open Anyway.</p>
       </div>
       <div class="os" data-os="linux">
         <span class="you-tag">Your system</span>
         <h3>Linux</h3>
         <span class="file" data-file>Package for Ubuntu 24.04, x86_64</span>
-        <a class="btn" data-link href="https://github.com/sebts-574/multidestination-studio/releases/download/1.4.1/multidestination-studio-1.4.1-x86_64-linux-gnu.deb">Download for Linux</a>
+        <a class="btn" data-link href="https://github.com/sebts-574/multidestination-studio/releases/download/1.4.4/multidestination-studio-1.4.4-x86_64-linux-gnu.deb">Download for Linux</a>
         <p class="note">Install it with <code>sudo apt install ./</code> followed by the file name.</p>
       </div>
     </div>
@@ -382,7 +382,7 @@
       <div class="extra">
         <h3>Companion module</h3>
         <p>For Bitfocus Companion and Stream Deck. Import the file in Companion, under Modules, then switch your OBS connection to this version.</p>
-        <a id="companion-link" href="https://github.com/sebts-574/multidestination-studio/releases/download/1.4.1/obs-studio-4.0.0-multidestination.3.tgz">Download the Companion module</a>
+        <a id="companion-link" href="https://github.com/sebts-574/multidestination-studio/releases/download/1.4.4/obs-studio-4.0.0-multidestination.3.tgz">Download the Companion module</a>
       </div>
     </div>
   </div>
@@ -417,7 +417,7 @@
 (function () {
   "use strict";
   var REPO = "sebts-574/multidestination-studio";
-  var version = "1.4.1";
+  var version = "1.4.4";
 
   /* ---------- The control room demo ---------- */
   var scenes = [
@@ -514,14 +514,36 @@
   }
   heroLink();
 
-  /* Guides: the PDFs in the repository (named after the version of the documentation) */
+  /* Guides: the PDFs in the repository, named after the version of the
+     documentation. The newest version of each guide is looked up in the
+     docs folder; DOCS_VERSION is used if GitHub does not answer. */
   var DOCS_VERSION = "1.4.3";
+  var docVersions = {};
   function docLinks() {
     document.querySelectorAll("[data-doc]").forEach(function (a) {
-      a.href = "https://github.com/" + REPO + "/blob/main/docs/Multidestination-Studio-" + DOCS_VERSION + "-" + a.dataset.doc + ".pdf";
+      var v = docVersions[a.dataset.doc] || DOCS_VERSION;
+      a.href = "https://github.com/" + REPO + "/blob/main/docs/Multidestination-Studio-" + v + "-" + a.dataset.doc + ".pdf";
     });
   }
   docLinks();
+  function newer(a, b) {
+    var x = a.split("."), y = b.split(".");
+    for (var i = 0; i < Math.max(x.length, y.length); i++) {
+      var d = (parseInt(x[i], 10) || 0) - (parseInt(y[i], 10) || 0);
+      if (d) return d > 0;
+    }
+    return false;
+  }
+  fetch("https://api.github.com/repos/" + REPO + "/contents/docs")
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+    .then(function (files) {
+      files.forEach(function (f) {
+        var m = /^Multidestination-Studio-(\d+(?:\.\d+)+)-(.+)\.pdf$/.exec(f.name);
+        if (m && (!docVersions[m[2]] || newer(m[1], docVersions[m[2]]))) docVersions[m[2]] = m[1];
+      });
+      docLinks();
+    })
+    .catch(function () { /* keep the links to DOCS_VERSION */ });
 
   /* Latest release from GitHub: version and files stay current after each release. */
   function mb(bytes) { return (bytes / 1048576).toFixed(bytes < 1048576 ? 1 : 0) + " MB"; }
@@ -551,7 +573,7 @@
       docLinks();
       heroLink();
     })
-    .catch(function () { /* keep the built-in links to version 1.4.1 */ });
+    .catch(function () { /* keep the built-in links to version 1.4.4 */ });
 })();
 </script>
 </body>
