@@ -57,10 +57,10 @@ index 148054e..8802dc1 100644
  
  ### Custom – Send Command
 diff --git a/src/__tests__/__snapshots__/option-shape.test.ts.snap b/src/__tests__/__snapshots__/option-shape.test.ts.snap
-index 1dc4ea7..9e4ef6e 100644
+index 1dc4ea7..a50af2a 100644
 --- a/src/__tests__/__snapshots__/option-shape.test.ts.snap
 +++ b/src/__tests__/__snapshots__/option-shape.test.ts.snap
-@@ -132,6 +132,221 @@ exports[`option shape > action options are unchanged 1`] = `
+@@ -132,6 +132,227 @@ exports[`option shape > action options are unchanged 1`] = `
      },
    ],
    "do_transition": [],
@@ -200,6 +200,12 @@ index 1dc4ea7..9e4ef6e 100644
 +      "label": "Source",
 +      "type": "dropdown",
 +    },
++    {
++      "default": "",
++      "id": "fade",
++      "label": "Fade on air for a library, in ms (empty: the library setting, 0: cut)",
++      "type": "textinput",
++    },
 +  ],
 +  "mdsPreviewScene": [
 +    {
@@ -282,7 +288,7 @@ index 1dc4ea7..9e4ef6e 100644
    "media_control": [
      {
        "choices": [
-@@ -2397,6 +2612,109 @@ exports[`option shape > feedback options are unchanged 1`] = `
+@@ -2397,6 +2618,109 @@ exports[`option shape > feedback options are unchanged 1`] = `
        "type": "number",
      },
    ],
@@ -463,7 +469,7 @@ index a18a179..ef094fa 100644
  }
 diff --git a/src/actions/multidestination.ts b/src/actions/multidestination.ts
 new file mode 100644
-index 0000000..ef04645
+index 0000000..72f6496
 --- /dev/null
 +++ b/src/actions/multidestination.ts
 @@ -0,0 +1,208 @@
@@ -1175,7 +1181,7 @@ index 3a8274b..68b35a9 100644
  	const presets: CompanionPresetDefinitions<OBSInstanceTypes> = Object.assign({}, ...parts.map((p) => p.presets))
 diff --git a/src/presets/multidestination.ts b/src/presets/multidestination.ts
 new file mode 100644
-index 0000000..0960e1d
+index 0000000..aaef593
 --- /dev/null
 +++ b/src/presets/multidestination.ts
 @@ -0,0 +1,266 @@
