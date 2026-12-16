@@ -453,21 +453,38 @@ void RefreshWatches()
 
 QTimer *watchTimer = nullptr;
 
-/* Pose la bibliothèque dans une scène : sous toutes les autres sources,
- * en haut à gauche. */
+/* Pose la bibliothèque dans une scène, sous toutes les autres sources, à
+ * la place qu'elle a déjà dans ses autres scènes (rien n'est écrasé) ; en
+ * haut à gauche si elle n'est encore dans aucune. */
 void PlaceIn(obs_source_t *scene, obs_source_t *group)
 {
 	obs_scene_t *sc = obs_scene_from_source(scene);
 	if (!sc || ItemIn(scene, group))
 		return;
+	obs_sceneitem_t *existing = nullptr;
+	for (OBSSource &other : AllLinkedScenes()) {
+		if (other.Get() == scene)
+			continue;
+		if ((existing = ItemIn(other, group)) != nullptr)
+			break;
+	}
 	obs_sceneitem_t *item = obs_scene_add(sc, group);
 	if (!item)
 		return;
-	struct vec2 pos = {0.0f, 0.0f};
-	obs_sceneitem_set_pos(item, &pos);
+	applying = true;
+	if (existing) {
+		struct obs_transform_info info = {};
+		struct obs_sceneitem_crop crop = {};
+		obs_sceneitem_get_info2(existing, &info);
+		obs_sceneitem_get_crop(existing, &crop);
+		obs_sceneitem_set_info2(item, &info);
+		obs_sceneitem_set_crop(item, &crop);
+	} else {
+		struct vec2 pos = {0.0f, 0.0f};
+		obs_sceneitem_set_pos(item, &pos);
+	}
 	obs_sceneitem_set_order(item, OBS_ORDER_MOVE_BOTTOM);
-	/* Même place que dans les autres scènes de la bibliothèque. */
-	SyncPlacements(item);
+	applying = false;
 }
 
 class LibraryDialog : public QDialog {

@@ -10,6 +10,9 @@ New since **1.4.4**. Windows, macOS and Linux · OBS Studio 31.1 or later.
 ## Improved
 - **Videos play in Preview before going on air**: a video dropped into a preview now shows its first frame, and **Play** in Media controls plays it in Preview, to check its placement, without having been on air first.
 
+## Fixed
+- Adding a source library to another scene (Sources dock **+**, or ticking a scene in the library window) put it at the top left and copied that place to all its other scenes. It now takes the place it already has in its other scenes; nothing is overwritten.
+
 ## Documentation
 Unchanged since 1.4.3: see the [1.4.3 guides](https://github.com/sebts-574/multidestination-studio/tree/main/docs).
 
