@@ -124,6 +124,7 @@ private:
 	void FillAddSourceMenu(QMenu *menu);
 	void CreateNewSource(const char *typeId);
 	void AddExistingSource(obs_source_t *source, bool freshMedia = false);
+	void ShowFirstFrame(obs_source_t *source);
 	/* globalPos : point de dépôt ; sur un cadre (frame), les fichiers s'y
 	 * placent, ajustés au cadre. */
 	void AddFiles(const QStringList &paths, TileWidget *target, const QPoint *globalPos = nullptr);

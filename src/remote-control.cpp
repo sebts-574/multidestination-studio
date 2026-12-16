@@ -337,26 +337,22 @@ obs_data_array_t *GroupsState()
 bool ShowInGroup(const std::string &groupName, const std::string &sourceName, int fadeMs = -1)
 {
 	bool found = false;
-	std::vector<obs_source_t *> libraries;
 	for (obs_sceneitem_t *group : AllGroupItems()) {
 		if (groupName != ItemName(group))
 			continue;
-		bool here = false;
+		/* Bibliothèque : le changement passe aussi à l'antenne (suivi de
+		 * la visibilité), avec la durée du bouton si elle est donnée. */
+		for (obs_sceneitem_t *child : GroupChildren(group)) {
+			if (sourceName == ItemName(child) && !obs_sceneitem_visible(child))
+				Library::SetPendingFade(obs_sceneitem_get_source(group), fadeMs);
+		}
 		for (obs_sceneitem_t *child : GroupChildren(group)) {
 			const bool show = sourceName == ItemName(child);
-			here = here || show;
+			found = found || show;
 			if (obs_sceneitem_visible(child) != show)
 				obs_sceneitem_set_visible(child, show);
 		}
-		found = found || here;
-		obs_source_t *source = obs_sceneitem_get_source(group);
-		if (here && Library::IsLibrary(source) &&
-		    std::find(libraries.begin(), libraries.end(), source) == libraries.end())
-			libraries.push_back(source);
 	}
-	/* Bibliothèques : le changement vaut aussi à l'antenne, en fondu. */
-	for (obs_source_t *library : libraries)
-		Library::ShowOnAir(library, sourceName, fadeMs);
 	return found;
 }
 

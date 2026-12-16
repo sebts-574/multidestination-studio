@@ -637,6 +637,12 @@ void StudioWindow::BuildDocks()
 		}
 		UpdateMediaControls();
 	});
+	/* Clic sur une vidéo dans la liste : sa première image dans le Preview. */
+	connect(sourceList, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem *, int) {
+		OBSSceneItem item = CurrentItem();
+		if (item)
+			ShowFirstFrame(obs_sceneitem_get_source(item));
+	});
 	/* Renommer (F2, double-clic lent ou menu). */
 	connect(sourceList, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem *row, int column) {
 		if (refreshingSources || column != 0)
@@ -2685,6 +2691,30 @@ void StudioWindow::UpdateMediaControls()
 	mediaControls->SetSource(item ? obs_sceneitem_get_source(item) : nullptr);
 }
 
+/* Vidéo hors antenne : on la lance dans le Preview puis on la met aussitôt
+ * en pause sur la première image du fichier (quelle qu'elle soit). Elle est
+ * ainsi visible pour le placement, et Lecture la lit dans le Preview. Une
+ * vidéo en cours de lecture ou à l'antenne n'est pas touchée. */
+void StudioWindow::ShowFirstFrame(obs_source_t *source)
+{
+	if (!source || !(obs_source_get_output_flags(source) & OBS_SOURCE_CONTROLLABLE_MEDIA))
+		return;
+	OBSWeakSource weak = OBSGetWeakRef(source);
+	QTimer::singleShot(100, this, [this, weak]() {
+		OBSSource src = OBSGetStrongRef(weak);
+		if (!src || obs_source_active(src) || obs_source_media_get_state(src) == OBS_MEDIA_STATE_PLAYING)
+			return;
+		obs_source_media_restart(src);
+		QTimer::singleShot(150, this, [weak]() {
+			OBSSource s = OBSGetStrongRef(weak);
+			if (s && !obs_source_active(s)) {
+				obs_source_media_play_pause(s, true);
+				obs_source_media_set_time(s, 0);
+			}
+		});
+	});
+}
+
 void StudioWindow::AddExistingSource(obs_source_t *source, bool freshMedia)
 {
 	obs_scene_t *s = ActiveScene();
@@ -2703,27 +2733,9 @@ void StudioWindow::AddExistingSource(obs_source_t *source, bool freshMedia)
 	vec2_set(&pos, float(activeDest->Width()) * 0.5f, float(activeDest->Height()) * 0.5f);
 	obs_sceneitem_set_pos(item, &pos);
 
-	/* Média tout juste créé : on le lance dans le Preview puis on le met
-	 * aussitôt en pause sur la première image du fichier (quelle qu'elle
-	 * soit). Il est ainsi visible pour le placement, et Lecture le lit dans
-	 * le Preview sans qu'il soit passé à l'antenne. Il repart du début en
-	 * passant à l'antenne (« Redémarrer quand la source devient active »). */
-	if (freshMedia && (obs_source_get_output_flags(source) & OBS_SOURCE_CONTROLLABLE_MEDIA)) {
-		OBSWeakSource weak = OBSGetWeakRef(source);
-		QTimer::singleShot(100, this, [this, weak]() {
-			OBSSource src = OBSGetStrongRef(weak);
-			if (!src || obs_source_active(src))
-				return;
-			obs_source_media_restart(src);
-			QTimer::singleShot(150, this, [weak]() {
-				OBSSource s = OBSGetStrongRef(weak);
-				if (s && !obs_source_active(s)) {
-					obs_source_media_play_pause(s, true);
-					obs_source_media_set_time(s, 0);
-				}
-			});
-		});
-	}
+	/* Média tout juste créé : visible sur sa première image. */
+	if (freshMedia)
+		ShowFirstFrame(source);
 
 	const int64_t id = obs_sceneitem_get_id(item);
 	Undo::PushAdded(s, id);

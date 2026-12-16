@@ -17,6 +17,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 */
 
 #include "library.hpp"
+#include "plugin-support.h"
 
 #include "destination.hpp"
 #include "frame-source.hpp"
@@ -45,6 +46,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <map>
 #include <cstring>
 
 namespace Library {
@@ -366,6 +368,38 @@ void OnItemTransform(void *, calldata_t *cd)
 		Qt::QueuedConnection);
 }
 
+/* Fichier d'une bibliothèque rendu visible, quel que soit le chemin
+ * (Companion, Stream Deck, œil du studio, action d'OBS) : il passe aussi à
+ * l'antenne. */
+std::vector<std::pair<OBSSource, OBSSignal>> visibilityWatched;
+std::map<obs_source_t *, int> pendingFade;
+
+void OnItemVisible(void *, calldata_t *cd)
+{
+	if (!calldata_bool(cd, "visible"))
+		return;
+	auto *item = static_cast<obs_sceneitem_t *>(calldata_ptr(cd, "item"));
+	auto *scene = static_cast<obs_scene_t *>(calldata_ptr(cd, "scene"));
+	if (!item || !scene)
+		return;
+	OBSWeakSource weakGroup = OBSGetWeakRef(obs_scene_get_source(scene));
+	const std::string name = NameOf(obs_sceneitem_get_source(item));
+	QMetaObject::invokeMethod(
+		qApp,
+		[weakGroup, name]() {
+			OBSSource group = OBSGetStrongRef(weakGroup);
+			if (!group)
+				return;
+			int fade = -1;
+			if (auto it = pendingFade.find(group.Get()); it != pendingFade.end()) {
+				fade = it->second;
+				pendingFade.erase(it);
+			}
+			ShowOnAir(group, name, fade);
+		},
+		Qt::QueuedConnection);
+}
+
 void RefreshWatches()
 {
 	const std::vector<OBSSource> scenes = AllLinkedScenes();
@@ -384,6 +418,36 @@ void RefreshWatches()
 		if (!known)
 			watched.emplace_back(s, OBSSignal(obs_source_get_signal_handler(s), "item_transform",
 							  OnItemTransform, nullptr));
+	}
+
+	/* Bibliothèques (groupes d'origine, pas les copies à l'antenne). */
+	std::vector<OBSSource> libraries;
+	for (const OBSSource &s : scenes) {
+		obs_scene_enum_items(
+			obs_scene_from_source(s),
+			[](obs_scene_t *, obs_sceneitem_t *item, void *param) {
+				auto *list = static_cast<std::vector<OBSSource> *>(param);
+				obs_source_t *g = obs_sceneitem_get_source(item);
+				if (obs_sceneitem_is_group(item) && !obs_obj_is_private(g) && IsLibrary(g) &&
+				    std::none_of(list->begin(), list->end(),
+						 [g](const OBSSource &o) { return o.Get() == g; }))
+					list->emplace_back(g);
+				return true;
+			},
+			&libraries);
+	}
+	visibilityWatched.erase(std::remove_if(visibilityWatched.begin(), visibilityWatched.end(),
+					       [&](const std::pair<OBSSource, OBSSignal> &w) {
+						       return std::find(libraries.begin(), libraries.end(), w.first) ==
+							      libraries.end();
+					       }),
+				visibilityWatched.end());
+	for (const OBSSource &g : libraries) {
+		const bool known = std::any_of(visibilityWatched.begin(), visibilityWatched.end(),
+					       [&](const auto &w) { return w.first.Get() == g.Get(); });
+		if (!known)
+			visibilityWatched.emplace_back(g, OBSSignal(obs_source_get_signal_handler(g), "item_visible",
+								    OnItemVisible, nullptr));
 	}
 }
 
@@ -470,7 +534,7 @@ public:
 
 		auto *hint = new QLabel(Tr("MDS.LibHint"), this);
 		hint->setWordWrap(true);
-		hint->setStyleSheet("color: palette(placeholder-text);");
+		hint->setStyleSheet("color: #FFFFFF;");
 		root->addWidget(hint);
 		auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
 		root->addWidget(buttons);
@@ -814,6 +878,7 @@ void ShowOnAir(obs_source_t *group, const std::string &name, int fadeMs)
 		return;
 	const int ms = fadeMs >= 0 ? fadeMs : FadeMs(group);
 	const std::string groupName = NameOf(group);
+	int switched = 0;
 	for (Destination *d : Manager::Get().Destinations()) {
 		OBSSource live = d->LiveScene();
 		obs_scene_t *scene = live ? obs_scene_from_source(live) : nullptr;
@@ -890,8 +955,11 @@ void ShowOnAir(obs_source_t *group, const std::string &name, int fadeMs)
 				QTimer::singleShot(ms + 50, qApp, hideOld);
 			else
 				hideOld();
+			switched++;
 		}
 	}
+	obs_log(LOG_INFO, "bibliothèque « %s » : « %s » à l'antenne (%d copie(s), fondu %d ms)", groupName.c_str(),
+		name.c_str(), switched, ms);
 }
 
 bool IsLibrary(obs_source_t *group)
@@ -923,6 +991,14 @@ void Start()
 void OnReset()
 {
 	watched.clear();
+	visibilityWatched.clear();
+	pendingFade.clear();
+}
+
+void SetPendingFade(obs_source_t *group, int fadeMs)
+{
+	if (group && fadeMs >= 0)
+		pendingFade[group] = fadeMs;
 }
 
 void Stop()
@@ -930,6 +1006,8 @@ void Stop()
 	delete watchTimer;
 	watchTimer = nullptr;
 	watched.clear();
+	visibilityWatched.clear();
+	pendingFade.clear();
 }
 
 std::vector<OBSSource> Libraries(Destination *destination)

@@ -55,6 +55,9 @@ void SetFadeMs(obs_source_t *group, int ms);
  * Programme de chaque destination), avec un fondu de fadeMs ms (-1 : celui
  * de la bibliothèque). Le Preview est changé à part. */
 void ShowOnAir(obs_source_t *group, const std::string &name, int fadeMs = -1);
+/* Durée de fondu du prochain changement de cette bibliothèque (bouton
+ * Companion) ; le changement lui-même est suivi par la bibliothèque. */
+void SetPendingFade(obs_source_t *group, int fadeMs);
 
 /* Bibliothèques d'une destination (par nom). */
 std::vector<OBSSource> Libraries(Destination *destination);
