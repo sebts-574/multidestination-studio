@@ -3,12 +3,12 @@
 New since **1.4.4**. Windows, macOS and Linux · OBS Studio 31.1 or later.
 
 ## New
-- **Libraries change on air too, with a fade**: choosing a file of a source library (Companion, Stream Deck) now changes it in Preview and on air at the same time. On air, the new file fades in over the old one, so every scene that uses the library shows the same file. The fade lasts 0.5 s by default; set it per library under **Destinations → (destination) → Source libraries… → Fade on air** (0 for a cut). A Companion **Group Source** button can set its own duration.
+- **Libraries change on air too, with a fade**: showing a file of a source library, from Companion, the Stream Deck or the eye in the Sources dock, now changes it in Preview and on air at the same time. On air, the new file fades in over the old one, so every scene that uses the library shows the same file. The fade lasts 0.5 s by default; set it per library under **Destinations → (destination) → Source libraries… → Fade on air** (0 for a cut). A Companion **Group Source** button can set its own duration.
 - **Destination source**: a new source type, **Destination (Multidestination Studio)**, shows the picture of a destination in any scene: its internal program (without blending) or its Preview, to choose in the source properties. No sound. A destination placed in its own picture shows black instead of an endless mirror.
 - **Cmd + scroll (macOS) / Ctrl + scroll (Windows, Linux)** on a preview resizes the selected source around the mouse pointer.
 
 ## Improved
-- **Videos play in Preview before going on air**: a video dropped into a preview now shows its first frame, and **Play** in Media controls plays it in Preview, to check its placement, without having been on air first.
+- **Videos play in Preview before going on air**: a video dropped into a preview, or clicked in the Sources dock, shows its first frame, and **Play** in Media controls plays it in Preview, to check its placement, without having been on air first.
 
 ## Fixed
 - Adding a source library to another scene (Sources dock **+**, or ticking a scene in the library window) put it at the top left and copied that place to all its other scenes. It now takes the place it already has in its other scenes; nothing is overwritten.
