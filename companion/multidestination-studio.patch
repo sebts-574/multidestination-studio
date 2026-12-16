@@ -478,7 +478,7 @@ index 0000000..ef04645
 +	mdsAfterTransition: { options: { mode: 'toggle' | 'on' | 'off' } }
 +	mdsDestinationsShown: { options: { mode: 'toggle' | 'on' | 'off' } }
 +	mdsCue: { options: { mode: 'preview' | 'go' | 'stop'; cue: string } }
-+	mdsGroup: { options: { mode: 'next' | 'previous' | 'select'; group: string; source: string } }
++	mdsGroup: { options: { mode: 'next' | 'previous' | 'select'; group: string; source: string; fade: string } }
 +}
 +
 +/** Choice list from the plugin state; custom values allow names set by expressions. */
@@ -655,9 +655,9 @@ index 0000000..ef04645
 +				},
 +			],
 +			callback: async (action) => {
-+				const fadeText = String(action.options.fade ?? '').trim()
++				const fadeText = (action.options.fade ?? '').trim()
 +				const fade = fadeText === '' ? NaN : Number(fadeText)
-+				const fadeOption = Number.isFinite(fade) && fade >= 0 ? { fadeMs: Math.round(fade) } : {}
++				const fadeOption: JsonObject = Number.isFinite(fade) && fade >= 0 ? { fadeMs: Math.round(fade) } : {}
 +				if (action.options.mode === 'select') {
 +					await multidestinationRequest(self, 'SelectGroupSource', {
 +						groupName: action.options.group,
