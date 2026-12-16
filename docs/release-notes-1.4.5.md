@@ -4,6 +4,7 @@ New since **1.4.4**. Windows, macOS and Linux · OBS Studio 31.1 or later.
 
 ## New
 - **Libraries change on air too, with a fade**: choosing a file of a source library (Companion, Stream Deck) now changes it in Preview and on air at the same time. On air, the new file fades in over the old one, so every scene that uses the library shows the same file. The fade lasts 0.5 s by default; set it per library under **Destinations → (destination) → Source libraries… → Fade on air** (0 for a cut). A Companion **Group Source** button can set its own duration.
+- **Destination source**: a new source type, **Destination (Multidestination Studio)**, shows the picture of a destination in any scene: its internal program (without blending) or its Preview, to choose in the source properties. No sound. A destination placed in its own picture shows black instead of an endless mirror.
 - **Cmd + scroll (macOS) / Ctrl + scroll (Windows, Linux)** on a preview resizes the selected source around the mouse pointer.
 
 ## Improved

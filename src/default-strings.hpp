@@ -500,4 +500,9 @@ static const DefaultString DEFAULT_STRINGS[] = {
 	{"MDS.LibFade", "Fade on air"},
 	{"MDS.LibFadeTip",
 	 "When a file of this library is chosen (Companion, Stream Deck), it changes in Preview and on air at the same time; on air it fades in over this duration. 0: cut. A Companion button can set its own duration."},
+	{"MDS.DestSourceType", "Destination (Multidestination Studio)"},
+	{"MDS.DestSourceDest", "Destination"},
+	{"MDS.DestSourceView", "Picture"},
+	{"MDS.DestSourceProgram", "Program"},
+	{"MDS.DestSourcePreview", "Preview"},
 };

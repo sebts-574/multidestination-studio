@@ -937,6 +937,22 @@ void ShowOnAir(obs_source_t *group, const std::string &name, int fadeMs)
 						"fade_transition", "MDS library fade", nullptr);
 					obs_sceneitem_set_transition(shown, true, fade);
 					obs_sceneitem_set_transition_duration(shown, true, uint32_t(ms));
+					/* Fondu fini : la transition est arrêtée et retirée, pour
+					 * que le fichier soit de nouveau rendu tel quel (sinon il
+					 * pouvait rester délavé). */
+					OBSWeakSource weakCopy = OBSGetWeakRef(copy);
+					const int64_t shownId = obs_sceneitem_get_id(shown);
+					OBSSource fadeRef(fade.Get());
+					QTimer::singleShot(ms + 150, qApp, [weakCopy, shownId, fadeRef]() {
+						if (obs_transition_get_time(fadeRef) < 1.0f)
+							obs_transition_force_stop(fadeRef);
+						OBSSource c = OBSGetStrongRef(weakCopy);
+						obs_scene_t *gs = c ? obs_group_from_source(c) : nullptr;
+						obs_sceneitem_t *it = gs ? obs_scene_find_sceneitem_by_id(gs, shownId)
+									 : nullptr;
+						if (it && obs_sceneitem_get_transition(it, true) == fadeRef.Get())
+							obs_sceneitem_set_transition(it, true, nullptr);
+					});
 				} else {
 					obs_sceneitem_set_transition(shown, true, nullptr);
 				}

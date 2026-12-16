@@ -19,6 +19,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "blend-render.hpp"
 #include "cues.hpp"
 #include "library.hpp"
+#include "dest-source.hpp"
 #include "manager.hpp"
 #include "remote-control.hpp"
 #include "show.hpp"
@@ -198,6 +199,7 @@ static void FrontendEvent(enum obs_frontend_event event, void *)
 		if (event == OBS_FRONTEND_EVENT_EXIT) {
 			Simulator::Shutdown();
 			Library::Stop();
+			DestinationSource::Stop();
 		}
 		TileWidget::ReleaseShared();
 		m.Reset();
@@ -283,6 +285,7 @@ bool obs_module_load(void)
 	obs_log(LOG_INFO, "plugin chargé (version %s)", PLUGIN_VERSION);
 	BlendRenderer::Init();
 	FrameSource::Register();
+	DestinationSource::Register();
 	return true;
 }
 
@@ -296,11 +299,16 @@ void obs_module_post_load(void)
 	QObject::connect(&Manager::Get(), &Manager::aboutToReset, []() {
 		Simulator::OnReset();
 		Library::OnReset();
+		DestinationSource::OnReset();
 	});
 	/* Bibliothèques : même place dans toutes leurs scènes. */
 	Library::Start();
-	QObject::connect(&Manager::Get(), &Manager::aboutToRemove,
-			 [](Destination *d) { Simulator::OnDestinationRemoved(d); });
+	/* Sources « Destination » : suivent leur destination. */
+	DestinationSource::Start();
+	QObject::connect(&Manager::Get(), &Manager::aboutToRemove, [](Destination *d) {
+		Simulator::OnDestinationRemoved(d);
+		DestinationSource::OnDestinationRemoved(d);
+	});
 	QObject::connect(&Manager::Get(), &Manager::loaded, []() { Simulator::OnLoaded(); });
 
 	/* Sans parent, comme un projecteur d'OBS : la fenêtre a sa propre entrée
