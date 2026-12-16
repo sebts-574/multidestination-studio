@@ -872,6 +872,25 @@ void SetFadeMs(obs_source_t *group, int ms)
  * Preview change seul jusqu'à la transition). On y affiche le même fichier :
  * le nouveau passe au-dessus et apparaît en fondu, puis les autres sont
  * cachés (sans passage par le noir). */
+/* Vrai si toutes les sources du groupe « copy » sont des fichiers de la
+ * bibliothèque (une copie de groupe garde les mêmes sources). */
+bool SameFiles(obs_source_t *copy, obs_source_t *group)
+{
+	std::vector<obs_source_t *> a, b;
+	for (obs_sceneitem_t *c : Children(copy))
+		a.push_back(obs_sceneitem_get_source(c));
+	for (obs_sceneitem_t *c : Children(group))
+		b.push_back(obs_sceneitem_get_source(c));
+	/* Copie faite avant l'ajout d'un fichier : elle en a moins. */
+	if (a.empty())
+		return false;
+	for (obs_source_t *src : a) {
+		if (std::find(b.begin(), b.end(), src) == b.end())
+			return false;
+	}
+	return true;
+}
+
 void ShowOnAir(obs_source_t *group, const std::string &name, int fadeMs)
 {
 	if (!IsLibrary(group))
@@ -894,8 +913,10 @@ void ShowOnAir(obs_source_t *group, const std::string &name, int fadeMs)
 			&copies);
 		for (obs_sceneitem_t *item : copies) {
 			obs_source_t *copy = obs_sceneitem_get_source(item);
-			if (!obs_sceneitem_is_group(item) || copy == group || !obs_obj_is_private(copy) ||
-			    NameOf(copy) != groupName)
+			/* La copie à l'antenne est reconnue par son contenu (les mêmes
+			 * fichiers que la bibliothèque) : OBS peut l'avoir renommée
+			 * (« … 2 »). Le groupe d'origine lui-même est déjà à jour. */
+			if (!obs_sceneitem_is_group(item) || copy == group || !SameFiles(copy, group))
 				continue;
 			obs_sceneitem_t *shown = nullptr;
 			std::vector<int64_t> hide;
