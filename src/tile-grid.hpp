@@ -39,6 +39,8 @@ class QPushButton;
  * Aperçu : on édite la scène de la destination.
  * Programme : on peut éditer ce qui est à l'antenne si « Modifier le
  * programme » est activé. */
+class QWheelEvent;
+
 class TileWidget : public QWidget {
 	Q_OBJECT
 
@@ -88,6 +90,8 @@ public:
 	void MouseRelease(QMouseEvent *event);
 	void MouseDoubleClick(QMouseEvent *event);
 	bool KeyPress(QKeyEvent *event);
+	/* Cmd/Ctrl + molette ; vrai si l'événement est pris. */
+	bool Wheel(QWheelEvent *event);
 
 protected:
 	void resizeEvent(QResizeEvent *event) override;
@@ -102,6 +106,7 @@ signals:
 
 private:
 	bool contextClick = false;
+	qint64 lastWheelMs = 0;
 	/* Sources visées par un glisser à plusieurs : la sélection multiple,
 	 * sans les sources dont le groupe est aussi sélectionné (le groupe
 	 * l'emporte). Vide s'il n'y en a pas au moins deux. */

@@ -31,7 +31,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #include <QFontMetrics>
 #include <QLabel>
+#include <QDateTime>
 #include <QMouseEvent>
+#include <QWheelEvent>
 #include <QPushButton>
 #include <QVBoxLayout>
 
@@ -63,6 +65,13 @@ protected:
 	void mouseMoveEvent(QMouseEvent *e) override { tile->MouseMove(e); }
 	void mouseReleaseEvent(QMouseEvent *e) override { tile->MouseRelease(e); }
 	void mouseDoubleClickEvent(QMouseEvent *e) override { tile->MouseDoubleClick(e); }
+	void wheelEvent(QWheelEvent *e) override
+	{
+		if (tile->Wheel(e))
+			e->accept();
+		else
+			OBSQTDisplay::wheelEvent(e);
+	}
 	void keyPressEvent(QKeyEvent *e) override
 	{
 		if (!tile->KeyPress(e))
@@ -799,6 +808,54 @@ void TileWidget::MouseMove(QMouseEvent *event)
 		obs_sceneitem_set_crop(item, &crop);
 		SceneEditor::SetWorldBox(top, item, b);
 	}
+}
+
+bool TileWidget::Wheel(QWheelEvent *event)
+{
+	/* Cmd (macOS) / Ctrl (Windows, Linux) + molette : redimensionne la
+	 * source sélectionnée autour du curseur. Qt donne Cmd comme
+	 * ControlModifier sur macOS. */
+	if (!(event->modifiers() & Qt::ControlModifier))
+		return false;
+	if (!editable.load())
+		return true;
+	OBSSceneItem item = SelectedSceneItem();
+	OBSSource sceneSource = EditScene();
+	if (!item || !sceneSource || obs_sceneitem_locked(item) || SceneEditor::IsRotated(item))
+		return true;
+	float x, y, s;
+	if (!ToCanvas(event->position(), x, y, s))
+		return true;
+	obs_scene_t *top = obs_scene_from_source(sceneSource);
+	Box box;
+	if (!SceneEditor::GetWorldBox(top, item, box) || box.w <= 0.0f || box.h <= 0.0f)
+		return true;
+
+	/* Un cran de molette (120) : environ x1,2 ; le trackpad donne des
+	 * pas plus fins. */
+	int delta = event->angleDelta().y();
+	if (delta == 0)
+		delta = event->angleDelta().x();
+	if (delta == 0)
+		return true;
+	const float factor = std::pow(1.0015f, float(delta));
+	if ((box.w * factor) * s < 4.0f || (box.h * factor) * s < 4.0f)
+		return true;
+
+	/* Un seul état d'annulation par geste (molette tournée sans pause). */
+	const qint64 now = QDateTime::currentMSecsSinceEpoch();
+	if (now - lastWheelMs > 600)
+		Undo::PushSceneState(top);
+	lastWheelMs = now;
+
+	Box scaled;
+	scaled.x = x + (box.x - x) * factor;
+	scaled.y = y + (box.y - y) * factor;
+	scaled.w = box.w * factor;
+	scaled.h = box.h * factor;
+	SceneEditor::SetWorldBox(top, item, scaled);
+	emit itemsChanged(this);
+	return true;
 }
 
 void TileWidget::MouseRelease(QMouseEvent *event)

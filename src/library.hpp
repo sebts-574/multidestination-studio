@@ -48,6 +48,14 @@ void Stop();
 /* Avant le changement de collection : plus aucune scène suivie. */
 void OnReset();
 
+/* Fondu à l'antenne quand on change de fichier (ms ; 500 par défaut). */
+int FadeMs(obs_source_t *group);
+void SetFadeMs(obs_source_t *group, int ms);
+/* Affiche le fichier « name » de la bibliothèque aussi à l'antenne (copie
+ * Programme de chaque destination), avec un fondu de fadeMs ms (-1 : celui
+ * de la bibliothèque). Le Preview est changé à part. */
+void ShowOnAir(obs_source_t *group, const std::string &name, int fadeMs = -1);
+
 /* Bibliothèques d'une destination (par nom). */
 std::vector<OBSSource> Libraries(Destination *destination);
 /* La bibliothèque est-elle déjà dans cette scène (scène d'une destination) ? */

@@ -497,4 +497,7 @@ static const DefaultString DEFAULT_STRINGS[] = {
 	{"MDS.AboutLicense", "License"},
 	{"MDS.AboutNotAffiliated", "An independent project, not affiliated with the OBS Project."},
 	{"MDS.AboutClose", "Close"},
+	{"MDS.LibFade", "Fade on air"},
+	{"MDS.LibFadeTip",
+	 "When a file of this library is chosen (Companion, Stream Deck), it changes in Preview and on air at the same time; on air it fades in over this duration. 0: cut. A Companion button can set its own duration."},
 };

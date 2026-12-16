@@ -31,6 +31,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QDoubleSpinBox>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
@@ -52,6 +53,8 @@ namespace {
 
 constexpr const char *DEST_KEY = "mds_library_dest";
 constexpr const char *ORDER_KEY = "mds_library_order";
+constexpr const char *FADE_KEY = "mds_library_fade_ms";
+constexpr int DEFAULT_FADE_MS = 500;
 
 std::string NameOf(obs_source_t *s)
 {
@@ -453,6 +456,18 @@ public:
 		body->addLayout(right, 2);
 		root->addLayout(body, 1);
 
+		auto *fadeRow = new QHBoxLayout();
+		fadeRow->addWidget(new QLabel(Tr("MDS.LibFade"), this));
+		fadeBox = new QDoubleSpinBox(this);
+		fadeBox->setRange(0.0, 10.0);
+		fadeBox->setSingleStep(0.1);
+		fadeBox->setDecimals(1);
+		fadeBox->setSuffix(" s");
+		fadeBox->setToolTip(Tr("MDS.LibFadeTip"));
+		fadeRow->addWidget(fadeBox);
+		fadeRow->addStretch(1);
+		root->addLayout(fadeRow);
+
 		auto *hint = new QLabel(Tr("MDS.LibHint"), this);
 		hint->setWordWrap(true);
 		hint->setStyleSheet("color: palette(placeholder-text);");
@@ -471,6 +486,12 @@ public:
 		connect(showBtn, &QPushButton::clicked, this, [this]() { ShowSelected(); });
 		connect(files, &QListWidget::itemDoubleClicked, this, [this]() { ShowSelected(); });
 		connect(files->model(), &QAbstractItemModel::rowsMoved, this, [this]() { SaveOrder(); });
+		connect(fadeBox, &QDoubleSpinBox::valueChanged, this, [this](double v) {
+			if (filling)
+				return;
+			if (OBSSource lib = Current())
+				SetFadeMs(lib, int(v * 1000.0 + 0.5));
+		});
 		connect(scenes, &QListWidget::itemChanged, this, [this](QListWidgetItem *it) { SceneToggled(it); });
 		connect(allBtn, &QPushButton::clicked, this, [this]() {
 			for (int i = 0; i < scenes->count(); i++)
@@ -484,6 +505,7 @@ private:
 	QComboBox *combo = nullptr;
 	QListWidget *files = nullptr;
 	QListWidget *scenes = nullptr;
+	QDoubleSpinBox *fadeBox = nullptr;
 	QPushButton *renameBtn = nullptr, *deleteBtn = nullptr, *addBtn = nullptr, *existingBtn = nullptr,
 		    *removeBtn = nullptr, *showBtn = nullptr, *allBtn = nullptr;
 	bool filling = false;
@@ -524,6 +546,8 @@ private:
 		scenes->clear();
 		for (QPushButton *b : {renameBtn, deleteBtn, addBtn, existingBtn, removeBtn, showBtn, allBtn})
 			b->setEnabled(lib != nullptr);
+		fadeBox->setEnabled(lib != nullptr);
+		fadeBox->setValue(lib ? FadeMs(lib) / 1000.0 : DEFAULT_FADE_MS / 1000.0);
 		if (lib) {
 			for (obs_sceneitem_t *c : Ordered(lib)) {
 				auto *it = new QListWidgetItem(
@@ -762,6 +786,113 @@ private:
 };
 
 } // namespace
+
+int FadeMs(obs_source_t *group)
+{
+	if (!group)
+		return DEFAULT_FADE_MS;
+	OBSDataAutoRelease priv = obs_source_get_private_settings(group);
+	return obs_data_has_user_value(priv, FADE_KEY) ? int(obs_data_get_int(priv, FADE_KEY)) : DEFAULT_FADE_MS;
+}
+
+void SetFadeMs(obs_source_t *group, int ms)
+{
+	if (!group)
+		return;
+	OBSDataAutoRelease priv = obs_source_get_private_settings(group);
+	obs_data_set_int(priv, FADE_KEY, std::max(0, ms));
+}
+
+/* Changement de fichier aussi à l'antenne : dans la copie à l'antenne de
+ * chaque destination, le groupe de la bibliothèque est une copie privée (le
+ * Preview change seul jusqu'à la transition). On y affiche le même fichier :
+ * le nouveau passe au-dessus et apparaît en fondu, puis les autres sont
+ * cachés (sans passage par le noir). */
+void ShowOnAir(obs_source_t *group, const std::string &name, int fadeMs)
+{
+	if (!IsLibrary(group))
+		return;
+	const int ms = fadeMs >= 0 ? fadeMs : FadeMs(group);
+	const std::string groupName = NameOf(group);
+	for (Destination *d : Manager::Get().Destinations()) {
+		OBSSource live = d->LiveScene();
+		obs_scene_t *scene = live ? obs_scene_from_source(live) : nullptr;
+		if (!scene)
+			continue;
+		std::vector<obs_sceneitem_t *> copies;
+		obs_scene_enum_items(
+			scene,
+			[](obs_scene_t *, obs_sceneitem_t *item, void *param) {
+				static_cast<std::vector<obs_sceneitem_t *> *>(param)->push_back(item);
+				return true;
+			},
+			&copies);
+		for (obs_sceneitem_t *item : copies) {
+			obs_source_t *copy = obs_sceneitem_get_source(item);
+			if (!obs_sceneitem_is_group(item) || copy == group || !obs_obj_is_private(copy) ||
+			    NameOf(copy) != groupName)
+				continue;
+			obs_sceneitem_t *shown = nullptr;
+			std::vector<int64_t> hide;
+			for (obs_sceneitem_t *c : Children(copy)) {
+				if (NameOf(obs_sceneitem_get_source(c)) == name)
+					shown = c;
+				else if (obs_sceneitem_visible(c))
+					hide.push_back(obs_sceneitem_get_id(c));
+			}
+			if (!shown)
+				continue;
+			if (obs_sceneitem_visible(shown) && hide.empty())
+				continue;
+			if (!obs_sceneitem_visible(shown)) {
+				obs_sceneitem_set_order(shown, OBS_ORDER_MOVE_TOP);
+				if (ms > 0) {
+					OBSSourceAutoRelease fade = obs_source_create_private(
+						"fade_transition", "MDS library fade", nullptr);
+					obs_sceneitem_set_transition(shown, true, fade);
+					obs_sceneitem_set_transition_duration(shown, true, uint32_t(ms));
+				} else {
+					obs_sceneitem_set_transition(shown, true, nullptr);
+				}
+				obs_sceneitem_set_visible(shown, true);
+			}
+			/* Les anciens disparaissent sous le nouveau, une fois le fondu
+			 * fini. */
+			OBSWeakSource weak = OBSGetWeakRef(copy);
+			OBSWeakSource weakOriginal = OBSGetWeakRef(group);
+			auto hideOld = [weak, weakOriginal, hide]() {
+				OBSSource c = OBSGetStrongRef(weak);
+				OBSSource original = OBSGetStrongRef(weakOriginal);
+				obs_scene_t *gs = c ? obs_group_from_source(c) : nullptr;
+				if (!gs)
+					return;
+				for (int64_t id : hide) {
+					obs_sceneitem_t *old = obs_scene_find_sceneitem_by_id(gs, id);
+					if (!old)
+						continue;
+					/* Choisi de nouveau entre-temps (changement rapide) :
+					 * on le laisse. */
+					const std::string oldName = NameOf(obs_sceneitem_get_source(old));
+					bool chosenAgain = false;
+					if (original) {
+						for (obs_sceneitem_t *o : Children(original))
+							chosenAgain = chosenAgain ||
+								      (obs_sceneitem_visible(o) &&
+								       NameOf(obs_sceneitem_get_source(o)) == oldName);
+					}
+					if (chosenAgain)
+						continue;
+					obs_sceneitem_set_transition(old, false, nullptr);
+					obs_sceneitem_set_visible(old, false);
+				}
+			};
+			if (ms > 0)
+				QTimer::singleShot(ms + 50, qApp, hideOld);
+			else
+				hideOld();
+		}
+	}
+}
 
 bool IsLibrary(obs_source_t *group)
 {

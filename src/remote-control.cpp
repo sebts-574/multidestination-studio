@@ -334,20 +334,36 @@ obs_data_array_t *GroupsState()
 
 /* Affiche la source « sourceName » dans tous les groupes « groupName » et
  * cache les autres. */
-bool ShowInGroup(const std::string &groupName, const std::string &sourceName)
+bool ShowInGroup(const std::string &groupName, const std::string &sourceName, int fadeMs = -1)
 {
 	bool found = false;
+	std::vector<obs_source_t *> libraries;
 	for (obs_sceneitem_t *group : AllGroupItems()) {
 		if (groupName != ItemName(group))
 			continue;
+		bool here = false;
 		for (obs_sceneitem_t *child : GroupChildren(group)) {
 			const bool show = sourceName == ItemName(child);
-			found = found || show;
+			here = here || show;
 			if (obs_sceneitem_visible(child) != show)
 				obs_sceneitem_set_visible(child, show);
 		}
+		found = found || here;
+		obs_source_t *source = obs_sceneitem_get_source(group);
+		if (here && Library::IsLibrary(source) &&
+		    std::find(libraries.begin(), libraries.end(), source) == libraries.end())
+			libraries.push_back(source);
 	}
+	/* Bibliothèques : le changement vaut aussi à l'antenne, en fondu. */
+	for (obs_source_t *library : libraries)
+		Library::ShowOnAir(library, sourceName, fadeMs);
 	return found;
+}
+
+/* Durée du fondu demandée par Companion ({"fadeMs": n}), sinon -1. */
+int RequestFade(obs_data_t *request)
+{
+	return obs_data_has_user_value(request, "fadeMs") ? int(obs_data_get_int(request, "fadeMs")) : -1;
 }
 
 void SelectGroupSource(obs_data_t *request, obs_data_t *response, void *)
@@ -355,7 +371,7 @@ void SelectGroupSource(obs_data_t *request, obs_data_t *response, void *)
 	OnUi([request, response]() {
 		const std::string group = obs_data_get_string(request, "groupName");
 		const std::string source = obs_data_get_string(request, "sourceName");
-		if (!ShowInGroup(group, source))
+		if (!ShowInGroup(group, source, RequestFade(request)))
 			return Fail(response, "group or source not found");
 		EmitStateChanged();
 		Ok(response);
@@ -385,7 +401,7 @@ void CycleGroup(obs_data_t *request, obs_data_t *response, void *)
 			const int n = int(children.size());
 			const int next = current < 0 ? (direction > 0 ? 0 : n - 1) : (current + direction + n) % n;
 			const std::string name = ItemName(children[size_t(next)]);
-			ShowInGroup(groupName, name);
+			ShowInGroup(groupName, name, RequestFade(request));
 			obs_data_set_string(response, "current", name.c_str());
 			EmitStateChanged();
 			return Ok(response);

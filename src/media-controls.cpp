@@ -68,9 +68,13 @@ MediaControls::MediaControls(QWidget *parent) : QWidget(parent)
 		const obs_media_state state = obs_source_media_get_state(s);
 		if (state == OBS_MEDIA_STATE_PLAYING)
 			obs_source_media_play_pause(s, true);
-		else if (state == OBS_MEDIA_STATE_PAUSED)
+		else if (state == OBS_MEDIA_STATE_PAUSED && obs_source_media_get_time(s) > 0)
 			obs_source_media_play_pause(s, false);
 		else
+			/* Jamais lancé (média ajouté, mis en pause sur sa première
+			 * image, pas encore passé à l'antenne) : reprendre la pause
+			 * ne lirait rien. On le lance depuis le début, dans le
+			 * Preview. */
 			obs_source_media_restart(s);
 	});
 	connect(stopButton, &QToolButton::clicked, this, [this]() {

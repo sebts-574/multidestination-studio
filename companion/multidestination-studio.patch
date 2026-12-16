@@ -466,7 +466,7 @@ new file mode 100644
 index 0000000..ef04645
 --- /dev/null
 +++ b/src/actions/multidestination.ts
-@@ -0,0 +1,197 @@
+@@ -0,0 +1,208 @@
 +import { CompanionActionDefinitions, type CompanionInputFieldDropdown, type JsonObject } from '@companion-module/base'
 +import type OBSInstance from '../main.js'
 +import { multidestinationRequest } from '../multidestination.js'
@@ -647,17 +647,28 @@ index 0000000..ef04645
 +				mdsDropdown('source', 'Source', [...new Set(state.groups.flatMap((g) => g.sources))], {
 +					isVisibleExpression: `$(options:mode) == 'select'`,
 +				}),
++				{
++					type: 'textinput',
++					id: 'fade',
++					label: 'Fade on air for a library, in ms (empty: the library setting, 0: cut)',
++					default: '',
++				},
 +			],
 +			callback: async (action) => {
++				const fadeText = String(action.options.fade ?? '').trim()
++				const fade = fadeText === '' ? NaN : Number(fadeText)
++				const fadeOption = Number.isFinite(fade) && fade >= 0 ? { fadeMs: Math.round(fade) } : {}
 +				if (action.options.mode === 'select') {
 +					await multidestinationRequest(self, 'SelectGroupSource', {
 +						groupName: action.options.group,
 +						sourceName: action.options.source,
++						...fadeOption,
 +					})
 +				} else {
 +					await multidestinationRequest(self, 'CycleGroup', {
 +						groupName: action.options.group,
 +						direction: action.options.mode === 'previous' ? -1 : 1,
++						...fadeOption,
 +					})
 +				}
 +			},
