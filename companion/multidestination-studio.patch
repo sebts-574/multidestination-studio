@@ -1405,7 +1405,7 @@ index 0000000..0960e1d
 +				style: baseStyle({ text: `${group.name}\n$(obs:${groupVariableId(group.name)})` }),
 +				steps: [
 +					{
-+						down: [{ actionId: 'mdsGroup', options: { mode: 'next', group: group.name, source: '' } }],
++						down: [{ actionId: 'mdsGroup', options: { mode: 'next', group: group.name, source: '', fade: '' } }],
 +						up: [],
 +					},
 +				],
@@ -1422,7 +1422,7 @@ index 0000000..0960e1d
 +					style: baseStyle({ text: source }),
 +					steps: [
 +						{
-+							down: [{ actionId: 'mdsGroup', options: { mode: 'select', group: group.name, source } }],
++							down: [{ actionId: 'mdsGroup', options: { mode: 'select', group: group.name, source, fade: '' } }],
 +							up: [],
 +						},
 +					],
