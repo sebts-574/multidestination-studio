@@ -8,7 +8,6 @@ New since **1.4.4**. Windows, macOS and Linux · OBS Studio 31.1 or later.
 
 ## Improved
 - **Videos play in Preview before going on air**: a video dropped into a preview now shows its first frame, and **Play** in Media controls plays it in Preview, to check its placement, without having been on air first.
-- **About**: **Configuration Settings → About Multidestination Studio** shows the installed version, the developer, the links to the website and the source code, the license, and that the plugin is an independent project, not affiliated with the OBS Project.
 
 ## Documentation
 Unchanged since 1.4.3: see the [1.4.3 guides](https://github.com/sebts-574/multidestination-studio/tree/main/docs).
