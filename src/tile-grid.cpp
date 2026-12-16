@@ -30,6 +30,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <graphics/math-defs.h>
 
 #include <QFontMetrics>
+#include <QGuiApplication>
 #include <QLabel>
 #include <QDateTime>
 #include <QMouseEvent>
@@ -816,6 +817,10 @@ bool TileWidget::Wheel(QWheelEvent *event)
 	 * source sélectionnée autour du curseur. Qt donne Cmd comme
 	 * ControlModifier sur macOS. */
 	if (!(event->modifiers() & Qt::ControlModifier))
+		return false;
+	/* Le pincement d'un pavé tactile arrive sous Windows comme Ctrl +
+	 * molette, sans que Ctrl soit enfoncé : on vérifie la vraie touche. */
+	if (!(QGuiApplication::queryKeyboardModifiers() & Qt::ControlModifier))
 		return false;
 	if (!editable.load())
 		return true;
