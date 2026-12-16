@@ -30,7 +30,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <graphics/math-defs.h>
 
 #include <QFontMetrics>
-#include <QGuiApplication>
+#include <QApplication>
 #include <QLabel>
 #include <QDateTime>
 #include <QMouseEvent>
@@ -52,6 +52,60 @@ static constexpr uint32_t ACTIVE_FRAME_COLOR = 0xB0228B3A; /* vert discret */
 /* ------------------------------------------------------------------ */
 /* Affichage avec souris et clavier                                     */
 /* ------------------------------------------------------------------ */
+
+/* Suivi de la touche Ctrl (Cmd sur macOS) pour l'application : moment de
+ * l'appui, et si le premier défilement est arrivé presque en même temps
+ * (Ctrl simulé par un pavé tactile pendant un pincement). */
+class CtrlWatch : public QObject {
+public:
+	static void Install()
+	{
+		static CtrlWatch *watch = nullptr;
+		if (!watch && qApp) {
+			watch = new CtrlWatch();
+			qApp->installEventFilter(watch);
+		}
+	}
+
+	/* Vrai si Ctrl a été enfoncé par l'utilisateur avant ce défilement. */
+	static bool RealCtrl()
+	{
+		if (!held)
+			return false;
+		if (!decided) {
+			decided = true;
+			synthetic = QDateTime::currentMSecsSinceEpoch() - downMs < 60;
+		}
+		return !synthetic;
+	}
+
+protected:
+	bool eventFilter(QObject *obj, QEvent *event) override
+	{
+		const QEvent::Type t = event->type();
+		if (t == QEvent::KeyPress || t == QEvent::KeyRelease) {
+			auto *k = static_cast<QKeyEvent *>(event);
+			if (k->key() == Qt::Key_Control && !k->isAutoRepeat()) {
+				if (t == QEvent::KeyPress && !held) {
+					held = true;
+					decided = false;
+					downMs = QDateTime::currentMSecsSinceEpoch();
+				} else if (t == QEvent::KeyRelease) {
+					held = false;
+				}
+			}
+		} else if (t == QEvent::ApplicationDeactivate) {
+			held = false;
+		}
+		return QObject::eventFilter(obj, event);
+	}
+
+private:
+	static inline bool held = false;
+	static inline bool decided = false;
+	static inline bool synthetic = false;
+	static inline qint64 downMs = 0;
+};
 
 class EditDisplay : public OBSQTDisplay {
 public:
@@ -92,6 +146,7 @@ TileWidget::TileWidget(Destination *destination, bool program_, QWidget *parent)
 	  dest(destination),
 	  program(program_)
 {
+	CtrlWatch::Install();
 	editable = !program;
 
 	auto *layout = new QVBoxLayout(this);
@@ -819,8 +874,9 @@ bool TileWidget::Wheel(QWheelEvent *event)
 	if (!(event->modifiers() & Qt::ControlModifier))
 		return false;
 	/* Le pincement d'un pavé tactile arrive sous Windows comme Ctrl +
-	 * molette, sans que Ctrl soit enfoncé : on vérifie la vraie touche. */
-	if (!(QGuiApplication::queryKeyboardModifiers() & Qt::ControlModifier))
+	 * molette : le pilote appuie lui-même sur Ctrl juste avant. Une vraie
+	 * pression de Ctrl précède le défilement ; sinon, on l'ignore. */
+	if (!CtrlWatch::RealCtrl())
 		return false;
 	if (!editable.load())
 		return true;
