@@ -22,6 +22,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "dialogs.hpp"
 #include "dock-style.hpp"
 #include "library.hpp"
+#include "about-dialog.hpp"
 #include "manager.hpp"
 #include "media-controls.hpp"
 #include "projector-window.hpp"
@@ -1057,6 +1058,12 @@ void StudioWindow::BuildMenus()
 		Manager::Get().SetLanguage(locale);
 		QMessageBox::information(this, Tr("MDS.SettingLanguage"), Tr("MDS.SettingLanguageRestart"));
 	});
+	settingsMenu->addSeparator();
+	QAction *about = settingsMenu->addAction(Tr("MDS.AboutMenu"));
+	/* Reste dans ce menu (macOS déplace sinon « About… » dans le menu de
+	 * l'application). */
+	about->setMenuRole(QAction::NoRole);
+	connect(about, &QAction::triggered, this, [this]() { AboutDialog::Show(this); });
 	settingsMenuAction = settingsMenu->menuAction();
 
 	/* Info « F11 … » juste après le dernier menu. */
