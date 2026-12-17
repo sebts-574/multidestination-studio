@@ -1,0 +1,28 @@
+# 1.5.0 — Cues dock rework (media playback / "avvikling")
+
+Validated decisions (Dec 17, 2026). Anything not listed here is asked before coding.
+
+1. **Compatibility**: existing cues become "Scene change" elements automatically; saved shows keep working.
+2. **A cue is the group** (e.g. "Post 3") and holds its elements. No nested groups.
+3. **Start of each element**: on GO, with the previous one, after a delay, or when the previous media ends.
+4. **Media lifetime**: a media plays to its end (or loops) even when the next cue starts. Stopped by a "Stop / Fade" element or by "Stop all".
+5. **Files**: a file dropped into a cue becomes a media owned by the cue, not listed in Sources.
+6. **Placement**: selecting a media element in the Cues dock shows each destination's overlay in its Preview, over the scene; size and position are set with the handles, per destination. Deselecting returns the Preview to normal.
+7. **Fades**: fade in and fade out per media element, 0.5 s by default.
+8. **Audio**: media sound goes through the 1.4.6 audio routing (outputs, mono, pan) and appears in the plugin's Audio mixer (probably not in OBS's own mixer, since these media are in no scene).
+9. **Companion**: keeps GO, Stop, Fade; adds "Stop all" (new Companion module).
+10. **Work method**: everything implemented first, then a single test build for in-depth testing, then the 1.5.0 release.
+11. **Properties**: double-clicking a media element opens its OBS properties (loop, etc.), as for a source.
+
+Overlay: one hidden overlay per destination, the size of the destination's program, transparent except where elements are placed, drawn above the program.
+
+Second round (validated the same day):
+
+12. **Stop / Fade element**: targets one chosen media element, or all media.
+13. **Existing Stop button** keeps its fade to black of the program and does not touch media. **Stop all** stops the running cue and fades out every media, without touching the scene on air.
+14. **Default placement**: a video dropped into a cue is shown full screen (aspect ratio kept) in every destination; it can then be resized, or unchecked for destinations where it must not appear.
+15. **Audio files** (click, playback) have no place on screen: sound only.
+16. **Manual scene change during a cue** stops the cue's sequence (as today); media already started keep playing.
+17. **GO on a cue whose media is already playing** restarts the media from the beginning.
+18. **UI**: a cue's elements are listed under it in the dock. Add media by dropping a file on the cue or with an "Add media" button in the edit window. Double-click: properties. Selection: placement in the Previews.
+19. **Preload**: every cue media is opened when the show loads, ready on its first frame (uses more memory).
