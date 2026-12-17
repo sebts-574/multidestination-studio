@@ -23,6 +23,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "dock-style.hpp"
 #include "library.hpp"
 #include "about-dialog.hpp"
+#include "audio-routing.hpp"
 #include "manager.hpp"
 #include "media-controls.hpp"
 #include "projector-window.hpp"
@@ -1064,6 +1065,8 @@ void StudioWindow::BuildMenus()
 		Manager::Get().SetLanguage(locale);
 		QMessageBox::information(this, Tr("MDS.SettingLanguage"), Tr("MDS.SettingLanguageRestart"));
 	});
+	connect(settingsMenu->addAction(Tr("MDS.AudioGridMenu")), &QAction::triggered, this,
+		[this]() { AudioRouting::ShowGrid(this); });
 	settingsMenu->addSeparator();
 	QAction *about = settingsMenu->addAction(Tr("MDS.AboutMenu"));
 	/* Reste dans ce menu (macOS déplace sinon « About… » dans le menu de
@@ -3143,6 +3146,15 @@ void StudioWindow::ShowItemMenu(const QPoint &globalPos)
 						MoveSourceRows(parent, OrganizerTree::DropAbove);
 					});
 			}
+		}
+		if (obs_source_t *src = obs_sceneitem_get_source(item);
+		    obs_source_get_output_flags(src) & OBS_SOURCE_AUDIO) {
+			OBSWeakSource weak = OBSGetWeakRef(src);
+			connect(menu.addAction(Tr("MDS.AudioOutMenu")), &QAction::triggered, this, [this, weak]() {
+				OBSSource s = OBSGetStrongRef(weak);
+				if (s)
+					AudioRouting::EditSource(this, s);
+			});
 		}
 		if (obs_sceneitem_is_group(item))
 			connect(menu.addAction(Tr("MDS.UngroupSources")), &QAction::triggered, this,

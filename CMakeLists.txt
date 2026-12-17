@@ -57,7 +57,7 @@ target_sources(
     src/destination.cpp
     src/destination.hpp
     src/frame-source.cpp
-    src/library.cpp src/about-dialog.cpp src/dest-source.cpp
+    src/library.cpp src/about-dialog.cpp src/dest-source.cpp src/audio-routing.cpp
     src/frame-source.hpp
     src/destination-config.cpp
     src/destination-config.hpp
@@ -118,6 +118,18 @@ target_sources(
 if(APPLE)
   target_sources(${CMAKE_PROJECT_NAME} PRIVATE src/macos-window.mm src/macos-window.hpp)
   target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE "-framework AppKit")
+endif()
+
+# Sorties audio physiques (routage par source)
+if(WIN32)
+  target_sources(${CMAKE_PROJECT_NAME} PRIVATE src/audio-output-win.cpp)
+  target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE ole32)
+elseif(APPLE)
+  target_sources(${CMAKE_PROJECT_NAME} PRIVATE src/audio-output-mac.cpp)
+  target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE "-framework AudioToolbox" "-framework CoreAudio"
+                                                      "-framework CoreFoundation")
+else()
+  target_sources(${CMAKE_PROJECT_NAME} PRIVATE src/audio-output-none.cpp)
 endif()
 
 set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_name})

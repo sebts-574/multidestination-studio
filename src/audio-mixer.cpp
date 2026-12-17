@@ -17,6 +17,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 */
 
 #include "audio-mixer.hpp"
+#include "audio-routing.hpp"
 #include "destination.hpp"
 #include "manager.hpp"
 #include "text.hpp"
@@ -57,13 +58,13 @@ AudioStrip::AudioStrip(obs_source_t *src, QWidget *parent) : QWidget(parent), so
 	dbLabel = new QLabel(this);
 	dbLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
 	grid->addWidget(nameLabel, 0, 0, 1, 2);
-	grid->addWidget(dbLabel, 0, 2, 1, 2);
+	grid->addWidget(dbLabel, 0, 2, 1, 3);
 
 	meter = new QProgressBar(this);
 	meter->setRange(0, 1000);
 	meter->setTextVisible(false);
 	meter->setFixedHeight(6);
-	grid->addWidget(meter, 1, 0, 1, 4);
+	grid->addWidget(meter, 1, 0, 1, 5);
 
 	slider = new QSlider(Qt::Horizontal, this);
 	slider->setRange(0, 1000);
@@ -99,6 +100,13 @@ AudioStrip::AudioStrip(obs_source_t *src, QWidget *parent) : QWidget(parent), so
 	});
 	monitorButton->setMenu(monitorMenu);
 	grid->addWidget(monitorButton, 2, 3);
+
+	/* Sorties audio physiques de la source. */
+	outputButton = new QToolButton(this);
+	outputButton->setText("🔊");
+	outputButton->setToolTip(Tr("MDS.AudioOutBtnTip"));
+	connect(outputButton, &QToolButton::clicked, this, [this]() { AudioRouting::EditSource(this, source); });
+	grid->addWidget(outputButton, 2, 4);
 	grid->setColumnStretch(0, 1);
 
 	fader = obs_fader_create(OBS_FADER_LOG);
@@ -161,6 +169,7 @@ void AudioStrip::Poll()
 
 	const obs_monitoring_type monitoring = obs_source_get_monitoring_type(source);
 	monitorButton->setText(monitoring == OBS_MONITORING_TYPE_NONE ? "🎧" : "🎧•");
+	outputButton->setText(AudioRouting::HasRoutes(source) ? "🔊•" : "🔊");
 
 	const bool muted = obs_source_muted(source);
 	if (muteButton->isChecked() != muted)

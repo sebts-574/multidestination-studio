@@ -20,6 +20,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "cues.hpp"
 #include "library.hpp"
 #include "dest-source.hpp"
+#include "audio-routing.hpp"
 #include "manager.hpp"
 #include "remote-control.hpp"
 #include "show.hpp"
@@ -200,6 +201,7 @@ static void FrontendEvent(enum obs_frontend_event event, void *)
 			Simulator::Shutdown();
 			Library::Stop();
 			DestinationSource::Stop();
+			AudioRouting::Stop();
 		}
 		TileWidget::ReleaseShared();
 		m.Reset();
@@ -300,11 +302,14 @@ void obs_module_post_load(void)
 		Simulator::OnReset();
 		Library::OnReset();
 		DestinationSource::OnReset();
+		AudioRouting::OnReset();
 	});
 	/* Bibliothèques : même place dans toutes leurs scènes. */
 	Library::Start();
 	/* Sources « Destination » : suivent leur destination. */
 	DestinationSource::Start();
+	/* Routage audio vers les sorties physiques. */
+	AudioRouting::Start();
 	QObject::connect(&Manager::Get(), &Manager::aboutToRemove, [](Destination *d) {
 		Simulator::OnDestinationRemoved(d);
 		DestinationSource::OnDestinationRemoved(d);

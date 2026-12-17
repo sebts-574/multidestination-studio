@@ -58,6 +58,7 @@ private:
 	QSlider *slider = nullptr;
 	QToolButton *muteButton = nullptr;
 	QToolButton *monitorButton = nullptr;
+	QToolButton *outputButton = nullptr;
 	bool updating = false;
 };
 
