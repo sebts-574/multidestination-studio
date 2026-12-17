@@ -2704,8 +2704,8 @@ void StudioWindow::ShowFirstFrame(obs_source_t *source)
 {
 	if (!source || !(obs_source_get_output_flags(source) & OBS_SOURCE_CONTROLLABLE_MEDIA))
 		return;
-	/* Fichier audio : pas d'image à montrer. */
-	if (AudioCover::IsAudioFile(source))
+	/* Image masquée (fichier audio, ou décochée à la main) : rien à montrer. */
+	if (!AudioCover::ShowsImage(source))
 		return;
 	OBSWeakSource weak = OBSGetWeakRef(source);
 	QTimer::singleShot(100, this, [this, weak]() {
@@ -3173,6 +3173,17 @@ void StudioWindow::ShowItemMenu(const QPoint &globalPos)
 				OBSSource s = OBSGetStrongRef(weak);
 				if (s)
 					AudioRouting::EditSource(this, s);
+			});
+		}
+		if (obs_source_t *src = obs_sceneitem_get_source(item); AudioCover::HasImageOption(src)) {
+			OBSWeakSource weak = OBSGetWeakRef(src);
+			QAction *image = menu.addAction(Tr("MDS.ShowImage"));
+			image->setCheckable(true);
+			image->setChecked(AudioCover::ShowsImage(src));
+			connect(image, &QAction::toggled, this, [weak](bool on) {
+				OBSSource s = OBSGetStrongRef(weak);
+				if (s)
+					AudioCover::SetShowsImage(s, on);
 			});
 		}
 		if (obs_sceneitem_is_group(item))

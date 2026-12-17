@@ -528,4 +528,5 @@ static const DefaultString DEFAULT_STRINGS[] = {
 	{"MDS.SceneRefType", "Scene in a destination (Multidestination Studio)"},
 	{"MDS.SceneRefScene", "Scene"},
 	{"MDS.HideCoverFilter", "Hidden cover art (audio file)"},
+	{"MDS.ShowImage", "Show image"},
 };

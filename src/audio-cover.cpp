@@ -33,6 +33,9 @@ namespace AudioCover {
 
 namespace {
 
+constexpr const char *KEY_SHOW = "mds_show_image";
+constexpr const char *KEY_POSED = "mds_cover_filter";
+
 constexpr const char *FILTER_ID = "mds_hide_cover_filter";
 QTimer *timer = nullptr;
 
@@ -66,6 +69,35 @@ obs_source_t *FindFilter(obs_source_t *source)
 	return found;
 }
 
+/* Réglages privés de la source : KEY_SHOW = choix fait à la main (absent :
+ * automatique), KEY_POSED = le filtre a été posé par le plugin. */
+
+void SyncOne(obs_source_t *s)
+{
+	obs_source_t *filter = FindFilter(s);
+	OBSDataAutoRelease priv = obs_source_get_private_settings(s);
+	const bool hide = !ShowsImage(s);
+	if (hide && !filter) {
+		if (obs_data_get_bool(priv, KEY_POSED)) {
+			/* Filtre supprimé à la main : l'image est voulue. */
+			obs_data_set_bool(priv, KEY_SHOW, true);
+			obs_data_set_bool(priv, KEY_POSED, false);
+			return;
+		}
+		OBSSourceAutoRelease f =
+			obs_source_create_private(FILTER_ID, Tr("MDS.HideCoverFilter").toUtf8().constData(), nullptr);
+		if (f) {
+			obs_source_filter_add(s, f);
+			obs_data_set_bool(priv, KEY_POSED, true);
+		}
+	} else if (!hide && filter) {
+		obs_source_filter_remove(s, filter);
+		obs_data_set_bool(priv, KEY_POSED, false);
+	} else if (hide && filter) {
+		obs_data_set_bool(priv, KEY_POSED, true);
+	}
+}
+
 void Sync()
 {
 	std::vector<OBSSource> media;
@@ -76,18 +108,8 @@ void Sync()
 			return true;
 		},
 		&media);
-	for (const OBSSource &s : media) {
-		obs_source_t *filter = FindFilter(s);
-		const bool audio = IsAudioFile(s);
-		if (audio && !filter) {
-			OBSSourceAutoRelease f = obs_source_create_private(
-				FILTER_ID, Tr("MDS.HideCoverFilter").toUtf8().constData(), nullptr);
-			if (f)
-				obs_source_filter_add(s, f);
-		} else if (!audio && filter) {
-			obs_source_filter_remove(s, filter);
-		}
-	}
+	for (const OBSSource &s : media)
+		SyncOne(s);
 }
 
 } // namespace
@@ -103,6 +125,30 @@ bool IsAudioFile(obs_source_t *source)
 	static const QStringList audio = {"mp3", "wav",  "wave", "aac", "m4a",  "flac", "ogg",  "oga", "opus",
 					  "aif", "aiff", "aifc", "wma", "alac", "ac3",  "eac3", "mka", "caf"};
 	return audio.contains(QFileInfo(path).suffix().toLower());
+}
+
+bool HasImageOption(obs_source_t *source)
+{
+	return source && strcmp(obs_source_get_unversioned_id(source), "ffmpeg_source") == 0;
+}
+
+bool ShowsImage(obs_source_t *source)
+{
+	if (!HasImageOption(source))
+		return true;
+	OBSDataAutoRelease priv = obs_source_get_private_settings(source);
+	if (obs_data_has_user_value(priv, KEY_SHOW))
+		return obs_data_get_bool(priv, KEY_SHOW);
+	return !IsAudioFile(source);
+}
+
+void SetShowsImage(obs_source_t *source, bool show)
+{
+	if (!HasImageOption(source))
+		return;
+	OBSDataAutoRelease priv = obs_source_get_private_settings(source);
+	obs_data_set_bool(priv, KEY_SHOW, show);
+	SyncOne(source);
 }
 
 void Register()

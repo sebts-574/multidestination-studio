@@ -20,12 +20,15 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #include <obs.h>
 
-/* Fichiers audio : la pochette intégrée n'est jamais affichée. Un filtre
- * vidéo (qui ne dessine rien, le son passe) est posé automatiquement sur
- * les sources média dont le fichier est un fichier audio. */
+/* « Afficher l'image » des sources média : décochée d'office pour les
+ * fichiers audio (pas de pochette), modifiable à la main. Quand l'image est
+ * masquée, un filtre vidéo qui ne dessine rien (le son passe) est posé. */
 namespace AudioCover {
 
 bool IsAudioFile(obs_source_t *source);
+bool HasImageOption(obs_source_t *source);
+bool ShowsImage(obs_source_t *source);
+void SetShowsImage(obs_source_t *source, bool show);
 void Register();
 void Start();
 void Stop();
