@@ -34,6 +34,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QHeaderView>
 #include <QLabel>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QSlider>
 #include <QTableWidget>
 #include <QTimer>
@@ -320,18 +321,30 @@ public:
 			s.device = devices.front().id;
 			s.deviceName = devices.front().name;
 			AddRow(s);
+			Apply();
 		});
 		root->addWidget(add, 0, Qt::AlignLeft);
 		auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
 		connect(buttons, &QDialogButtonBox::accepted, this, [this]() {
-			Save();
+			Apply();
 			accept();
 		});
 		connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 		root->addWidget(buttons);
-		for (const Spec &s : ReadRoutes(source))
+		/* Les changements s'entendent tout de suite ; Annuler (ou fermer
+		 * la fenêtre) remet les réglages d'avant. */
+		original = ReadRoutes(source);
+		for (const Spec &s : original)
 			AddRow(s);
+		loading = false;
 		setMinimumWidth(520);
+	}
+
+	void reject() override
+	{
+		WriteRoutes(source, original);
+		Reconcile();
+		QDialog::reject();
 	}
 
 protected:
@@ -366,6 +379,7 @@ private:
 
 	void FillPairs(QComboBox *pair, uint32_t channels, int current)
 	{
+		const QSignalBlocker block(pair);
 		pair->clear();
 		for (uint32_t c = 0; c < std::max<uint32_t>(1, channels); c += 2)
 			pair->addItem(Tr("MDS.AudioOutChannels").arg(PairLabel(int(c), channels)), int(c));
@@ -393,7 +407,9 @@ private:
 		connect(device, &QComboBox::currentIndexChanged, this, [this, device, pair]() {
 			FillPairs(pair, ChannelsOf(device->currentData().toString().toStdString()),
 				  pair->currentData().toInt());
+			Apply();
 		});
+		connect(pair, &QComboBox::currentIndexChanged, this, [this]() { Apply(); });
 		auto *mono = new QCheckBox(Tr("MDS.AudioOutMono"), w);
 		mono->setChecked(spec.mono);
 		auto *panLabel = new QLabel(Tr("MDS.AudioOutPan"), w);
@@ -406,6 +422,8 @@ private:
 		panLabel->setEnabled(spec.mono);
 		connect(mono, &QCheckBox::toggled, pan, &QWidget::setEnabled);
 		connect(mono, &QCheckBox::toggled, panLabel, &QWidget::setEnabled);
+		connect(mono, &QCheckBox::toggled, this, [this]() { Apply(); });
+		connect(pan, &QSlider::valueChanged, this, [this]() { Apply(); });
 		/* Double-clic : retour au centre. */
 		pan->installEventFilter(this);
 		auto *remove = new QPushButton(Tr("MDS.AudioOutRemove"), w);
@@ -422,11 +440,14 @@ private:
 						  [w](const Row &r) { return r.widget == w; }),
 				   rows.end());
 			w->deleteLater();
+			Apply();
 		});
 	}
 
-	void Save()
+	void Apply()
 	{
+		if (loading)
+			return;
 		std::vector<Spec> list;
 		for (const Row &r : rows) {
 			Spec s;
@@ -452,6 +473,8 @@ private:
 	std::vector<AudioOutput::Device> devices;
 	QVBoxLayout *rowsBox = nullptr;
 	std::vector<Row> rows;
+	std::vector<Spec> original;
+	bool loading = true;
 };
 
 } // namespace

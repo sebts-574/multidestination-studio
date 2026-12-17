@@ -24,6 +24,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "library.hpp"
 #include "about-dialog.hpp"
 #include "audio-routing.hpp"
+#include "scene-ref-source.hpp"
 #include "manager.hpp"
 #include "media-controls.hpp"
 #include "projector-window.hpp"
@@ -2698,9 +2699,24 @@ void StudioWindow::UpdateMediaControls()
  * en pause sur la première image du fichier (quelle qu'elle soit). Elle est
  * ainsi visible pour le placement, et Lecture la lit dans le Preview. Une
  * vidéo en cours de lecture ou à l'antenne n'est pas touchée. */
+/* Fichier audio (d'après son extension) : pas de « première image », sinon
+ * la pochette intégrée au fichier s'afficherait. */
+static bool IsAudioFile(obs_source_t *source)
+{
+	if (strcmp(obs_source_get_unversioned_id(source), "ffmpeg_source") != 0)
+		return false;
+	OBSDataAutoRelease settings = obs_source_get_settings(source);
+	const QString path = QString::fromUtf8(obs_data_get_string(settings, "local_file"));
+	static const QStringList audio = {"mp3", "wav",  "wave", "aac", "m4a",  "flac", "ogg",  "oga", "opus",
+					  "aif", "aiff", "aifc", "wma", "alac", "ac3",  "eac3", "mka", "caf"};
+	return audio.contains(QFileInfo(path).suffix().toLower());
+}
+
 void StudioWindow::ShowFirstFrame(obs_source_t *source)
 {
 	if (!source || !(obs_source_get_output_flags(source) & OBS_SOURCE_CONTROLLABLE_MEDIA))
+		return;
+	if (IsAudioFile(source))
 		return;
 	OBSWeakSource weak = OBSGetWeakRef(source);
 	QTimer::singleShot(100, this, [this, weak]() {
@@ -3069,11 +3085,25 @@ void StudioWindow::FillAddSourceMenu(QMenu *menu)
 	QMenu *scenes = menu->addMenu(Tr("MDS.SceneAsSource"));
 	OBSSource preview = Manager::Get().PreviewScene();
 	int added = 0;
+	Destination *here = activeDest;
 	for (auto &s : Manager::MainScenes()) {
 		/* Une scène ne peut pas s'inclure elle-même. */
 		if (s.Get() == sceneSource.Get() || s.Get() == preview.Get())
 			continue;
-		addEntry(scenes, s);
+		if (here && !here->IsMain()) {
+			/* Dans une destination : la version de la scène dans cette
+			 * destination (ou « Pas dans cette destination »). */
+			OBSWeakSource weak = OBSGetWeakRef(s);
+			connect(scenes->addAction(QString::fromUtf8(obs_source_get_name(s))), &QAction::triggered, this,
+				[this, weak, here]() {
+					OBSSource main = OBSGetStrongRef(weak);
+					OBSSource ref = main ? SceneRefSource::For(main, here) : OBSSource();
+					if (ref)
+						AddExistingSource(ref);
+				});
+		} else {
+			addEntry(scenes, s);
+		}
 		added++;
 	}
 	if (added == 0)

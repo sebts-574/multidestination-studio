@@ -8,7 +8,13 @@ New since **1.4.5**. Windows, macOS and Linux · OBS Studio 31.1 or later.
   - the **🔊** button of each source in the Audio mixer;
   - **Configuration Settings → Audio routing…**: a grid with the sources in rows and every output (device and channel pair) in columns.
   
+  Changes are heard immediately while the window is open; **OK** keeps them, **Cancel** (or closing the window) restores the previous settings.
+
   Saved with the show. Available on Windows and macOS (not yet on Linux).
+- **Scene in a destination**: in a destination other than the main one, **+ → Add a scene** now shows the chosen scene *as it is in this destination*. If that scene does not use this destination, the source shows **Not in this destination**. A scene source of this kind can also be set by hand (scene and destination) in its properties.
+
+## Fixes
+- Audio files (mp3, wav, m4a, flac…) no longer show their embedded cover art in the preview when they are dropped or clicked in the source list.
 
 ## Documentation
 Unchanged since 1.4.3: see the [1.4.3 guides](https://github.com/sebts-574/multidestination-studio/tree/main/docs).

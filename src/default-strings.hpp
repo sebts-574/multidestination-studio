@@ -524,4 +524,7 @@ static const DefaultString DEFAULT_STRINGS[] = {
 	{"MDS.AudioOutPan", "Pan"},
 	{"MDS.AudioOutPanTip",
 	 "Mono: from the left channel of the pair to the right one. Double-click for the centre."},
+	{"MDS.NotInDestBadge", "Not in this destination"},
+	{"MDS.SceneRefType", "Scene in a destination (Multidestination Studio)"},
+	{"MDS.SceneRefScene", "Scene"},
 };
