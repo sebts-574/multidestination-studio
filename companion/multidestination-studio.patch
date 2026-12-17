@@ -1270,7 +1270,7 @@ index 3a8274b..68b35a9 100644
  	const presets: CompanionPresetDefinitions<OBSInstanceTypes> = Object.assign({}, ...parts.map((p) => p.presets))
 diff --git a/src/presets/multidestination.ts b/src/presets/multidestination.ts
 new file mode 100644
-index 0000000..aa69e31
+index 0000000..fa72550
 --- /dev/null
 +++ b/src/presets/multidestination.ts
 @@ -0,0 +1,321 @@
@@ -1278,22 +1278,22 @@ index 0000000..aa69e31
 +import type OBSInstance from '../main.js'
 +import type { OBSInstanceTypes } from '../main.js'
 +import type { CompanionButtonStyleProps } from '@companion-module/base'
-+import { baseStyle } from './style.js'
++import { baseStyle, Style } from './style.js'
 +import { groupVariableId, labelVariableId, type MdsLabel } from '../multidestination.js'
 +import { validName } from '../utils.js'
 +
 +/* Colors of the studio (same palette as the plugin windows). */
 +const MDS = {
-+	base: 0x1b1f29,
-+	text: 0xffffff,
-+	preview: 0x17a866,
-+	previewText: 0x04140c,
-+	program: 0xe2382f,
-+	toggleOn: 0x2f5fd0,
-+	armed: 0x18264a,
-+	stopAll: 0x5a1a17,
-+	primary: 0xe6e8ee,
-+	primaryText: 0x0d0f14,
++	base: Style.mdsBase,
++	text: Style.mdsText,
++	preview: Style.mdsPreview,
++	previewText: Style.mdsPreviewText,
++	program: Style.mdsProgram,
++	toggleOn: Style.mdsToggleOn,
++	armed: Style.mdsArmed,
++	stopAll: Style.mdsStopAll,
++	primary: Style.mdsPrimary,
++	primaryText: Style.mdsPrimaryText,
 +} as const
 +
 +/** Studio button: dark grey, white text. */
@@ -1595,6 +1595,28 @@ index 0000000..aa69e31
 +
 +	return { presets, sections }
 +}
+diff --git a/src/presets/style.ts b/src/presets/style.ts
+index 96a1cd2..cbd532b 100644
+--- a/src/presets/style.ts
++++ b/src/presets/style.ts
+@@ -28,6 +28,17 @@ export const Style = {
+ 	alert: Color.Crimson, // Muted/error
+ 	caution: Color.Yellow, // Threshold warning
+ 	disabled: Color.Gray, // Not applicable/no signal
++	// Multidestination Studio presets: the colors of the plugin's studio window.
++	mdsBase: 0x1b1f29, // At rest
++	mdsText: 0xffffff,
++	mdsPreview: 0x17a866, // In Preview (with dark text)
++	mdsPreviewText: 0x04140c,
++	mdsProgram: 0xe2382f, // On air, running cue
++	mdsToggleOn: 0x2f5fd0, // Setting on
++	mdsArmed: 0x18264a, // Cue in Preview
++	mdsStopAll: 0x5a1a17,
++	mdsPrimary: 0xe6e8ee, // Transition
++	mdsPrimaryText: 0x0d0f14,
+ } as const
+ 
+ // Numeric font sizes to avoid type drift.
 diff --git a/src/variables.ts b/src/variables.ts
 index 6a72eab..621dc07 100644
 --- a/src/variables.ts
