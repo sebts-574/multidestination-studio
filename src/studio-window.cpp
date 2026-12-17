@@ -351,16 +351,11 @@ void StudioWindow::BuildCentral()
 		auto update = [title]() {
 			const CueEngine &engine = CueEngine::Get();
 			const Cue *armed = engine.Find(engine.ArmedId());
-			CueMedia::Info editing;
-			if (CueMedia::Get(CueMedia::Editing(), editing))
-				title->setText(Tr("MDS.PreviewMediaEdit").arg(QString::fromStdString(editing.name)));
-			else
-				title->setText(armed && Manager::Get().CuesEnabled()
-						       ? Tr("MDS.PreviewCue").arg(QString::fromStdString(armed->name))
-						       : Tr("MDS.Preview"));
+			title->setText(armed && Manager::Get().CuesEnabled()
+					       ? Tr("MDS.PreviewCue").arg(QString::fromStdString(armed->name))
+					       : Tr("MDS.Preview"));
 		};
 		connect(&CueEngine::Get(), &CueEngine::stateChanged, title, update);
-		connect(CueMedia::Signals(), &CueMedia::Notifier::editingChanged, title, update);
 		connect(&Manager::Get(), &Manager::settingsChanged, title, update);
 	}
 
