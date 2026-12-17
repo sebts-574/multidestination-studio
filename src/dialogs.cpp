@@ -264,7 +264,7 @@ bool EditDestination(QWidget *parent, Destination *dest, DestinationSettings &se
 		if (Manager::Get().ShowAllDestinations()) {
 			auto *note = new QLabel(Tr("MDS.AddToExistingShowAllNote"), &dialog);
 			note->setWordWrap(true);
-			note->setStyleSheet("QLabel { color: #8ab4f8; font-style: italic; }");
+			Theme::Style(note, "QLabel { color: #8ab4f8; font-style: italic; }");
 			form->addRow(note);
 		}
 	}
@@ -354,6 +354,13 @@ bool EditDisplaySetting(QWidget *parent, bool &showAll)
 			    Tr("MDS.SettingDisplaySceneTip"), showAll);
 }
 
+bool EditAppearanceSetting(QWidget *parent, bool &followObs)
+{
+	return ChooseOption(parent, Tr("MDS.SettingAppearance"), Tr("MDS.SettingAppearanceIntro"),
+			    Tr("MDS.SettingAppearanceObs"), Tr("MDS.SettingAppearanceObsTip"),
+			    Tr("MDS.SettingAppearancePlugin"), Tr("MDS.SettingAppearancePluginTip"), followObs);
+}
+
 /* Interrupteur activé / désactivé (pilule, bleu quand activé). */
 class ToggleSwitch : public QAbstractButton {
 public:
@@ -372,12 +379,12 @@ protected:
 		const QRectF track = QRectF(rect()).adjusted(1, 1, -1, -1);
 		p.setPen(Qt::NoPen);
 		/* Comme la maquette : bleu profond activé, gris désactivé. */
-		p.setBrush(isChecked() ? QColor(0x2B, 0x3F, 0xD6) : QColor(0x4A, 0x4D, 0x57));
+		p.setBrush(isChecked() ? Theme::C(QColor(0x2B, 0x3F, 0xD6)) : Theme::C(QColor(0x4A, 0x4D, 0x57)));
 		p.drawRoundedRect(track, track.height() / 2, track.height() / 2);
 		const qreal m = 4;
 		const qreal d = track.height() - 2 * m;
 		const qreal x = isChecked() ? track.right() - m - d : track.left() + m;
-		p.setBrush(isChecked() ? QColor(Qt::white) : QColor(0xC8, 0xCA, 0xD0));
+		p.setBrush(isChecked() ? QColor(Qt::white) : Theme::C(QColor(0xC8, 0xCA, 0xD0)));
 		p.drawEllipse(QRectF(x, track.top() + m, d, d));
 	}
 };

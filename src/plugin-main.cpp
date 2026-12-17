@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License along
 with this program. If not, see <https://www.gnu.org/licenses/>
 */
 
+#include "theme.hpp"
 #include "blend-render.hpp"
 #include "cues.hpp"
 #include "library.hpp"
@@ -158,7 +159,12 @@ static void FrontendEvent(enum obs_frontend_event event, void *)
 		if (studio)
 			studio->OnShowChanged();
 		break;
+	case OBS_FRONTEND_EVENT_THEME_CHANGED:
+		/* Réglage « Apparence » : la palette suit le thème d'OBS. */
+		Theme::Refresh();
+		break;
 	case OBS_FRONTEND_EVENT_FINISHED_LOADING:
+		Theme::Refresh();
 		if (studio)
 			studio->OnShowChanged();
 		AddControlsButton();

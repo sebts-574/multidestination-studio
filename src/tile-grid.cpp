@@ -58,10 +58,12 @@ static QIcon HeaderIcon(bool lock)
 		QColor color;
 		QIcon::Mode mode;
 		QIcon::State state;
-	} variants[] = {{QColor(0xA3, 0xA9, 0xB8), QIcon::Normal, QIcon::Off},
-			{QColor(0xE6, 0xE8, 0xEE), QIcon::Active, QIcon::Off},
-			{lock ? QColor(0xF2, 0xC4, 0x6B) : QColor(0xFF, 0xFF, 0xFF), QIcon::Normal, QIcon::On},
-			{lock ? QColor(0xF2, 0xC4, 0x6B) : QColor(0xFF, 0xFF, 0xFF), QIcon::Active, QIcon::On}};
+	} variants[] = {{Theme::C(QColor(0xA3, 0xA9, 0xB8)), QIcon::Normal, QIcon::Off},
+			{Theme::C(QColor(0xE6, 0xE8, 0xEE)), QIcon::Active, QIcon::Off},
+			{lock ? Theme::C(QColor(0xF2, 0xC4, 0x6B)) : Theme::C(QColor(0xFF, 0xFF, 0xFF)), QIcon::Normal,
+			 QIcon::On},
+			{lock ? Theme::C(QColor(0xF2, 0xC4, 0x6B)) : Theme::C(QColor(0xFF, 0xFF, 0xFF)), QIcon::Active,
+			 QIcon::On}};
 	for (const auto &v : variants) {
 		QPixmap pm(48, 48);
 		pm.fill(Qt::transparent);
@@ -214,8 +216,8 @@ TileWidget::TileWidget(Destination *destination, bool program_, QWidget *parent)
 	headerLayout->addWidget(headerLabel, 1);
 	/* Programme : la scène à l'antenne dans une étiquette rouge. */
 	sceneChip = new QLabel(header);
-	sceneChip->setStyleSheet("QLabel { background: #2A1517; color: #FF8A82; border-radius: 4px;"
-				 " padding: 2px 8px; font-size: 12px; }");
+	Theme::Style(sceneChip, "QLabel { background: #2A1517; color: #FF8A82; border-radius: 4px;"
+				" padding: 2px 8px; font-size: 12px; }");
 	sceneChip->hide();
 	headerLayout->addWidget(sceneChip);
 
@@ -225,6 +227,14 @@ TileWidget::TileWidget(Destination *destination, bool program_, QWidget *parent)
 	focusButton->setFixedHeight(HEADER_HEIGHT);
 	focusButton->setToolTip(Tr("MDS.FocusTip"));
 	connect(focusButton, &QPushButton::clicked, this, [this]() { emit focusRequested(this); });
+	/* Icônes dessinées : à refaire quand la palette change. */
+	connect(Theme::Signals(), &Theme::Notifier::changed, this, [this]() {
+		focusButton->setIcon(HeaderIcon(false));
+		if (lockButton)
+			lockButton->setIcon(HeaderIcon(true));
+		RefreshHeader();
+		FitHeaderButtons();
+	});
 	headerLayout->addWidget(focusButton);
 
 	if (!program) {
@@ -499,9 +509,9 @@ void TileWidget::FitHeaderButtons()
 	bold.setWeight(QFont::DemiBold);
 	const int sizeWidth = QFontMetrics(labelFont).horizontalAdvance(size) + 16;
 	const QString shown = QFontMetrics(bold).elidedText(name, Qt::ElideRight, std::max(20, room - sizeWidth));
-	headerLabel->setText(QString("<span style=\"font-weight:600;\">%1</span>&nbsp;&nbsp;"
-				     "<span style=\"color:#8C92A3;\">%2</span>")
-				     .arg(shown.toHtmlEscaped(), size));
+	headerLabel->setText(Theme::Css(QString("<span style=\"font-weight:600;\">%1</span>&nbsp;&nbsp;"
+						"<span style=\"color:#8C92A3;\">%2</span>")
+						.arg(shown.toHtmlEscaped(), size)));
 }
 
 /* ------------------------------------------------------------------ */

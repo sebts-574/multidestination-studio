@@ -18,13 +18,20 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #include "theme.hpp"
 
+#include <obs-frontend-api.h>
 #include <obs-module.h>
+#include <util/config-file.h>
 
 #include <QAbstractButton>
 #include <QApplication>
 #include <QFontDatabase>
+#include <QHash>
+#include <QRegularExpression>
 #include <QStyle>
 #include <QWidget>
+
+#include <cstring>
+#include <vector>
 
 namespace Theme {
 
@@ -43,7 +50,425 @@ QString ModuleFile(const char *name)
 bool fontsLoaded = false;
 QString family = "Inter";
 
+constexpr const char *SETTINGS_SECTION = "MultidestinationStudio";
+constexpr const char *FOLLOW_KEY = "FollowObsTheme";
+
+/* Palettes, reprises du canevas de la refonte (pages « Thème … »). Chaque
+ * couleur de la palette du plugin porte un nom ; un thème donne la valeur de
+ * ces noms. Les couleurs sans nom (vert Aperçu, rouge Programme, GO, blanc
+ * sur sélection…) ne changent pas. */
+enum class Palette { Plugin, Yami, Grey, Acri, Classic, Rachni, Light };
+
+struct Token {
+	const char *hex; /* palette du plugin */
+	const char *name;
+};
+
+const Token TOKENS[] = {
+	{"#0D0F14", "window"},
+	{"#11141B", "dock"},
+	{"#151821", "panel"},
+	{"#1B1F29", "raised"},
+	{"#0F1117", "field"},
+	{"#1E222C", "lineSoft"},
+	{"#262B37", "line"},
+	{"#323848", "lineStrong"},
+	{"#4C5670", "check"},
+	{"#E6E8EE", "text"},
+	{"#A3A9B8", "text2"},
+	{"#8C92A3", "muted"},
+	{"#5A6070", "disabled"},
+	{"#2F5FD0", "select"},
+	{"#22356B", "selectBg"},
+	{"#4C7BE8", "selectLine"},
+	{"#4C8DFF", "handle"},
+	{"#1C2A4A", "rowSel"},
+	{"#A9B8D8", "rowSelText2"},
+	{"#C2D0F0", "selText2"},
+	{"#9DB2E0", "selText3"},
+	{"#2F4A8F", "selBadge"},
+	{"#DCE6FF", "selBadgeText"},
+	{"#BCD2FF", "selIcon"},
+	{"#7FB2FF", "media"},
+	{"#1A2540", "mediaBg"},
+	{"#9DBBFF", "armedText"},
+	{"#18264A", "armedBg"},
+	{"#23304E", "chip"},
+	{"#C9D3E8", "chipText"},
+	{"#1F2533", "badgeScene"},
+	{"#10301F", "pvwBg"},
+	{"#5BE0A0", "pvwText"},
+	{"#2A1517", "pgmBg"},
+	{"#FF8A82", "pgmText"},
+	{"#3A2226", "pgmLine"},
+	{"#1E1214", "dangerBg"},
+	{"#5A2A2A", "dangerLine"},
+	{"#2A1F0E", "warnBg"},
+	{"#F2C46B", "warnText"},
+	{"#6A4A1A", "warnLine"},
+	{"#2A1A12", "stopBg"},
+	{"#F2A36B", "stop"},
+	/* États de survol et d'appui (pas dans le canevas : dérivés). */
+	{"#232836", "hover"},
+	{"#3E465A", "hoverLine"},
+	{"#6A7594", "checkHover"},
+	{"#FFFFFE", "primaryHover"},
+	{"#C9CCD6", "primaryPressed"},
+	{"#7A3434", "dangerHoverLine"},
+	{"#FEFFFF", "strong"},
+	/* Couleurs plus anciennes du code, rattachées à un nom. */
+	{"#1B1D22", "window"},
+	{"#24272E", "dock"},
+	{"#2E323B", "line"},
+	{"#262A33", "raised"},
+	{"#4A4F5A", "lineStrong"},
+	{"#E8E9EC", "text"},
+	{"#8AB4F8", "media"},
+	{"#2B3FD6", "select"},
+	{"#4A4D57", "lineStrong"},
+	{"#C8CAD0", "text2"},
+	{"#14161C", "field"},
+	{"#3A3F4E", "lineStrong"},
+	{"#8FB0FF", "media"},
+};
+
+struct Value {
+	const char *name;
+	const char *hex;
+};
+
+/* Sélection bleue commune aux thèmes sombres d'OBS (Yami, Grey). */
+const std::vector<Value> BLUE = {
+	{"select", "#284CB8"},   {"selectBg", "#213E97"},     {"selectLine", "#476BD7"}, {"handle", "#718CDC"},
+	{"rowSel", "#1A3278"},   {"rowSelText2", "#C2CCE8"},  {"selText2", "#C2CCE8"},   {"selText3", "#A8B6E0"},
+	{"selBadge", "#284CB8"}, {"selBadgeText", "#E8EEFF"}, {"selIcon", "#C8D4F6"},    {"media", "#718CDC"},
+	{"mediaBg", "#1A3278"},  {"armedText", "#A8BBF0"},    {"armedBg", "#1A3278"},    {"chipText", "#E1E1E1"},
+	{"text", "#FFFFFF"},     {"text2", "#D2D2D2"},        {"muted", "#B4B4B4"},
+};
+
+std::vector<Value> With(std::vector<Value> base, const std::vector<Value> &extra)
+{
+	base.insert(base.end(), extra.begin(), extra.end());
+	return base;
+}
+
+std::vector<Value> PaletteValues(Palette palette)
+{
+	switch (palette) {
+	case Palette::Yami:
+		return With(BLUE, {{"window", "#1D1F26"},
+				   {"dock", "#272A33"},
+				   {"panel", "#2E313B"},
+				   {"raised", "#3C404D"},
+				   {"field", "#3C404D"},
+				   {"lineSoft", "#2E313B"},
+				   {"line", "#3C404D"},
+				   {"lineStrong", "#464B59"},
+				   {"check", "#5B6273"},
+				   {"disabled", "#6B7080"},
+				   {"chip", "#323540"},
+				   {"badgeScene", "#323540"},
+				   {"hover", "#434756"},
+				   {"hoverLine", "#565C6C"},
+				   {"checkHover", "#7A8194"}});
+	case Palette::Grey:
+		return With(BLUE, {{"window", "#212121"},
+				   {"dock", "#2F2F2F"},
+				   {"panel", "#393939"},
+				   {"raised", "#434343"},
+				   {"field", "#434343"},
+				   {"lineSoft", "#393939"},
+				   {"line", "#434343"},
+				   {"lineStrong", "#4D4D4D"},
+				   {"check", "#616161"},
+				   {"disabled", "#6E6E6E"},
+				   {"chip", "#393939"},
+				   {"badgeScene", "#393939"},
+				   {"hover", "#4A4A4A"},
+				   {"hoverLine", "#5C5C5C"},
+				   {"checkHover", "#7A7A7A"}});
+	case Palette::Acri:
+		return With(BLUE, {{"window", "#101010"},    {"dock", "#181819"},        {"panel", "#202022"},
+				   {"raised", "#162458"},    {"field", "#28282A"},       {"lineSoft", "#202022"},
+				   {"line", "#28282A"},      {"lineStrong", "#3D3D3F"},  {"check", "#575757"},
+				   {"muted", "#A8A8A8"},     {"disabled", "#5A5A5A"},    {"select", "#2A3A75"},
+				   {"selectBg", "#162458"},  {"selectLine", "#4A64C8"},  {"handle", "#6F86E0"},
+				   {"rowSel", "#131A30"},    {"rowSelText2", "#B8C2E6"}, {"selText2", "#B8C2E6"},
+				   {"selText3", "#9DAAD8"},  {"selBadge", "#2A3A75"},    {"media", "#7F96E8"},
+				   {"mediaBg", "#131A30"},   {"armedText", "#A8B8F0"},   {"armedBg", "#131A30"},
+				   {"chip", "#28282A"},      {"badgeScene", "#28282A"},  {"hover", "#1C2C68"},
+				   {"hoverLine", "#4A4A4D"}, {"checkHover", "#707070"}});
+	case Palette::Classic:
+		return With(BLUE, {{"window", "#3A393A"},      {"dock", "#1F1E1F"},         {"panel", "#2E2D2E"},
+				   {"raised", "#4C4C4C"},      {"field", "#4C4C4C"},        {"lineSoft", "#2E2D2E"},
+				   {"line", "#464546"},        {"lineStrong", "#5A595A"},   {"check", "#7A797A"},
+				   {"disabled", "#6E6E6E"},    {"select", "#21476D"},       {"selectBg", "#19344C"},
+				   {"selectLine", "#3D7BBF"},  {"handle", "#5A9BDF"},       {"rowSel", "#13283A"},
+				   {"rowSelText2", "#BFD3E6"}, {"selText2", "#BFD3E6"},     {"selText3", "#A4BFD8"},
+				   {"selBadge", "#21476D"},    {"selBadgeText", "#E6F0FA"}, {"selIcon", "#CFE0F2"},
+				   {"media", "#6FA8E0"},       {"mediaBg", "#13283A"},      {"armedText", "#A4C6EA"},
+				   {"armedBg", "#13283A"},     {"chip", "#2E2D2E"},         {"badgeScene", "#2E2D2E"},
+				   {"hover", "#555555"},       {"hoverLine", "#6A696A"},    {"checkHover", "#8E8D8E"}});
+	case Palette::Rachni:
+		return With(BLUE, {{"window", "#31363B"},       {"dock", "#232629"},       {"panel", "#2A2E32"},
+				   {"raised", "#3B4147"},       {"field", "#232629"},      {"lineSoft", "#2A2E32"},
+				   {"line", "#3B4147"},         {"lineStrong", "#4A5157"}, {"check", "#6E7172"},
+				   {"text2", "#D2D4D6"},        {"muted", "#B4B8BC"},      {"disabled", "#6E7276"},
+				   {"select", "#914C67"},       {"selectBg", "#59424F"},   {"selectLine", "#F06092"},
+				   {"handle", "#F06092"},       {"rowSel", "#3E2F38"},     {"rowSelText2", "#E3C4D0"},
+				   {"selText2", "#E3C4D0"},     {"selText3", "#D0A8B8"},   {"selBadge", "#914C67"},
+				   {"selBadgeText", "#FFE6EF"}, {"selIcon", "#FFD0E0"},    {"media", "#00BCD4"},
+				   {"mediaBg", "#0E3B42"},      {"armedText", "#7FE3F0"},  {"armedBg", "#0E3B42"},
+				   {"chip", "#2A2E32"},         {"badgeScene", "#2A2E32"}, {"hover", "#434A51"},
+				   {"hoverLine", "#5A6268"},    {"checkHover", "#878A8B"}});
+	case Palette::Light:
+		return {{"window", "#D3D3D3"},
+			{"dock", "#E5E5E5"},
+			{"panel", "#F5F5F5"},
+			{"raised", "#FEFEFE"},
+			{"field", "#FEFEFE"},
+			{"lineSoft", "#D9D9D9"},
+			{"line", "#C8C8C8"},
+			{"lineStrong", "#B0B0B0"},
+			{"check", "#8C8C8C"},
+			{"text", "#0A0A0A"},
+			{"text2", "#3C3C3C"},
+			{"muted", "#5A5A5A"},
+			{"disabled", "#9A9A9A"},
+			{"select", "#3A6FE0"},
+			{"selectBg", "#3A6FE0"},
+			{"selectLine", "#2A5BC8"},
+			{"handle", "#2A5BC8"},
+			{"rowSel", "#DCE7FF"},
+			{"rowSelText2", "#2E3F66"},
+			{"selText2", "#E8EEFF"},
+			{"selText3", "#E8EEFF"},
+			{"selBadge", "#2A5BC8"},
+			{"selBadgeText", "#FFFFFF"},
+			{"selIcon", "#2A5BC8"},
+			{"media", "#2A5BC8"},
+			{"mediaBg", "#DCE7FF"},
+			{"armedText", "#1E4BB8"},
+			{"armedBg", "#DCE7FF"},
+			{"chip", "#E5E9F2"},
+			{"chipText", "#1E2A44"},
+			{"badgeScene", "#E5E5E5"},
+			{"pvwBg", "#CFF2DF"},
+			{"pvwText", "#0B5A33"},
+			{"pgmBg", "#FADBD8"},
+			{"pgmText", "#9A1F18"},
+			{"pgmLine", "#E7A7A1"},
+			{"dangerBg", "#FBE3E1"},
+			{"dangerLine", "#E7A7A1"},
+			{"warnBg", "#FFF1D6"},
+			{"warnText", "#7A5200"},
+			{"warnLine", "#E2C07A"},
+			{"stopBg", "#FDE6D6"},
+			{"stop", "#A8541E"},
+			{"hover", "#EDEDED"},
+			{"hoverLine", "#9A9A9A"},
+			{"checkHover", "#6E6E6E"},
+			{"primaryHover", "#2A2A2A"},
+			{"primaryPressed", "#3C3C3C"},
+			{"dangerHoverLine", "#D98A84"},
+			{"strong", "#0A0A0A"}};
+	case Palette::Plugin:
+		break;
+	}
+	return {};
+}
+
+Palette current = Palette::Plugin;
+bool initialized = false;
+/* Couleur de la palette du plugin (0xRRGGBB) -> couleur de la palette en cours. */
+QHash<QRgb, QColor> colorMap;
+QString themedQss;
+QString hostedQss;
+
+void BuildMap(Palette palette)
+{
+	colorMap.clear();
+	QHash<QString, QString> values;
+	for (const Value &v : PaletteValues(palette))
+		values.insert(QString::fromLatin1(v.name), QString::fromLatin1(v.hex));
+	for (const Token &t : TOKENS) {
+		const QString value = values.value(QString::fromLatin1(t.name));
+		if (!value.isEmpty())
+			colorMap.insert(QColor(QString::fromLatin1(t.hex)).rgb() & 0xFFFFFF, QColor(value));
+	}
+}
+
+Palette ObsPalette()
+{
+	config_t *config = obs_frontend_get_user_config();
+	const char *id = config ? config_get_string(config, "Appearance", "Theme") : nullptr;
+	if (!id)
+		return Palette::Plugin;
+	const struct {
+		const char *id;
+		Palette palette;
+	} known[] = {{"com.obsproject.Yami", Palette::Yami},
+		     {"com.obsproject.Yami.Original", Palette::Yami},
+		     {"com.obsproject.Yami.Grey", Palette::Grey},
+		     {"com.obsproject.Yami.Acri", Palette::Acri},
+		     {"com.obsproject.Yami.Classic", Palette::Classic},
+		     {"com.obsproject.Yami.Rachni", Palette::Rachni},
+		     {"com.obsproject.Yami.Light", Palette::Light}};
+	for (const auto &k : known)
+		if (std::strcmp(id, k.id) == 0)
+			return k.palette;
+	/* Système, thème perso ou téléchargé : palette du plugin. */
+	return Palette::Plugin;
+}
+
+void SetColors()
+{
+	struct {
+		QColor *color;
+		const QColor &plugin;
+	} all[] = {{&Window, Plugin::Window},
+		   {&Dock, Plugin::Dock},
+		   {&Panel, Plugin::Panel},
+		   {&Raised, Plugin::Raised},
+		   {&Field, Plugin::Field},
+		   {&Line, Plugin::Line},
+		   {&LineSoft, Plugin::LineSoft},
+		   {&LineStrong, Plugin::LineStrong},
+		   {&Text, Plugin::Text},
+		   {&TextSecondary, Plugin::TextSecondary},
+		   {&TextMuted, Plugin::TextMuted},
+		   {&TextDisabled, Plugin::TextDisabled},
+		   {&Preview, Plugin::Preview},
+		   {&PreviewBg, Plugin::PreviewBg},
+		   {&PreviewText, Plugin::PreviewText},
+		   {&Program, Plugin::Program},
+		   {&ProgramBg, Plugin::ProgramBg},
+		   {&ProgramText, Plugin::ProgramText},
+		   {&Select, Plugin::Select},
+		   {&SelectBg, Plugin::SelectBg},
+		   {&Handle, Plugin::Handle},
+		   {&Media, Plugin::Media},
+		   {&MediaBg, Plugin::MediaBg},
+		   {&Stop, Plugin::Stop},
+		   {&StopBg, Plugin::StopBg},
+		   {&Warning, Plugin::Warning},
+		   {&WarningText, Plugin::WarningText},
+		   {&WarningBg, Plugin::WarningBg}};
+	for (auto &c : all)
+		*c.color = C(c.plugin);
+}
+
+QString HostedStyleSheet();
+
 } // namespace
+
+Notifier *Signals()
+{
+	static Notifier *notifier = new Notifier();
+	return notifier;
+}
+
+bool FollowObs()
+{
+	config_t *config = obs_frontend_get_user_config();
+	if (!config)
+		return true;
+	config_set_default_bool(config, SETTINGS_SECTION, FOLLOW_KEY, true);
+	return config_get_bool(config, SETTINGS_SECTION, FOLLOW_KEY);
+}
+
+void SetFollowObs(bool follow)
+{
+	config_t *config = obs_frontend_get_user_config();
+	if (config) {
+		config_set_bool(config, SETTINGS_SECTION, FOLLOW_KEY, follow);
+		config_save_safe(config, "tmp", nullptr);
+	}
+	Refresh();
+}
+
+bool IsLight()
+{
+	return current == Palette::Light;
+}
+
+QColor C(const QColor &pluginColor)
+{
+	auto it = colorMap.constFind(pluginColor.rgb() & 0xFFFFFF);
+	if (it == colorMap.constEnd())
+		return pluginColor;
+	QColor result = *it;
+	result.setAlpha(pluginColor.alpha());
+	return result;
+}
+
+QString Css(const QString &text)
+{
+	if (colorMap.isEmpty())
+		return text;
+	static const QRegularExpression hex("#[0-9A-Fa-f]{6}\\b");
+	QString result;
+	result.reserve(text.size());
+	qsizetype last = 0;
+	auto it = hex.globalMatch(text);
+	while (it.hasNext()) {
+		const QRegularExpressionMatch m = it.next();
+		result += QStringView(text).mid(last, m.capturedStart() - last);
+		auto found = colorMap.constFind(QColor(m.captured()).rgb() & 0xFFFFFF);
+		result += found == colorMap.constEnd() ? m.captured() : found->name(QColor::HexRgb).toUpper();
+		last = m.capturedEnd();
+	}
+	result += QStringView(text).mid(last);
+	return result;
+}
+
+void Style(QWidget *widget, const QString &qss)
+{
+	if (!widget)
+		return;
+	if (!initialized)
+		Refresh();
+	widget->setProperty("mdsQss", qss);
+	widget->setStyleSheet(Css(qss));
+}
+
+void Refresh()
+{
+	const Palette wanted = FollowObs() ? ObsPalette() : Palette::Plugin;
+	if (initialized && wanted == current)
+		return;
+	const bool first = !initialized;
+	initialized = true;
+	current = wanted;
+	BuildMap(current);
+	SetColors();
+	themedQss.clear();
+	hostedQss.clear();
+	if (first)
+		return;
+	/* Fenêtres du plugin déjà ouvertes : nouvelles feuilles et couleurs. */
+	for (QWidget *w : QApplication::allWidgets()) {
+		if (w->property("mdsThemed").toBool()) {
+			if (themedQss.isEmpty())
+				themedQss = Css(StyleSheet());
+			w->setStyleSheet(themedQss);
+		} else if (w->property("mdsHosted").toBool()) {
+			if (hostedQss.isEmpty())
+				hostedQss = Css(HostedStyleSheet());
+			w->setStyleSheet(hostedQss);
+		}
+		const QVariant qss = w->property("mdsQss");
+		if (qss.isValid())
+			w->setStyleSheet(Css(qss.toString()));
+		if (w->property("mdsHighlight").isValid()) {
+			w->setProperty("mdsHighlight", SelectBg);
+			w->setProperty("mdsHover", Raised);
+		}
+	}
+	emit Signals() -> changed();
+	for (QWidget *w : QApplication::allWidgets())
+		w->update();
+}
 
 void LoadFonts()
 {
@@ -85,7 +510,7 @@ QPushButton:checked { background: #22356B; border-color: #2F5FD0; color: #FFFFFF
 QPushButton:disabled { background: #151821; border-color: #262B37; color: #5A6070; }
 QPushButton:default { border-color: #4C5670; }
 QPushButton[mdsRole="primary"] { background: #E6E8EE; color: #0D0F14; border: none; font-weight: 600; padding: 7px 16px; }
-QPushButton[mdsRole="primary"]:hover { background: #FFFFFF; }
+QPushButton[mdsRole="primary"]:hover { background: #FFFFFE; }
 QPushButton[mdsRole="primary"]:pressed { background: #C9CCD6; }
 QPushButton[mdsRole="go"] { background: #17A866; color: #04140C; border: none; font-weight: 700; font-size: 15px; padding: 6px 22px; }
 QPushButton[mdsRole="go"]:hover { background: #1DBF75; }
@@ -188,16 +613,19 @@ void Apply(QWidget *window)
 {
 	if (!window)
 		return;
-	static QString cached;
-	if (cached.isEmpty())
-		cached = StyleSheet();
-	window->setStyleSheet(cached);
+	if (!initialized)
+		Refresh();
+	if (themedQss.isEmpty())
+		themedQss = Css(StyleSheet());
+	window->setProperty("mdsThemed", true);
+	window->setStyleSheet(themedQss);
 }
 
 /* Fenêtres d'OBS (propriétés, filtres…) ouvertes depuis le studio : une
  * feuille réduite (fond, textes, boutons, champs, cases, barres de
  * défilement). Les widgets propres à OBS (aperçu, listes à icônes, curseurs
  * de volume, boutons d'outils) gardent le thème d'OBS. */
+namespace {
 QString HostedStyleSheet()
 {
 	QString qss = R"QSS(
@@ -237,16 +665,18 @@ QScrollBar::add-page, QScrollBar::sub-page { background: none; }
 	qss.replace("%DOWN%", ModuleFile("theme/down.svg"));
 	return qss;
 }
+} // namespace
 
 void ApplyHosted(QWidget *window)
 {
 	if (!window || window->property("mdsHosted").toBool() || !window->styleSheet().isEmpty())
 		return;
-	static QString cached;
-	if (cached.isEmpty())
-		cached = HostedStyleSheet();
+	if (!initialized)
+		Refresh();
+	if (hostedQss.isEmpty())
+		hostedQss = Css(HostedStyleSheet());
 	window->setProperty("mdsHosted", true);
-	window->setStyleSheet(cached);
+	window->setStyleSheet(hostedQss);
 }
 
 void SetRole(QAbstractButton *button, const char *role)

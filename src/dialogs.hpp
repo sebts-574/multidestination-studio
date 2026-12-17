@@ -64,6 +64,8 @@ bool EditAfterTakeSetting(QWidget *parent, bool &swap);
 /* Réglage : toutes les destinations affichées (showAll = true) ou
  * seulement celles de la scène sélectionnée. */
 bool EditDisplaySetting(QWidget *parent, bool &showAll);
+/* Réglage « Apparence » : true = suivre le thème d'OBS. */
+bool EditAppearanceSetting(QWidget *parent, bool &followObs);
 
 /* Réglage de démarrage : interrupteur « Launch Multidestination Studio on
  * startup », appliqué immédiatement. */

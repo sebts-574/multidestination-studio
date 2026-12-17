@@ -45,12 +45,12 @@ QToolBar *Toolbar(QWidget *parent)
 	bar->setMovable(false);
 	bar->setToolButtonStyle(Qt::ToolButtonIconOnly);
 	/* Règles « OBSDock QToolBar » du thème d'OBS. */
-	bar->setStyleSheet("QToolBar { padding: 2px 4px; margin: 0px; border: none; border-top: 1px solid #1E222C;"
-			   " spacing: 2px; background: #11141B; }"
-			   "QToolBar::separator { background: transparent; width: 6px; border: none; }"
-			   "QToolButton { background: transparent; color: #A3A9B8; border: 1px solid transparent;"
-			   " border-radius: 6px; margin: 1px; padding: 4px; }"
-			   "QToolButton:hover { background: #1B1F29; border-color: #262B37; color: #E6E8EE; }");
+	Theme::Style(bar, "QToolBar { padding: 2px 4px; margin: 0px; border: none; border-top: 1px solid #1E222C;"
+			  " spacing: 2px; background: #11141B; }"
+			  "QToolBar::separator { background: transparent; width: 6px; border: none; }"
+			  "QToolButton { background: transparent; color: #A3A9B8; border: 1px solid transparent;"
+			  " border-radius: 6px; margin: 1px; padding: 4px; }"
+			  "QToolButton:hover { background: #1B1F29; border-color: #262B37; color: #E6E8EE; }");
 	return bar;
 }
 
@@ -85,16 +85,16 @@ void StyleTree(QTreeWidget *tree, bool trailingIcons)
 	 * l'élément. */
 	tree->setProperty("mdsHighlight", highlight);
 	tree->setProperty("mdsHover", hover);
-	tree->setStyleSheet(
-		QString("QTreeView { border: none; outline: 0; padding: 2px 4px; show-decoration-selected: 0;"
-			" background: #11141B; }"
-			"QTreeView::branch, QTreeView::branch:selected, QTreeView::branch:hover,"
-			" QTreeView::branch:selected:hover { background: transparent; border: none; image: none; }"
-			"QTreeView::item { padding: 4px 5px; %1 border: 1px solid transparent;"
-			" border-radius: 4px; color: #E6E8EE; background: transparent; }"
-			"QTreeView::item:selected { background: transparent; color: #FFFFFF; }"
-			"QTreeView::item:hover, QTreeView::item:selected:hover { background: transparent; }")
-			.arg(trailingIcons ? "padding-right: 54px;" : ""));
+	Theme::Style(tree,
+		     QString("QTreeView { border: none; outline: 0; padding: 2px 4px; show-decoration-selected: 0;"
+			     " background: #11141B; }"
+			     "QTreeView::branch, QTreeView::branch:selected, QTreeView::branch:hover,"
+			     " QTreeView::branch:selected:hover { background: transparent; border: none; image: none; }"
+			     "QTreeView::item { padding: 4px 5px; %1 border: 1px solid transparent;"
+			     " border-radius: 4px; color: #E6E8EE; background: transparent; }"
+			     "QTreeView::item:selected { background: transparent; color: #FFFFFF; }"
+			     "QTreeView::item:hover, QTreeView::item:selected:hover { background: transparent; }")
+			     .arg(trailingIcons ? "padding-right: 54px;" : ""));
 }
 
 namespace {

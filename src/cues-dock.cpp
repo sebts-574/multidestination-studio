@@ -383,10 +383,10 @@ private:
 			const int w = QFontMetrics(small).horizontalAdvance(pill) + 16;
 			const QRect pr(right - w, r.center().y() - 9, w, 18);
 			p->setPen(Qt::NoPen);
-			p->setBrush(state == "running" ? Theme::PreviewBg : QColor(0x18, 0x26, 0x4A));
+			p->setBrush(state == "running" ? Theme::PreviewBg : Theme::C(QColor(0x18, 0x26, 0x4A)));
 			p->drawRoundedRect(pr, 9, 9);
 			p->setFont(small);
-			p->setPen(state == "running" ? Theme::PreviewText : QColor(0x9D, 0xBB, 0xFF));
+			p->setPen(state == "running" ? Theme::PreviewText : Theme::C(QColor(0x9D, 0xBB, 0xFF)));
 			p->drawText(pr, Qt::AlignCenter, pill);
 			right = pr.left() - 8;
 			p->setFont(bold);
@@ -411,12 +411,12 @@ private:
 		const bool current = index.data(ROLE_CURRENT).toBool();
 		if (current && !selected) {
 			p->setPen(Qt::NoPen);
-			p->setBrush(QColor(0x1C, 0x2A, 0x4A));
+			p->setBrush(Theme::C(QColor(0x1C, 0x2A, 0x4A)));
 			p->drawRoundedRect(r, 6, 6);
 		}
 		const int type = index.data(ROLE_STEP_TYPE).toInt();
 		const bool audio = index.data(ROLE_AUDIO).toBool();
-		QColor badgeBg = QColor(0x1F, 0x25, 0x33), badgeFg = Theme::TextSecondary;
+		QColor badgeBg = Theme::C(QColor(0x1F, 0x25, 0x33)), badgeFg = Theme::TextSecondary;
 		if (type == CueStepMedia) {
 			badgeBg = Theme::MediaBg;
 			badgeFg = Theme::Media;
@@ -443,7 +443,7 @@ private:
 			rf.setPixelSize(12);
 			const int w = QFontMetrics(rf).horizontalAdvance(rightText) + 4;
 			p->setFont(rf);
-			p->setPen(QColor(0xC9, 0xD3, 0xE8));
+			p->setPen(Theme::C(QColor(0xC9, 0xD3, 0xE8)));
 			p->drawText(QRect(right - w, r.top() + 6, w, 20), Qt::AlignRight | Qt::AlignVCenter, rightText);
 			right -= w + 8;
 		}
@@ -453,7 +453,7 @@ private:
 			    QFontMetrics(title).elidedText(index.data(ROLE_TITLE).toString(), Qt::ElideRight,
 							   std::max(20, right - x)));
 		p->setFont(small);
-		p->setPen(selected ? QColor(0xC2, 0xD0, 0xF0) : Theme::TextMuted);
+		p->setPen(selected ? Theme::C(QColor(0xC2, 0xD0, 0xF0)) : Theme::TextMuted);
 		p->drawText(QRect(x, r.top() + 24, r.right() - 8 - x, 16), Qt::AlignLeft | Qt::AlignVCenter,
 			    QFontMetrics(small).elidedText(index.data(ROLE_DETAIL).toString(), Qt::ElideRight,
 							   std::max(20, r.right() - 8 - x)));
@@ -479,9 +479,9 @@ private:
 				break;
 			const QRect cr(cx, y + 2, w, 18);
 			p->setPen(Qt::NoPen);
-			p->setBrush(QColor(0x23, 0x30, 0x4E));
+			p->setBrush(Theme::C(QColor(0x23, 0x30, 0x4E)));
 			p->drawRoundedRect(cr, 4, 4);
-			p->setPen(QColor(0xC9, 0xD3, 0xE8));
+			p->setPen(Theme::C(QColor(0xC9, 0xD3, 0xE8)));
 			p->drawText(cr, Qt::AlignCenter, chip);
 			cx += w + 6;
 		}
@@ -596,8 +596,8 @@ public:
 		list->setDragDropMode(QAbstractItemView::InternalMove);
 		list->setDefaultDropAction(Qt::MoveAction);
 		list->setSpacing(2);
-		list->setStyleSheet("QListWidget { background: transparent; border: none; padding: 0; }"
-				    "QListWidget::item { padding: 0; }");
+		Theme::Style(list, "QListWidget { background: transparent; border: none; padding: 0; }"
+				   "QListWidget::item { padding: 0; }");
 		leftLayout->addWidget(list, 1);
 		auto *buttons = new QHBoxLayout();
 		auto *addScene = new QPushButton(QString::fromUtf8("＋ ") + Tr("MDS.CueScene"), left);
@@ -615,7 +615,7 @@ public:
 		body->addWidget(left);
 		auto *sep = new QFrame(this);
 		sep->setFixedWidth(1);
-		sep->setStyleSheet("background: #1E222C;");
+		Theme::Style(sep, "background: #1E222C;");
 		body->addWidget(sep);
 
 		/* Réglages de l'élément sélectionné. */
@@ -646,9 +646,9 @@ public:
 		rightLayout->addStretch(1);
 		hint = new QLabel(right);
 		hint->setWordWrap(true);
-		hint->setStyleSheet(
-			"QLabel { background: #11141B; color: #A3A9B8; border-radius: 8px; padding: 10px 12px;"
-			" font-size: 12px; }");
+		Theme::Style(hint,
+			     "QLabel { background: #11141B; color: #A3A9B8; border-radius: 8px; padding: 10px 12px;"
+			     " font-size: 12px; }");
 		rightLayout->addWidget(hint);
 		body->addWidget(right, 1);
 
@@ -729,7 +729,7 @@ private:
 	{
 		auto *line = new QFrame();
 		line->setFixedHeight(1);
-		line->setStyleSheet("background: #1E222C;");
+		Theme::Style(line, "background: #1E222C;");
 		return line;
 	}
 
@@ -770,8 +770,8 @@ private:
 			h->addWidget(btn);
 		}
 		a->setStyleSheet("QPushButton { border-top-right-radius: 0; border-bottom-right-radius: 0; }");
-		b->setStyleSheet("QPushButton { border-top-left-radius: 0; border-bottom-left-radius: 0;"
-				 " border-left: none; }");
+		Theme::Style(b, "QPushButton { border-top-left-radius: 0; border-bottom-left-radius: 0;"
+				" border-left: none; }");
 		auto *group = new QButtonGroup(w);
 		group->setExclusive(true);
 		group->addButton(a);
@@ -951,14 +951,14 @@ private:
 		pill->setText(type == CueStepMedia  ? (audio ? Tr("MDS.CueAudioPill") : Tr("MDS.CueVideoPill"))
 			      : type == CueStepStop ? Tr("MDS.CueStopTitle")
 						    : Tr("MDS.CueScene"));
-		pill->setStyleSheet(QString("QLabel { background: %1; color: %2; border-radius: 9px; padding: 2px 9px;"
-					    " font-size: 11px; }")
-					    .arg(type == CueStepMedia  ? "#1A2540"
-						 : type == CueStepStop ? "#2A1A12"
-								       : "#1F2533",
-						 type == CueStepMedia  ? "#9DBBFF"
-						 : type == CueStepStop ? "#F2A36B"
-								       : "#A3A9B8"));
+		Theme::Style(pill, QString("QLabel { background: %1; color: %2; border-radius: 9px; padding: 2px 9px;"
+					   " font-size: 11px; }")
+					   .arg(type == CueStepMedia  ? "#1A2540"
+						: type == CueStepStop ? "#2A1A12"
+								      : "#1F2533",
+						type == CueStepMedia  ? "#9DBBFF"
+						: type == CueStepStop ? "#F2A36B"
+								      : "#A3A9B8"));
 		rowScene.Show(type == CueStepScene);
 		rowTarget.Show(type == CueStepStop);
 		rowStart.Show(valid);
@@ -1172,8 +1172,8 @@ CuesPanel::CuesPanel(QWidget *parent) : QWidget(parent)
 	headLayout->addLayout(buttons);
 	status = new QLabel(head);
 	status->setTextFormat(Qt::RichText);
-	status->setStyleSheet("QLabel { background: #151821; color: #A3A9B8; border-radius: 8px; padding: 7px 10px;"
-			      " font-size: 12px; }");
+	Theme::Style(status, "QLabel { background: #151821; color: #A3A9B8; border-radius: 8px; padding: 7px 10px;"
+			     " font-size: 12px; }");
 	headLayout->addWidget(status);
 	layout->addWidget(head);
 
@@ -1501,13 +1501,13 @@ void CuesPanel::UpdateStatus()
 	const CueEngine &engine = CueEngine::Get();
 	QString text;
 	if (const Cue *cue = engine.Find(engine.RunningId())) {
-		text = "<span style=\"color:#FF8A82\">&#9679;</span>&nbsp; " +
+		text = Theme::Css("<span style=\"color:#FF8A82\">&#9679;</span>&nbsp; ") +
 		       Tr("MDS.CueStatusRunning")
 			       .arg(QString::fromStdString(cue->name).toHtmlEscaped())
 			       .arg(engine.RunningStep() + 1)
 			       .arg(cue->steps.size());
 	} else if (const Cue *armed = engine.Find(engine.ArmedId())) {
-		text = "<span style=\"color:#7FB2FF\">&#9679;</span>&nbsp; " +
+		text = Theme::Css("<span style=\"color:#7FB2FF\">&#9679;</span>&nbsp; ") +
 		       Tr("MDS.CueStatusNext").arg(QString::fromStdString(armed->name).toHtmlEscaped());
 	} else {
 		text = Tr("MDS.CueStatusIdle");

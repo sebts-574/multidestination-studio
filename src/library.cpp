@@ -519,7 +519,7 @@ QString FileOf(obs_source_t *src)
 QIcon Thumbnail(const QString &file, const QSize &size)
 {
 	QPixmap pix(size);
-	pix.fill(QColor(0x0F, 0x11, 0x17));
+	pix.fill(Theme::C(QColor(0x0F, 0x11, 0x17)));
 	QPainter p(&pix);
 	p.setRenderHint(QPainter::Antialiasing);
 	QImageReader reader(file);
@@ -537,7 +537,7 @@ QIcon Thumbnail(const QString &file, const QSize &size)
 	}
 	if (!drawn) {
 		p.setPen(Qt::NoPen);
-		p.setBrush(QColor(0x32, 0x38, 0x48));
+		p.setBrush(Theme::C(QColor(0x32, 0x38, 0x48)));
 		const QPointF c(size.width() / 2.0, size.height() / 2.0 - 6);
 		const QPointF tri[3] = {c + QPointF(-7, -9), c + QPointF(-7, 9), c + QPointF(9, 0)};
 		p.drawPolygon(tri, 3);
@@ -545,7 +545,7 @@ QIcon Thumbnail(const QString &file, const QSize &size)
 		f.setPixelSize(10);
 		f.setBold(true);
 		p.setFont(f);
-		p.setPen(QColor(0x8C, 0x92, 0xA3));
+		p.setPen(Theme::C(QColor(0x8C, 0x92, 0xA3)));
 		const QString ext = QFileInfo(file).suffix().toUpper();
 		p.drawText(QRect(0, size.height() / 2 + 8, size.width(), 14), Qt::AlignCenter,
 			   ext.isEmpty() ? QString::fromUtf8("—") : ext);
@@ -699,7 +699,7 @@ public:
 
 		auto *hint = new QLabel(Tr("MDS.LibHint"), this);
 		hint->setWordWrap(true);
-		hint->setStyleSheet("color: #FFFFFF;");
+		Theme::Style(hint, "color: #FEFFFF;");
 		root->addWidget(hint);
 		auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
 		root->addWidget(buttons);

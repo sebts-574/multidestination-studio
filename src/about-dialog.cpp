@@ -121,9 +121,9 @@ void Show(QWidget *parent)
 	dialog.setWindowTitle(Tr("MDS.AboutTitle"));
 	dialog.setObjectName("mdsAbout");
 	/* Refonte 1.5.0 : fond de la fenêtre du plugin, bouton du thème. */
-	dialog.setStyleSheet(QString("QDialog#mdsAbout { background: %1; }"
-				     "QDialog#mdsAbout QLabel { color: %2; background: transparent; }")
-				     .arg(SCREEN.name(), Theme::Text.name()));
+	Theme::Style(&dialog, QString("QDialog#mdsAbout { background: %1; }"
+				      "QDialog#mdsAbout QLabel { color: %2; background: transparent; }")
+				      .arg(SCREEN.name(), Theme::Plugin::Text.name()));
 
 	auto *outer = new QVBoxLayout(&dialog);
 	outer->setContentsMargins(0, 0, 0, 0);
@@ -146,17 +146,18 @@ void Show(QWidget *parent)
 	nameFont.setPointSizeF(nameFont.pointSizeF() * 1.6);
 	nameFont.setWeight(QFont::DemiBold);
 	name->setFont(nameFont);
-	name->setStyleSheet("color: #FFFFFF;");
+	Theme::Style(name, "color: #FEFFFF;");
 	titles->addWidget(name);
 	auto *tagline = new QLabel(Tr("MDS.AboutTagline"), &dialog);
-	tagline->setStyleSheet(QString("color: %1;").arg(LIGHT.name()));
+	Theme::Style(tagline, QString("color: %1;").arg(LIGHT.name()));
 	titles->addWidget(tagline);
-	auto *version = new QLabel(QString("<span style=\"color:%1;\">&#9679;</span>&nbsp;%2")
-					   .arg(PVW.name(), Tr("MDS.AboutVersion").arg(PLUGIN_VERSION).toHtmlEscaped()),
-				   &dialog);
-	version->setStyleSheet(QString("QLabel { color: %1; background: %2; border: 1px solid %3; border-radius: 10px;"
-				       " padding: 2px 10px; }")
-				       .arg(LIGHT.name(), Theme::Panel.name(), Theme::Line.name()));
+	auto *version = new QLabel(
+		Theme::Css(QString("<span style=\"color:%1;\">&#9679;</span>&nbsp;%2")
+				   .arg(PVW.name(), Tr("MDS.AboutVersion").arg(PLUGIN_VERSION).toHtmlEscaped())),
+		&dialog);
+	Theme::Style(version, QString("QLabel { color: %1; background: %2; border: 1px solid %3; border-radius: 10px;"
+				      " padding: 2px 10px; }")
+				      .arg(LIGHT.name(), Theme::Plugin::Panel.name(), Theme::Plugin::Line.name()));
 	titles->addSpacing(6);
 	titles->addWidget(version, 0, Qt::AlignLeft);
 	head->addLayout(titles, 1);
@@ -172,18 +173,19 @@ void Show(QWidget *parent)
 	/* Détails. */
 	auto *line = new QFrame(&dialog);
 	line->setFixedHeight(1);
-	line->setStyleSheet(QString("background: %1;").arg(Theme::LineSoft.name()));
+	Theme::Style(line, QString("background: %1;").arg(Theme::Plugin::LineSoft.name()));
 	body->addWidget(line);
 	body->addSpacing(10);
 	auto *details = new QLabel(&dialog);
 	const QString row =
 		"<tr><td style=\"color:%1; padding:3px 18px 3px 0;\">%2</td><td style=\"padding:3px 0;\">%3</td></tr>";
-	details->setText("<table cellspacing=\"0\" cellpadding=\"0\">" +
-			 row.arg(SOFT.name(), Tr("MDS.AboutDeveloper").toHtmlEscaped(), "sebts") +
-			 row.arg(SOFT.name(), Tr("MDS.AboutWebsite").toHtmlEscaped(), Link(WEBSITE, "mds.sebtos.com")) +
-			 row.arg(SOFT.name(), Tr("MDS.AboutSource").toHtmlEscaped(),
-				 Link(SOURCE, "github.com/sebts-574/multidestination-studio")) +
-			 row.arg(SOFT.name(), Tr("MDS.AboutLicense").toHtmlEscaped(), "GPL-2.0-or-later") + "</table>");
+	details->setText(Theme::Css(
+		"<table cellspacing=\"0\" cellpadding=\"0\">" +
+		row.arg(SOFT.name(), Tr("MDS.AboutDeveloper").toHtmlEscaped(), "sebts") +
+		row.arg(SOFT.name(), Tr("MDS.AboutWebsite").toHtmlEscaped(), Link(WEBSITE, "mds.sebtos.com")) +
+		row.arg(SOFT.name(), Tr("MDS.AboutSource").toHtmlEscaped(),
+			Link(SOURCE, "github.com/sebts-574/multidestination-studio")) +
+		row.arg(SOFT.name(), Tr("MDS.AboutLicense").toHtmlEscaped(), "GPL-2.0-or-later") + "</table>"));
 	details->setTextFormat(Qt::RichText);
 	details->setTextInteractionFlags(Qt::TextBrowserInteraction);
 	details->setOpenExternalLinks(true);
@@ -192,9 +194,10 @@ void Show(QWidget *parent)
 	/* Non-affiliation, bien visible. */
 	auto *notice = new QLabel(Tr("MDS.AboutNotAffiliated"), &dialog);
 	notice->setWordWrap(true);
-	notice->setStyleSheet(QString("QLabel { color: %1; background: %2; border: 1px solid %3; border-radius: 6px;"
-				      " padding: 8px 12px; }")
-				      .arg(Theme::TextSecondary.name(), Theme::Panel.name(), Theme::Line.name()));
+	Theme::Style(notice, QString("QLabel { color: %1; background: %2; border: 1px solid %3; border-radius: 6px;"
+				     " padding: 8px 12px; }")
+				     .arg(Theme::Plugin::TextSecondary.name(), Theme::Plugin::Panel.name(),
+					  Theme::Plugin::Line.name()));
 	body->addSpacing(16);
 	body->addWidget(notice);
 

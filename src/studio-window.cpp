@@ -413,7 +413,7 @@ void StudioWindow::BuildCentral()
 	folderTakeNote->setWordWrap(true);
 	folderTakeNote->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
 	folderTakeNote->setMaximumWidth(std::max(transition->sizeHint().width(), 110) + 30);
-	folderTakeNote->setStyleSheet("color: #F2C46B; font-size: 11px;");
+	Theme::Style(folderTakeNote, "color: #F2C46B; font-size: 11px;");
 	folderTakeNote->hide();
 	controls->addWidget(folderTakeNote);
 	/* Transitions rapides, comme le mode Studio d'OBS. */
@@ -1071,6 +1071,11 @@ void StudioWindow::BuildMenus()
 		Manager::Get().SetLanguage(locale);
 		QMessageBox::information(this, Tr("MDS.SettingLanguage"), Tr("MDS.SettingLanguageRestart"));
 	});
+	connect(settingsMenu->addAction(Tr("MDS.SettingAppearanceMenu")), &QAction::triggered, this, [this]() {
+		bool followObs = Theme::FollowObs();
+		if (Dialogs::EditAppearanceSetting(this, followObs))
+			Theme::SetFollowObs(followObs);
+	});
 	connect(settingsMenu->addAction(Tr("MDS.AudioGridMenu")), &QAction::triggered, this,
 		[this]() { AudioRouting::ShowGrid(this); });
 	settingsMenu->addSeparator();
@@ -1089,7 +1094,7 @@ void StudioWindow::BuildMenus()
 	auto *hintIcon = new QLabel(fullscreenHint);
 	hintIcon->setPixmap(style()->standardIcon(QStyle::SP_MessageBoxInformation).pixmap(14, 14));
 	hintText = new QLabel(Tr("MDS.FullscreenHint"), fullscreenHint);
-	hintText->setStyleSheet("QLabel { color: #8ab4f8; font-style: italic; }");
+	Theme::Style(hintText, "QLabel { color: #8ab4f8; font-style: italic; }");
 	hintLayout->addWidget(hintIcon);
 	hintLayout->addWidget(hintText);
 	fullscreenHint->setAttribute(Qt::WA_TransparentForMouseEvents, true);

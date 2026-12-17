@@ -3,7 +3,9 @@
 New since **1.4.6**. Windows, macOS and Linux · OBS Studio 31.1 or later.
 
 ## New: redesigned interface
-The studio and every plugin window get a new, modern but light look, with the same colors whatever the OBS theme.
+The studio and every plugin window get a new, modern but light look.
+
+- **Colors follow the OBS theme** (Yami, Grey, Acri, Classic, Rachni, Light) and change with it. **Settings → Appearance…** keeps the plugin's own dark colors instead. Other themes (System, custom) use the plugin colors. Preview green, Program red and GO stay the same everywhere.
 
 - **Studio**: column titles **Preview** (green dot) and **Program** (red dot); each tile has icon buttons (full size, lock) and, in Program, the name of the scene on air. Outlines: active Preview tile green, Program tiles red. **Transition** is the main button; quick transitions are pills.
 - **Cues dock**: a big **GO** at the top with **Stop** (fade to black) and **Stop all**, and a status line (running cue and element, or next cue). Each element shows its type, its start, its fades and, for a playing media, its time and a progress bar. Toolbar at the bottom: **+ Cue**, **+ Media**, edit, delete, move up / down.

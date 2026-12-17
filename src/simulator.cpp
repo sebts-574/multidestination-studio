@@ -392,21 +392,21 @@ LayerTile::LayerTile(const std::string &layerId, RoomView *roomView) : QFrame(ro
 	setAttribute(Qt::WA_NativeWindow);
 	setAttribute(Qt::WA_DontCreateNativeAncestors);
 	setObjectName("simLayer");
-	setStyleSheet("#simLayer { background: #111317; border: 1px solid #4a4f5a; }");
+	Theme::Style(this, "#simLayer { background: #111317; border: 1px solid #4a4f5a; }");
 	auto *layout = new QVBoxLayout(this);
 	layout->setContentsMargins(HANDLE, HANDLE, HANDLE, HANDLE);
 	layout->setSpacing(0);
 
 	header = new QWidget(this);
 	header->setFixedHeight(HEADER_H);
-	header->setStyleSheet("background: #262a33; border: none;");
+	Theme::Style(header, "background: #262a33; border: none;");
 	auto *row = new QHBoxLayout(header);
 	row->setContentsMargins(6, 0, 4, 0);
 	row->setSpacing(6);
 	title = new QLabel(header);
-	title->setStyleSheet("color: #e8e9ec; font-weight: 600; border: none;");
+	Theme::Style(title, "color: #e8e9ec; font-weight: 600; border: none;");
 	status = new QLabel(header);
-	status->setStyleSheet("color: #8c92a3; border: none;");
+	Theme::Style(status, "color: #8c92a3; border: none;");
 	row->addWidget(title);
 	row->addStretch(1);
 	row->addWidget(status);
@@ -747,7 +747,8 @@ void LayerTile::paintEvent(QPaintEvent *event)
 	const int active = drag == Drag::Resize ? edges : hover;
 	for (const auto &h : handles) {
 		const bool on = h.e == active;
-		p.fillRect(QRectF(h.x, h.y, s, s), on ? QColor(0xe2, 0x38, 0x2f) : QColor(0x8c, 0x92, 0xa3));
+		p.fillRect(QRectF(h.x, h.y, s, s),
+			   on ? Theme::C(QColor(0xe2, 0x38, 0x2f)) : Theme::C(QColor(0x8c, 0x92, 0xa3)));
 	}
 }
 
@@ -875,10 +876,10 @@ void RoomView::Relayout()
 void RoomView::paintEvent(QPaintEvent *)
 {
 	QPainter p(this);
-	p.fillRect(rect(), QColor(0x1b, 0x1d, 0x22));
+	p.fillRect(rect(), Theme::C(QColor(0x1b, 0x1d, 0x22)));
 	const QRectF area(origin, QSizeF(ROOM_W * scale, ROOM_H * scale));
-	p.fillRect(area, QColor(0x24, 0x27, 0x2e));
-	p.setPen(QColor(0x2e, 0x32, 0x3b));
+	p.fillRect(area, Theme::C(QColor(0x24, 0x27, 0x2e)));
+	p.setPen(Theme::C(QColor(0x2e, 0x32, 0x3b)));
 	for (double gx = 0; gx <= ROOM_W; gx += 120.0)
 		p.drawLine(QPointF(area.left() + gx * scale, area.top()),
 			   QPointF(area.left() + gx * scale, area.bottom()));
@@ -886,7 +887,7 @@ void RoomView::paintEvent(QPaintEvent *)
 		p.drawLine(QPointF(area.left(), area.top() + gy * scale),
 			   QPointF(area.right(), area.top() + gy * scale));
 	if (layers.empty()) {
-		p.setPen(QColor(0x8c, 0x92, 0xa3));
+		p.setPen(Theme::C(QColor(0x8c, 0x92, 0xa3)));
 		p.drawText(area, Qt::AlignCenter | Qt::TextWordWrap, Tr("MDS.SimEmpty"));
 	}
 }
@@ -1097,7 +1098,7 @@ public:
 		row->addSpacing(12);
 		auto *hint = new QLabel(Tr("MDS.SimHint"), bar);
 		hint->setWordWrap(true);
-		hint->setStyleSheet("color: #8c92a3;");
+		Theme::Style(hint, "color: #8c92a3;");
 		row->addWidget(hint, 1);
 		layout->addWidget(bar);
 
