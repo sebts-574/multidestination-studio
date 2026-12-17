@@ -30,7 +30,18 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 /* Une étape de cue : une scène passée à l'antenne après un pré-délai, avec
  * sa transition, puis un post-délai avant l'étape suivante. */
+/* Éléments d'une cue : changement de scène (les cues d'avant la 1.5.0 n'ont
+ * que ceux-là), média (vidéo / son, joué dans l'overlay des destinations)
+ * ou Stop / Fondu (d'un média ou de tous). */
+enum CueStepType { CueStepScene = 0, CueStepMedia = 1, CueStepStop = 2 };
+
 struct CueStep {
+	int type = CueStepScene;
+	/* Média : le média de la cue (CueMedia) ; Stop : le média visé (vide =
+	 * tous les médias). */
+	std::string media;
+	/* Stop : durée du fondu (< 0 : le fondu de sortie de chaque média). */
+	int fadeMs = -1;
 	std::string scene;      /* uuid de la scène commune */
 	int preWaitMs = 0;      /* avant de passer la scène */
 	int postWaitMs = 0;     /* après le début de la transition */
@@ -87,6 +98,11 @@ public:
 	void Stop();
 	/* Bouton « Arrêter la cue » : arrêt avec un fondu au noir. */
 	void StopWithFade();
+	/* « Tout arrêter » : la cue en cours s'arrête et tous les médias
+	 * disparaissent en fondu ; la scène à l'antenne ne change pas. */
+	void StopAll();
+	/* Supprime les médias qui ne sont plus dans aucune cue. */
+	void CollectMedia();
 	bool Running() const { return !runningId.empty(); }
 	const std::string &RunningId() const { return runningId; }
 	int RunningStep() const { return runningStep; }
@@ -111,10 +127,12 @@ signals:
 private:
 	CueEngine();
 	void RunStep();
+	void RunMediaStep(const CueStep &step);
 	void Finish();
 	void Schedule(int ms, std::function<void()> fn);
 	void StartPhase(int phase, int ms);
 	void WatchMedia(obs_source_t *scene);
+	void WatchSource(obs_source_t *source);
 	void OnMediaEnded(int gen);
 	static void MediaEndedSignal(void *param, calldata_t *data);
 	void Tick();

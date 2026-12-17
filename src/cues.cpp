@@ -19,6 +19,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "cues.hpp"
 #include "text.hpp"
 #include "manager.hpp"
+#include "cue-media.hpp"
 
 #include <obs-frontend-api.h>
 #include <plugin-support.h>
@@ -28,6 +29,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QUuid>
 
 #include <algorithm>
+#include <set>
 
 CueEngine &CueEngine::Get()
 {
@@ -60,6 +62,9 @@ CueEngine::CueEngine()
 		const Cue *cue = Find(armedId);
 		OBSSource preview = Manager::Get().PreviewScene();
 		const char *uuid = preview ? obs_source_get_uuid(preview) : nullptr;
+		/* Cue qui commence par un média : l'Aperçu n'est pas le sien. */
+		if (cue && !cue->steps.empty() && cue->steps.front().type != CueStepScene)
+			return;
 		if (!cue || cue->steps.empty() || !uuid || cue->steps.front().scene != uuid)
 			Disarm();
 	});
@@ -83,6 +88,7 @@ CueEngine::CueEngine()
 void CueEngine::SetCues(const std::vector<Cue> &list)
 {
 	cues = list;
+	CollectMedia();
 	if (!armedId.empty() && !Find(armedId))
 		armedId.clear();
 	emit cuesChanged();
@@ -118,7 +124,7 @@ void CueEngine::Arm(const std::string &id)
 	if (!cue)
 		return;
 	armedId = id;
-	if (!cue->steps.empty()) {
+	if (!cue->steps.empty() && cue->steps.front().type == CueStepScene) {
 		OBSSourceAutoRelease first = obs_get_source_by_uuid(cue->steps.front().scene.c_str());
 		if (first) {
 			arming = true;
@@ -184,6 +190,10 @@ void CueEngine::RunStep()
 	const CueStep step = cue->steps[size_t(runningStep)];
 	emit stateChanged();
 	StartPhase(PhasePreWait, step.preWaitMs);
+	if (step.type != CueStepScene) {
+		Schedule(step.preWaitMs, [this, step]() { RunMediaStep(step); });
+		return;
+	}
 	Schedule(step.preWaitMs, [this, step]() {
 		OBSSourceAutoRelease scene = obs_get_source_by_uuid(step.scene.c_str());
 		int busyMs = 0;
@@ -238,6 +248,37 @@ void CueEngine::RunStep()
 		StartPhase(PhasePostWait, wait);
 		Schedule(wait, [this]() { Advance(); });
 	});
+}
+
+/* Élément média (lecture) ou Stop / Fondu, puis la suite comme pour une
+ * scène : sur GO, à la fin du média, ou après le post-délai. */
+void CueEngine::RunMediaStep(const CueStep &step)
+{
+	if (step.type == CueStepMedia) {
+		CueMedia::Play(step.media);
+	} else if (step.media.empty()) {
+		obs_log(LOG_INFO, "cue : fondu de sortie de tous les médias");
+		CueMedia::FadeOutAll(step.fadeMs);
+	} else {
+		CueMedia::FadeOut(step.media, step.fadeMs);
+	}
+	const Cue *current = Find(runningId);
+	const bool nextWaitsGo = current && size_t(runningStep + 1) < current->steps.size() &&
+				 current->steps[size_t(runningStep + 1)].waitGo;
+	if (nextWaitsGo) {
+		StartPhase(PhaseWaitGo, 0);
+		emit stateChanged();
+		return;
+	}
+	if (step.type == CueStepMedia && step.nextOnMediaEnd) {
+		WatchSource(CueMedia::SourceOf(step.media));
+		if (OBSGetStrongRef(media)) {
+			StartPhase(PhaseMedia, 0);
+			return;
+		}
+	}
+	StartPhase(PhasePostWait, step.postWaitMs);
+	Schedule(step.postWaitMs, [this]() { Advance(); });
 }
 
 bool CueEngine::GoNext()
@@ -357,12 +398,24 @@ void CueEngine::WatchMedia(obs_source_t *scene)
 	}
 	if (!search.best)
 		return;
-	media = OBSGetWeakRef(search.best.Get());
-	mediaHeld = search.best;
-	mediaEnded.Connect(obs_source_get_signal_handler(search.best), "media_ended", MediaEndedSignal, this);
-	/* Déjà en lecture (média partagé avec une autre scène) : compte comme
-	 * démarré. */
-	const obs_media_state state = obs_source_media_get_state(search.best);
+	WatchSource(search.best);
+}
+
+void CueEngine::WatchSource(obs_source_t *source)
+{
+	mediaGeneration++;
+	mediaEnded.Disconnect();
+	mediaHeld = nullptr;
+	media = nullptr;
+	mediaStarted = false;
+	if (!source)
+		return;
+	media = OBSGetWeakRef(source);
+	mediaHeld = source;
+	mediaEnded.Connect(obs_source_get_signal_handler(source), "media_ended", MediaEndedSignal, this);
+	/* Déjà en lecture (média partagé avec une autre scène, média de cue
+	 * qui vient de partir) : compte comme démarré. */
+	const obs_media_state state = obs_source_media_get_state(source);
 	mediaStarted = state == OBS_MEDIA_STATE_PLAYING || state == OBS_MEDIA_STATE_BUFFERING;
 }
 
@@ -486,6 +539,28 @@ void CueEngine::StopWithFade()
 	Manager::Get().FadeToBlack();
 }
 
+void CueEngine::StopAll()
+{
+	Stop();
+	obs_log(LOG_INFO, "tout arrêter : cue arrêtée, médias en fondu de sortie");
+	CueMedia::FadeOutAll();
+}
+
+void CueEngine::CollectMedia()
+{
+	std::set<std::string> used;
+	for (const auto &c : cues) {
+		for (const auto &st : c.steps) {
+			if (st.type == CueStepMedia)
+				used.insert(st.media);
+		}
+	}
+	for (const auto &m : CueMedia::All()) {
+		if (!used.count(m.id))
+			CueMedia::Remove(m.id);
+	}
+}
+
 void CueEngine::Stop()
 {
 	generation++;
@@ -512,6 +587,9 @@ void CueEngine::Save(obs_data_t *data) const
 		OBSDataArrayAutoRelease steps = obs_data_array_create();
 		for (const auto &s : c.steps) {
 			OBSDataAutoRelease st = obs_data_create();
+			obs_data_set_int(st, "type", s.type);
+			obs_data_set_string(st, "media", s.media.c_str());
+			obs_data_set_int(st, "fade", s.fadeMs);
 			obs_data_set_string(st, "scene", s.scene.c_str());
 			obs_data_set_int(st, "pre_wait", s.preWaitMs);
 			obs_data_set_int(st, "post_wait", s.postWaitMs);
@@ -525,6 +603,7 @@ void CueEngine::Save(obs_data_t *data) const
 		obs_data_array_push_back(list, item);
 	}
 	obs_data_set_array(data, "cues", list);
+	CueMedia::Save(data);
 }
 
 void CueEngine::Load(obs_data_t *data)
@@ -532,6 +611,7 @@ void CueEngine::Load(obs_data_t *data)
 	Stop();
 	cues.clear();
 	armedId.clear();
+	CueMedia::Load(data);
 	OBSDataArrayAutoRelease list = obs_data_get_array(data, "cues");
 	for (size_t i = 0; i < obs_data_array_count(list); i++) {
 		OBSDataAutoRelease item = obs_data_array_item(list, i);
@@ -544,6 +624,12 @@ void CueEngine::Load(obs_data_t *data)
 		for (size_t k = 0; k < obs_data_array_count(steps); k++) {
 			OBSDataAutoRelease st = obs_data_array_item(steps, k);
 			CueStep s;
+			/* Shows d'avant la 1.5.0 : pas de type, ce sont des
+			 * changements de scène. */
+			s.type = int(obs_data_get_int(st, "type"));
+			s.media = obs_data_get_string(st, "media");
+			obs_data_set_default_int(st, "fade", -1);
+			s.fadeMs = int(obs_data_get_int(st, "fade"));
 			s.scene = obs_data_get_string(st, "scene");
 			s.preWaitMs = int(obs_data_get_int(st, "pre_wait"));
 			s.postWaitMs = int(obs_data_get_int(st, "post_wait"));
@@ -562,6 +648,7 @@ void CueEngine::Load(obs_data_t *data)
 void CueEngine::Reset()
 {
 	Stop();
+	CueMedia::Reset();
 	cues.clear();
 	armedId.clear();
 	emit cuesChanged();

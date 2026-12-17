@@ -60,8 +60,13 @@ public:
 	void SetLinkedScene(obs_source_t *scene);
 	OBSSource LinkedScene() const;
 	/* Scène qu'on édite : la scène liée (Aperçu) ou la copie à l'antenne
-	 * (Programme). */
+	 * (Programme) ; pendant le réglage d'un média de cue, la scène d'édition
+	 * de l'overlay (Aperçu). */
 	OBSSource EditScene() const;
+	/* Aperçu : scène d'édition de l'overlay des cues, dessinée par-dessus
+	 * la scène (nullptr : pas de réglage en cours). */
+	void SetOverlayEdit(obs_source_t *scene);
+	bool OverlayEditing() const;
 
 	void SetEditable(bool value);
 	void SetActive(bool active);
@@ -135,6 +140,7 @@ private:
 
 	mutable std::mutex mutex;
 	OBSWeakSource linkedScene;
+	OBSWeakSource overlayEdit;
 	std::atomic<int64_t> selectedId{-1};
 	std::atomic<bool> editable{false};
 	std::atomic<bool> active{false};

@@ -26,6 +26,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 class OrganizerTree;
 class QTreeWidgetItem;
+#include <QStringList>
 
 /* Dock « Cues » (fonction optionnelle) : listes de scènes passées à
  * l'antenne l'une après l'autre, avec pré-délai, post-délai et transition
@@ -47,7 +48,11 @@ private:
 	void RemoveSelected();
 	void MoveCue(int delta);
 	void MoveRows(QTreeWidgetItem *target, int position);
+	void AddFiles(QTreeWidgetItem *target, const QStringList &files);
+	void UpdateMediaEdit();
 	std::string CurrentCueId() const;
+	/* Média de la ligne sélectionnée (élément média), sinon vide. */
+	std::string CurrentMediaId() const;
 
 	OrganizerTree *tree = nullptr;
 	bool refreshing = false;

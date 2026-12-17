@@ -104,7 +104,8 @@ void Manager::AdoptOrphanCanvases()
 			[](void *param, obs_source_t *scene) {
 				OBSDataAutoRelease priv = obs_source_get_private_settings(scene);
 				const char *link = obs_data_get_string(priv, Destination::LINK_KEY);
-				if ((link && *link) || obs_data_get_bool(priv, Destination::LIVE_KEY)) {
+				if ((link && *link) || obs_data_get_bool(priv, Destination::LIVE_KEY) ||
+				    obs_data_get_bool(priv, Destination::OVERLAY_KEY)) {
 					*static_cast<bool *>(param) = true;
 					return false;
 				}

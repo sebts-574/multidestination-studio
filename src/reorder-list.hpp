@@ -29,6 +29,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QPainter>
 #include <QPersistentModelIndex>
 #include <QStyledItemDelegate>
+#include <QStringList>
+#include <QUrl>
+#include <QMimeData>
 #include <QItemSelectionModel>
 #include <QCursor>
 #include <QTimer>
@@ -189,6 +192,9 @@ public:
 	/* target : ligne visée (nullptr = zone vide) ; position :
 	 * QAbstractItemView::DropIndicatorPosition. */
 	std::function<void(QTreeWidgetItem *target, int position)> onMove;
+	/* Fichiers déposés depuis l'explorateur / le Finder (target : ligne
+	 * visée, nullptr = zone vide). */
+	std::function<void(QTreeWidgetItem *target, const QStringList &files)> onFilesDropped;
 
 protected:
 	/* Sélection et survol : un seul bloc arrondi sur toute la ligne (retrait
@@ -334,8 +340,49 @@ protected:
 		});
 	}
 
+	/* Fichiers déposés depuis l'extérieur (onFilesDropped). */
+	bool AcceptsFiles(const QDropEvent *event) const
+	{
+		return onFilesDropped && event->source() == nullptr && event->mimeData() &&
+		       event->mimeData()->hasUrls();
+	}
+
+	void dragEnterEvent(QDragEnterEvent *event) override
+	{
+		if (AcceptsFiles(event)) {
+			event->acceptProposedAction();
+			return;
+		}
+		QTreeWidget::dragEnterEvent(event);
+	}
+
+	void dragMoveEvent(QDragMoveEvent *event) override
+	{
+		if (AcceptsFiles(event)) {
+			if (QTreeWidgetItem *item = itemAt(event->position().toPoint()))
+				setCurrentItem(item);
+			event->acceptProposedAction();
+			return;
+		}
+		QTreeWidget::dragMoveEvent(event);
+	}
+
 	void dropEvent(QDropEvent *event) override
 	{
+		if (AcceptsFiles(event)) {
+			QStringList files;
+			for (const QUrl &url : event->mimeData()->urls()) {
+				if (url.isLocalFile())
+					files << url.toLocalFile();
+			}
+			const QPersistentModelIndex index(indexAt(event->position().toPoint()));
+			event->acceptProposedAction();
+			if (!files.isEmpty())
+				QTimer::singleShot(0, this, [this, files, index]() {
+					onFilesDropped(index.isValid() ? itemFromIndex(index) : nullptr, files);
+				});
+			return;
+		}
 		if (event->source() != this) {
 			QTreeWidget::dropEvent(event);
 			return;

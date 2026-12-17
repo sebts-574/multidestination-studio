@@ -26,6 +26,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "audio-routing.hpp"
 #include "scene-ref-source.hpp"
 #include "audio-cover.hpp"
+#include "cue-media.hpp"
 #include "manager.hpp"
 #include "media-controls.hpp"
 #include "projector-window.hpp"
@@ -350,13 +351,24 @@ void StudioWindow::BuildCentral()
 		auto update = [title]() {
 			const CueEngine &engine = CueEngine::Get();
 			const Cue *armed = engine.Find(engine.ArmedId());
-			title->setText(armed && Manager::Get().CuesEnabled()
-					       ? Tr("MDS.PreviewCue").arg(QString::fromStdString(armed->name))
-					       : Tr("MDS.Preview"));
+			CueMedia::Info editing;
+			if (CueMedia::Get(CueMedia::Editing(), editing))
+				title->setText(Tr("MDS.PreviewMediaEdit").arg(QString::fromStdString(editing.name)));
+			else
+				title->setText(armed && Manager::Get().CuesEnabled()
+						       ? Tr("MDS.PreviewCue").arg(QString::fromStdString(armed->name))
+						       : Tr("MDS.Preview"));
 		};
 		connect(&CueEngine::Get(), &CueEngine::stateChanged, title, update);
+		connect(CueMedia::Signals(), &CueMedia::Notifier::editingChanged, title, update);
 		connect(&Manager::Get(), &Manager::settingsChanged, title, update);
 	}
+
+	/* Réglage d'un média de cue : les Aperçus montrent l'overlay. */
+	connect(CueMedia::Signals(), &CueMedia::Notifier::editingChanged, this, [this]() {
+		for (TileWidget *t : pvwGrid->Tiles())
+			t->SetOverlayEdit(CueMedia::EditScene(t->Dest()));
+	});
 
 	/* Boutons entre Aperçu et Programme, comme le mode Studio d'OBS. */
 	/* « Modifier le PGM » bien au-dessus de Transition / Cut, pour ne pas
@@ -1451,6 +1463,7 @@ void StudioWindow::UpdateGrids(bool force)
 		ConnectTile(t);
 	for (size_t i = 0; i < covered.size(); i++) {
 		pvwGrid->Tiles()[i]->SetLinkedScene(linked[i]);
+		pvwGrid->Tiles()[i]->SetOverlayEdit(CueMedia::EditScene(covered[i]));
 		pvwGrid->Tiles()[i]->SetFocused(focusDest != nullptr);
 		pgmGrid->Tiles()[i]->SetFocused(focusDest != nullptr);
 		pgmGrid->Tiles()[i]->SetEditable(modifyProgram);
@@ -1471,7 +1484,9 @@ void StudioWindow::ConnectTile(TileWidget *tile)
 {
 	connect(tile, &TileWidget::activated, this, [this](TileWidget *t) { SetActiveTile(t); });
 	connect(tile, &TileWidget::selectionChanged, this, [this](TileWidget *t, qint64 id) {
-		if (t != ActiveTile())
+		/* Réglage d'un média de cue : la liste des sources n'est pas
+		 * concernée. */
+		if (t != ActiveTile() || t->OverlayEditing())
 			return;
 		const QSignalBlocker blocker(sourceList);
 		QTreeWidgetItem *found = nullptr;
@@ -1502,14 +1517,18 @@ void StudioWindow::ConnectTile(TileWidget *tile)
 		UpdateMediaControls();
 	});
 	connect(tile, &TileWidget::itemsChanged, this, [this](TileWidget *t) {
+		if (t->OverlayEditing())
+			return;
 		if (t->IsProgram())
 			t->Dest()->KeepLiveEdits();
 		if (t == ActiveTile())
 			RefreshSources();
 	});
 	connect(tile, &TileWidget::focusRequested, this, [this](TileWidget *t) { ToggleFocus(t->Dest()); });
-	connect(tile, &TileWidget::contextMenuRequested, this,
-		[this](TileWidget *, const QPoint &pos) { ShowItemMenu(pos); });
+	connect(tile, &TileWidget::contextMenuRequested, this, [this](TileWidget *t, const QPoint &pos) {
+		if (!t->OverlayEditing())
+			ShowItemMenu(pos);
+	});
 }
 
 void StudioWindow::SetActiveTile(TileWidget *tile)

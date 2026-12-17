@@ -18,6 +18,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #include "cues-dock.hpp"
 #include "cues.hpp"
+#include "cue-media.hpp"
+#include "destination.hpp"
+#include "tile-grid.hpp"
 #include "dialogs.hpp"
 #include "dock-style.hpp"
 #include "manager.hpp"
@@ -32,6 +35,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -47,12 +52,22 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <map>
 #include <set>
 
 namespace {
 
 constexpr int ROW_CUE = 1;
 constexpr int ROW_STEP = 2;
+/* Lignes des éléments : type et média (UserRole + 2 / + 3). */
+constexpr int ROLE_STEP_TYPE = Qt::UserRole + 2;
+constexpr int ROLE_MEDIA = Qt::UserRole + 3;
+
+QString MediaName(const std::string &id)
+{
+	CueMedia::Info info;
+	return CueMedia::Get(id, info) ? QString::fromStdString(info.name) : Tr("MDS.CueMissingMedia");
+}
 
 QString SceneNameOf(const std::string &uuid)
 {
@@ -81,6 +96,41 @@ QString Seconds(int ms)
 
 QString StepText(size_t index, const CueStep &step)
 {
+	const QString go = index > 0 && step.waitGo ? QString("[GO] ") : QString();
+	if (step.type == CueStepMedia) {
+		CueMedia::Info info;
+		const bool ok = CueMedia::Get(step.media, info);
+		const QString after =
+			step.nextOnMediaEnd
+				? Tr("MDS.CueMediaEndShort")
+				: QString("%1 %2").arg(Tr("MDS.CuePostWaitShort")).arg(Seconds(step.postWaitMs));
+		return QString("%1. %2%3 %4   ·   %5 %6 · %7 %8 / %9 · %10")
+			.arg(index + 1)
+			.arg(go)
+			.arg(ok && info.audioOnly ? Tr("MDS.CueAudioTag") : Tr("MDS.CueVideoTag"))
+			.arg(MediaName(step.media))
+			.arg(Tr("MDS.CuePreWaitShort"))
+			.arg(Seconds(step.preWaitMs))
+			.arg(Tr("MDS.CueFadeShort"))
+			.arg(Seconds(ok ? info.fadeInMs : 0))
+			.arg(Seconds(ok ? info.fadeOutMs : 0))
+			.arg(after);
+	}
+	if (step.type == CueStepStop) {
+		const QString target = step.media.empty() ? Tr("MDS.CueAllMedia") : MediaName(step.media);
+		const QString fade = step.fadeMs < 0 ? Tr("MDS.CueFadeOwn") : Seconds(step.fadeMs);
+		return QString("%1. %2%3 %4   ·   %5 %6 · %7 %8 · %9 %10")
+			.arg(index + 1)
+			.arg(go)
+			.arg(Tr("MDS.CueStopTag"))
+			.arg(target)
+			.arg(Tr("MDS.CuePreWaitShort"))
+			.arg(Seconds(step.preWaitMs))
+			.arg(Tr("MDS.CueFadeShort"))
+			.arg(fade)
+			.arg(Tr("MDS.CuePostWaitShort"))
+			.arg(Seconds(step.postWaitMs));
+	}
 	const QString after = step.nextOnMediaEnd
 				      ? Tr("MDS.CueMediaEndShort")
 				      : QString("%1 %2").arg(Tr("MDS.CuePostWaitShort")).arg(Seconds(step.postWaitMs));
@@ -181,7 +231,7 @@ public:
 
 		table = new QTableWidget(0, COL_COUNT, this);
 		DockStyle::NoFocusFrame(table);
-		table->setHorizontalHeaderLabels({Tr("MDS.CueScene"), Tr("MDS.CueStart"), Tr("MDS.CuePreWait"),
+		table->setHorizontalHeaderLabels({Tr("MDS.CueElement"), Tr("MDS.CueStart"), Tr("MDS.CuePreWait"),
 						  Tr("MDS.CueTransition"), Tr("MDS.CueDuration"), Tr("MDS.CueMediaEnd"),
 						  Tr("MDS.CuePostWait")});
 		table->horizontalHeader()->setSectionResizeMode(COL_SCENE, QHeaderView::Stretch);
@@ -194,10 +244,14 @@ public:
 
 		auto *rowButtons = new QHBoxLayout();
 		auto *add = new QPushButton(Tr("MDS.CueAddScene"), this);
+		auto *addMedia = new QPushButton(Tr("MDS.CueAddMedia"), this);
+		auto *addStop = new QPushButton(Tr("MDS.CueAddStop"), this);
 		auto *remove = new QPushButton(Tr("MDS.CueRemoveScene"), this);
 		auto *up = new QPushButton(Tr("MDS.MoveUp"), this);
 		auto *down = new QPushButton(Tr("MDS.MoveDown"), this);
 		rowButtons->addWidget(add);
+		rowButtons->addWidget(addMedia);
+		rowButtons->addWidget(addStop);
 		rowButtons->addWidget(remove);
 		rowButtons->addStretch(1);
 		rowButtons->addWidget(up);
@@ -209,6 +263,32 @@ public:
 			auto scenes = Manager::MainScenes();
 			if (!scenes.empty())
 				step.scene = obs_source_get_uuid(scenes.front());
+			steps.push_back(step);
+			Populate(steps);
+			table->selectRow(int(steps.size()) - 1);
+		});
+		connect(addMedia, &QPushButton::clicked, this, [this]() {
+			const QStringList files = QFileDialog::getOpenFileNames(this, Tr("MDS.CueAddMedia"), QString(),
+										Tr("MDS.CueMediaFilter"));
+			if (files.isEmpty())
+				return;
+			auto steps = Collect();
+			for (const QString &file : files) {
+				const std::string id = CueMedia::Create(file.toStdString());
+				if (id.empty())
+					continue;
+				CueStep step;
+				step.type = CueStepMedia;
+				step.media = id;
+				steps.push_back(step);
+			}
+			Populate(steps);
+			table->selectRow(int(steps.size()) - 1);
+		});
+		connect(addStop, &QPushButton::clicked, this, [this]() {
+			auto steps = Collect();
+			CueStep step;
+			step.type = CueStepStop;
 			steps.push_back(step);
 			Populate(steps);
 			table->selectRow(int(steps.size()) - 1);
@@ -254,36 +334,84 @@ public:
 		std::vector<CueStep> steps;
 		for (int r = 0; r < table->rowCount(); r++) {
 			CueStep s;
-			auto *scene = static_cast<QComboBox *>(table->cellWidget(r, COL_SCENE));
+			QWidget *first = table->cellWidget(r, COL_SCENE);
+			s.type = first->property("mdsType").toInt();
 			auto *pre = static_cast<QDoubleSpinBox *>(table->cellWidget(r, COL_PRE));
-			auto *tr = static_cast<QComboBox *>(table->cellWidget(r, COL_TRANSITION));
-			auto *dur = static_cast<QSpinBox *>(table->cellWidget(r, COL_DURATION));
 			auto *post = static_cast<QDoubleSpinBox *>(table->cellWidget(r, COL_POST));
 			auto *media = table->cellWidget(r, COL_MEDIA)->findChild<QCheckBox *>();
-			s.scene = scene->currentData().toString().toStdString();
 			s.preWaitMs = int(pre->value() * 1000.0 + 0.5);
-			s.transition = tr->currentData().toString().toStdString();
-			s.durationMs = dur->isEnabled() ? dur->value() : 0;
-			s.nextOnMediaEnd = media && media->isChecked();
 			s.postWaitMs = int(post->value() * 1000.0 + 0.5);
+			s.nextOnMediaEnd = media && media->isEnabled() && media->isChecked();
 			auto *start = static_cast<QComboBox *>(table->cellWidget(r, COL_START));
 			s.waitGo = r > 0 && start && start->currentData().toString() == "go";
+			if (s.type == CueStepMedia) {
+				s.media = first->property("mdsMedia").toString().toStdString();
+			} else if (s.type == CueStepStop) {
+				s.media = static_cast<QComboBox *>(first)->currentData().toString().toStdString();
+				auto *fade = table->cellWidget(r, COL_TRANSITION)->findChild<QSpinBox *>();
+				s.fadeMs = fade ? fade->value() : -1;
+			} else {
+				auto *scene = static_cast<QComboBox *>(first);
+				auto *tr = static_cast<QComboBox *>(table->cellWidget(r, COL_TRANSITION));
+				auto *dur = static_cast<QSpinBox *>(table->cellWidget(r, COL_DURATION));
+				s.scene = scene->currentData().toString().toStdString();
+				s.transition = tr->currentData().toString().toStdString();
+				s.durationMs = dur->isEnabled() ? dur->value() : 0;
+			}
 			steps.push_back(s);
 		}
 		return steps;
 	}
 
+	/* Fondus d'entrée / sortie des médias (réglages des médias). */
+	void ApplyMediaFades() const
+	{
+		for (int r = 0; r < table->rowCount(); r++) {
+			QWidget *first = table->cellWidget(r, COL_SCENE);
+			if (first->property("mdsType").toInt() != CueStepMedia)
+				continue;
+			QWidget *cell = table->cellWidget(r, COL_TRANSITION);
+			auto *in = cell->findChild<QSpinBox *>("fadeIn");
+			auto *out = cell->findChild<QSpinBox *>("fadeOut");
+			if (in && out)
+				CueMedia::SetFades(first->property("mdsMedia").toString().toStdString(), in->value(),
+						   out->value());
+		}
+	}
+
 private:
+	static QSpinBox *MsSpin(int ms, int min, QWidget *parent)
+	{
+		auto *spin = new QSpinBox(parent);
+		spin->setRange(min, 20000);
+		spin->setSingleStep(100);
+		spin->setSuffix(" ms");
+		spin->setValue(ms);
+		return spin;
+	}
+
 	void Populate(const std::vector<CueStep> &steps)
 	{
+		/* Fondus des médias déjà réglés dans cette fenêtre. */
+		std::map<std::string, std::pair<int, int>> fades;
+		for (int r = 0; r < table->rowCount(); r++) {
+			QWidget *first = table->cellWidget(r, COL_SCENE);
+			if (!first || first->property("mdsType").toInt() != CueStepMedia)
+				continue;
+			QWidget *cell = table->cellWidget(r, COL_TRANSITION);
+			auto *in = cell->findChild<QSpinBox *>("fadeIn");
+			auto *out = cell->findChild<QSpinBox *>("fadeOut");
+			if (in && out)
+				fades[first->property("mdsMedia").toString().toStdString()] = {in->value(),
+											       out->value()};
+		}
 		table->setRowCount(0);
 		table->setRowCount(int(steps.size()));
 		for (size_t i = 0; i < steps.size(); i++) {
 			const CueStep &s = steps[i];
 			const int r = int(i);
-			table->setCellWidget(r, COL_SCENE, SceneCombo(s.scene, table));
-			/* Départ : à la suite de la scène précédente, ou sur GO (barre
-			 * espace). La première scène part avec la cue. */
+			/* Départ : à la suite de l'élément précédent, ou sur GO (barre
+			 * espace). Le premier part avec la cue. */
 			auto *start = new QComboBox(table);
 			if (i == 0) {
 				start->addItem(Tr("MDS.CueStartLaunch"), QString("auto"));
@@ -296,6 +424,87 @@ private:
 			start->setToolTip(Tr("MDS.CueStartTip"));
 			table->setCellWidget(r, COL_START, start);
 			table->setCellWidget(r, COL_PRE, SecondsSpin(s.preWaitMs, table));
+
+			/* Fin du média -> élément suivant (remplace le post-délai). */
+			auto *mediaCell = new QWidget(table);
+			auto *mediaLayout = new QHBoxLayout(mediaCell);
+			mediaLayout->setContentsMargins(0, 0, 0, 0);
+			auto *media = new QCheckBox(mediaCell);
+			media->setChecked(s.nextOnMediaEnd);
+			media->setToolTip(Tr("MDS.CueMediaEndTip"));
+			mediaLayout->addWidget(media, 0, Qt::AlignCenter);
+			table->setCellWidget(r, COL_MEDIA, mediaCell);
+			QDoubleSpinBox *post = SecondsSpin(s.postWaitMs, table);
+			post->setEnabled(!s.nextOnMediaEnd);
+			connect(media, &QCheckBox::toggled, post, [post](bool on) { post->setEnabled(!on); });
+			table->setCellWidget(r, COL_POST, post);
+
+			if (s.type == CueStepMedia) {
+				CueMedia::Info info;
+				CueMedia::Get(s.media, info);
+				auto *label = new QLabel(QString("%1 %2")
+								 .arg(info.audioOnly ? Tr("MDS.CueAudioTag")
+										     : Tr("MDS.CueVideoTag"))
+								 .arg(MediaName(s.media)),
+							 table);
+				label->setProperty("mdsType", CueStepMedia);
+				label->setProperty("mdsMedia", QString::fromStdString(s.media));
+				label->setContentsMargins(6, 0, 6, 0);
+				table->setCellWidget(r, COL_SCENE, label);
+				int fadeIn = info.fadeInMs;
+				int fadeOut = info.fadeOutMs;
+				if (auto f = fades.find(s.media); f != fades.end()) {
+					fadeIn = f->second.first;
+					fadeOut = f->second.second;
+				}
+				auto *cell = new QWidget(table);
+				auto *h = new QHBoxLayout(cell);
+				h->setContentsMargins(0, 0, 0, 0);
+				QSpinBox *in = MsSpin(fadeIn, 0, cell);
+				in->setObjectName("fadeIn");
+				in->setPrefix(Tr("MDS.CueFadeInPrefix"));
+				in->setToolTip(Tr("MDS.CueFadeInTip"));
+				QSpinBox *out = MsSpin(fadeOut, 0, cell);
+				out->setObjectName("fadeOut");
+				out->setPrefix(Tr("MDS.CueFadeOutPrefix"));
+				out->setToolTip(Tr("MDS.CueFadeOutTip"));
+				h->addWidget(in);
+				h->addWidget(out);
+				table->setCellWidget(r, COL_TRANSITION, cell);
+				auto *none = new QWidget(table);
+				table->setCellWidget(r, COL_DURATION, none);
+				continue;
+			}
+			if (s.type == CueStepStop) {
+				auto *target = new QComboBox(table);
+				target->setProperty("mdsType", CueStepStop);
+				target->addItem(Tr("MDS.CueAllMedia"), QString());
+				for (const auto &m : CueMedia::All())
+					target->addItem(QString::fromStdString(m.name), QString::fromStdString(m.id));
+				const int ti = target->findData(QString::fromStdString(s.media));
+				target->setCurrentIndex(ti >= 0 ? ti : 0);
+				target->setToolTip(Tr("MDS.CueStopTargetTip"));
+				table->setCellWidget(r, COL_SCENE, target);
+				auto *cell = new QWidget(table);
+				auto *h = new QHBoxLayout(cell);
+				h->setContentsMargins(0, 0, 0, 0);
+				QSpinBox *fade = MsSpin(s.fadeMs, -1, cell);
+				fade->setSpecialValueText(Tr("MDS.CueFadeOwn"));
+				fade->setPrefix(Tr("MDS.CueFadeOutPrefix"));
+				fade->setToolTip(Tr("MDS.CueStopFadeTip"));
+				h->addWidget(fade);
+				table->setCellWidget(r, COL_TRANSITION, cell);
+				table->setCellWidget(r, COL_DURATION, new QWidget(table));
+				/* Pas de média à attendre. */
+				media->setChecked(false);
+				media->setEnabled(false);
+				post->setEnabled(true);
+				continue;
+			}
+
+			QComboBox *scene = SceneCombo(s.scene, table);
+			scene->setProperty("mdsType", CueStepScene);
+			table->setCellWidget(r, COL_SCENE, scene);
 			QComboBox *tr = TransitionCombo(s.transition, table);
 			table->setCellWidget(r, COL_TRANSITION, tr);
 			auto *dur = new QSpinBox(table);
@@ -317,20 +526,6 @@ private:
 				dur->setEnabled(false);
 				dur->setToolTip(Tr("MDS.CueFirstTransitionTip"));
 			}
-
-			/* Fin du média -> scène suivante (remplace le post-délai). */
-			auto *mediaCell = new QWidget(table);
-			auto *mediaLayout = new QHBoxLayout(mediaCell);
-			mediaLayout->setContentsMargins(0, 0, 0, 0);
-			auto *media = new QCheckBox(mediaCell);
-			media->setChecked(s.nextOnMediaEnd);
-			media->setToolTip(Tr("MDS.CueMediaEndTip"));
-			mediaLayout->addWidget(media, 0, Qt::AlignCenter);
-			table->setCellWidget(r, COL_MEDIA, mediaCell);
-			QDoubleSpinBox *post = SecondsSpin(s.postWaitMs, table);
-			post->setEnabled(!s.nextOnMediaEnd);
-			connect(media, &QCheckBox::toggled, post, [post](bool on) { post->setEnabled(!on); });
-			table->setCellWidget(r, COL_POST, post);
 		}
 		table->resizeColumnToContents(COL_START);
 		table->resizeColumnToContents(COL_PRE);
@@ -346,12 +541,16 @@ private:
 bool EditCueDialog(QWidget *parent, Cue &cue)
 {
 	CueEditor editor(parent, cue);
-	if (editor.exec() != QDialog::Accepted)
+	if (editor.exec() != QDialog::Accepted) {
+		/* Médias ajoutés puis abandonnés. */
+		CueEngine::Get().CollectMedia();
 		return false;
+	}
 	const QString n = editor.Name();
 	if (!n.isEmpty())
 		cue.name = n.toStdString();
 	cue.steps = editor.Collect();
+	editor.ApplyMediaFades();
 	return true;
 }
 
@@ -374,12 +573,17 @@ CuesPanel::CuesPanel(QWidget *parent) : QWidget(parent)
 	tree->onMove = [this](QTreeWidgetItem *target, int position) {
 		MoveRows(target, position);
 	};
+	/* Fichiers déposés : médias ajoutés à la cue visée (ou nouvelle cue). */
+	tree->onFilesDropped = [this](QTreeWidgetItem *target, const QStringList &files) {
+		AddFiles(target, files);
+	};
 
 	CueEngine &engine = CueEngine::Get();
 	/* Cliquer sur une cue l'arme : sa première scène passe en Aperçu. */
 	connect(tree, &QTreeWidget::itemSelectionChanged, this, [this]() {
 		if (refreshing)
 			return;
+		UpdateMediaEdit();
 		QTreeWidgetItem *row = tree->currentItem();
 		if (!row || !row->isSelected() || !Manager::Get().CuesEnabled())
 			return;
@@ -396,11 +600,48 @@ CuesPanel::CuesPanel(QWidget *parent) : QWidget(parent)
 		if (!id.empty() && id != CueEngine::Get().ArmedId())
 			CueEngine::Get().Arm(id);
 	});
-	connect(tree, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem *) { EditCue(CurrentCueId()); });
+	/* Double-clic : propriétés d'un média, sinon la fenêtre de la cue. */
+	connect(tree, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem *) {
+		const std::string mediaId = CurrentMediaId();
+		if (OBSSource src = mediaId.empty() ? OBSSource() : CueMedia::SourceOf(mediaId)) {
+			if (TileWidget::openProperties)
+				TileWidget::openProperties(src);
+			else
+				obs_frontend_open_source_properties(src);
+			return;
+		}
+		EditCue(CurrentCueId());
+	});
 	connect(tree, &QTreeWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
 		QMenu menu(this);
 		connect(menu.addAction(Tr("MDS.CueNew")), &QAction::triggered, this, &CuesPanel::NewCue);
 		const std::string id = CurrentCueId();
+		const std::string mediaId = CurrentMediaId();
+		if (OBSSource src = mediaId.empty() ? OBSSource() : CueMedia::SourceOf(mediaId)) {
+			OBSWeakSource weak = OBSGetWeakRef(src);
+			connect(menu.addAction(Tr("MDS.Properties")), &QAction::triggered, this, [weak]() {
+				if (OBSSource s = OBSGetStrongRef(weak)) {
+					if (TileWidget::openProperties)
+						TileWidget::openProperties(s);
+					else
+						obs_frontend_open_source_properties(s);
+				}
+			});
+			CueMedia::Info info;
+			if (CueMedia::Get(mediaId, info) && !info.audioOnly) {
+				QMenu *where = menu.addMenu(Tr("MDS.CueShowIn"));
+				for (Destination *d : Manager::Get().Destinations()) {
+					if (!d->Attached() || (d->IsMain() && d->Disabled()))
+						continue;
+					QAction *a = where->addAction(QString::fromStdString(d->Name()));
+					a->setCheckable(true);
+					a->setChecked(CueMedia::Shown(mediaId, d));
+					connect(a, &QAction::toggled, this,
+						[mediaId, d](bool on) { CueMedia::SetShown(mediaId, d, on); });
+				}
+			}
+			menu.addSeparator();
+		}
 		if (!id.empty()) {
 			connect(menu.addAction(Tr("MDS.CueEdit")), &QAction::triggered, this,
 				[this, id]() { EditCue(id); });
@@ -415,12 +656,18 @@ CuesPanel::CuesPanel(QWidget *parent) : QWidget(parent)
 			connect(menu.addAction(Tr("MDS.CueStop")), &QAction::triggered, this,
 				[]() { CueEngine::Get().StopWithFade(); });
 		}
+		if (CueEngine::Get().Running() || CueMedia::AnyPlaying()) {
+			connect(menu.addAction(Tr("MDS.CueStopAll")), &QAction::triggered, this,
+				[]() { CueEngine::Get().StopAll(); });
+		}
 		menu.exec(tree->viewport()->mapToGlobal(pos));
 	});
 	connect(&engine, &CueEngine::cuesChanged, this, &CuesPanel::Refresh);
 	connect(&engine, &CueEngine::stateChanged, this, &CuesPanel::UpdateState);
 	connect(&engine, &CueEngine::progressChanged, this, &CuesPanel::UpdateState);
 	connect(&Manager::Get(), &Manager::scenesChanged, this, &CuesPanel::Refresh);
+	connect(CueMedia::Signals(), &CueMedia::Notifier::changed, this, &CuesPanel::UpdateState);
+	connect(CueMedia::Signals(), &CueMedia::Notifier::stateChanged, this, &CuesPanel::UpdateState);
 
 	QStyle *st = style();
 	QToolBar *bar = DockStyle::Toolbar(this);
@@ -442,6 +689,8 @@ CuesPanel::CuesPanel(QWidget *parent) : QWidget(parent)
 			     });
 	DockStyle::AddAction(bar, "icon-media-stop", st->standardIcon(QStyle::SP_MediaStop), Tr("MDS.CueStop"),
 			     []() { CueEngine::Get().StopWithFade(); });
+	DockStyle::AddAction(bar, "icon-media-stop-all", st->standardIcon(QStyle::SP_BrowserStop), Tr("MDS.CueStopAll"),
+			     []() { CueEngine::Get().StopAll(); });
 	bar->addSeparator();
 	DockStyle::AddAction(bar, "icon-up", st->standardIcon(QStyle::SP_ArrowUp), Tr("MDS.MoveUp"),
 			     [this]() { MoveCue(-1); });
@@ -451,6 +700,70 @@ CuesPanel::CuesPanel(QWidget *parent) : QWidget(parent)
 	layout->addWidget(tree, 1);
 	layout->addWidget(bar);
 	Refresh();
+}
+
+std::string CuesPanel::CurrentMediaId() const
+{
+	QTreeWidgetItem *row = tree->currentItem();
+	if (!row || !row->parent() || row->data(0, ROLE_STEP_TYPE).toInt() != CueStepMedia)
+		return {};
+	return row->data(0, ROLE_MEDIA).toString().toStdString();
+}
+
+/* Élément média (vidéo) sélectionné : réglage de sa position dans les
+ * Aperçus ; sinon, fin du réglage. */
+void CuesPanel::UpdateMediaEdit()
+{
+	QTreeWidgetItem *row = tree->currentItem();
+	const std::string mediaId = row && row->isSelected() ? CurrentMediaId() : std::string();
+	if (mediaId.empty())
+		CueMedia::EndEdit();
+	else
+		CueMedia::BeginEdit(mediaId);
+}
+
+void CuesPanel::AddFiles(QTreeWidgetItem *target, const QStringList &files)
+{
+	std::vector<CueStep> added;
+	for (const QString &file : files) {
+		const std::string id = CueMedia::Create(file.toStdString());
+		if (id.empty())
+			continue;
+		CueStep step;
+		step.type = CueStepMedia;
+		step.media = id;
+		added.push_back(step);
+	}
+	if (added.empty())
+		return;
+	auto cues = CueEngine::Get().Cues();
+	std::string cueId;
+	if (target) {
+		QTreeWidgetItem *top = target->parent() ? target->parent() : target;
+		cueId = top->data(0, Qt::UserRole).toString().toStdString();
+	}
+	bool found = false;
+	for (auto &c : cues) {
+		if (c.id != cueId)
+			continue;
+		c.steps.insert(c.steps.end(), added.begin(), added.end());
+		found = true;
+	}
+	if (!found) {
+		/* Zone vide : une nouvelle cue, au nom du premier fichier. */
+		Cue cue;
+		cue.id = CueEngine::NewId();
+		cue.name = QFileInfo(files.front()).completeBaseName().toStdString();
+		cue.steps = added;
+		cueId = cue.id;
+		cues.push_back(cue);
+	}
+	CueEngine::Get().SetCues(cues);
+	/* La cue s'ouvre pour montrer ses nouveaux éléments. */
+	for (int i = 0; i < tree->topLevelItemCount(); i++) {
+		if (tree->topLevelItem(i)->data(0, Qt::UserRole).toString().toStdString() == cueId)
+			tree->topLevelItem(i)->setExpanded(true);
+	}
 }
 
 std::string CuesPanel::CurrentCueId() const
@@ -466,6 +779,10 @@ std::string CuesPanel::CurrentCueId() const
 void CuesPanel::Refresh()
 {
 	const std::string current = CurrentCueId();
+	/* Élément sélectionné (média en cours de réglage, par exemple). */
+	int currentStep = -1;
+	if (QTreeWidgetItem *row = tree->currentItem(); row && row->parent() && row->isSelected())
+		currentStep = row->parent()->indexOfChild(row);
 	std::set<std::string> expanded;
 	for (int i = 0; i < tree->topLevelItemCount(); i++) {
 		if (tree->topLevelItem(i)->isExpanded())
@@ -487,15 +804,22 @@ void CuesPanel::Refresh()
 			child->setText(0, StepText(i, cue.steps[i]));
 			child->setToolTip(0, child->text(0));
 			child->setData(0, Qt::UserRole + 1, ROW_STEP);
+			child->setData(0, ROLE_STEP_TYPE, cue.steps[i].type);
+			child->setData(0, ROLE_MEDIA, QString::fromStdString(cue.steps[i].media));
 			child->setFlags(Qt::ItemIsSelectable | Qt::ItemIsEnabled);
 			row->addChild(child);
 		}
 		tree->addTopLevelItem(row);
 		row->setExpanded(expanded.count(cue.id) > 0);
-		if (cue.id == current)
-			tree->setCurrentItem(row);
+		if (cue.id == current) {
+			if (currentStep >= 0 && currentStep < row->childCount())
+				tree->setCurrentItem(row->child(currentStep));
+			else
+				tree->setCurrentItem(row);
+		}
 	}
 	refreshing = false;
+	UpdateMediaEdit();
 	UpdateState();
 }
 
@@ -522,7 +846,11 @@ void CuesPanel::UpdateState()
 			QFont f = row->child(k)->font(0);
 			f.setBold(current);
 			row->child(k)->setFont(0, f);
-			QString text = StepText(size_t(k), cue->steps[size_t(k)]);
+			const CueStep &step = cue->steps[size_t(k)];
+			QString text = StepText(size_t(k), step);
+			/* Média en lecture (il peut jouer après la fin de sa cue). */
+			if (step.type == CueStepMedia && CueMedia::Playing(step.media) && !current)
+				text = "♪ " + text;
 			/* Étape en cours : son état (attente, média 0:12 / 0:45). */
 			if (current) {
 				const QString status = engine.StatusText();

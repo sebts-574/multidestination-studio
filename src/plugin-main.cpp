@@ -22,6 +22,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "dest-source.hpp"
 #include "scene-ref-source.hpp"
 #include "audio-cover.hpp"
+#include "cue-media.hpp"
 #include "audio-routing.hpp"
 #include "manager.hpp"
 #include "remote-control.hpp"
@@ -205,6 +206,7 @@ static void FrontendEvent(enum obs_frontend_event event, void *)
 			DestinationSource::Stop();
 			SceneRefSource::Stop();
 			AudioCover::Stop();
+			CueMedia::Stop();
 			AudioRouting::Stop();
 		}
 		TileWidget::ReleaseShared();
@@ -317,6 +319,7 @@ void obs_module_post_load(void)
 	DestinationSource::Start();
 	SceneRefSource::Start();
 	AudioCover::Start();
+	CueMedia::Start();
 	/* Routage audio vers les sorties physiques. */
 	AudioRouting::Start();
 	QObject::connect(&Manager::Get(), &Manager::aboutToRemove, [](Destination *d) {

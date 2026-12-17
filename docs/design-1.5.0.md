@@ -26,3 +26,5 @@ Second round (validated the same day):
 17. **GO on a cue whose media is already playing** restarts the media from the beginning.
 18. **UI**: a cue's elements are listed under it in the dock. Add media by dropping a file on the cue or with an "Add media" button in the edit window. Double-click: properties. Selection: placement in the Previews.
 19. **Preload**: every cue media is opened when the show loads, ready on its first frame (uses more memory).
+
+Open point (not in 1.5.0): the audio-file cover filter of 1.4.6 stays as is in 1.5.0. To look at for 1.5.1: keep OBS's classic behaviour without the filter.

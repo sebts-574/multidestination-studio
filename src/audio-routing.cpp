@@ -17,6 +17,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 */
 
 #include "audio-routing.hpp"
+#include "cue-media.hpp"
 #include "dock-style.hpp"
 #include "audio-output.hpp"
 #include "plugin-support.h"
@@ -111,6 +112,17 @@ QString PairLabel(int first, uint32_t channels)
 /* Moteur : une source vers une paire de canaux d'une sortie            */
 /* ------------------------------------------------------------------ */
 
+/* Gains de fondu (médias des cues), lus par le fil audio. */
+std::mutex fadeMutex;
+std::map<obs_source_t *, float> fadeGains;
+
+float FadeGainOf(obs_source_t *source)
+{
+	std::lock_guard<std::mutex> lock(fadeMutex);
+	auto it = fadeGains.find(source);
+	return it == fadeGains.end() ? 1.0f : it->second;
+}
+
 class Route {
 public:
 	Route(obs_source_t *source, const Spec &spec) : weak(OBSGetWeakRef(source)), channel(spec.channel)
@@ -175,7 +187,7 @@ private:
 		    !out[0])
 			return;
 		/* Volume et sourdine du mélangeur (le son reçu est avant volume). */
-		const float volume = muted ? 0.0f : obs_source_get_volume(source);
+		const float volume = muted ? 0.0f : obs_source_get_volume(source) * FadeGainOf(source);
 		const auto *samples = reinterpret_cast<const float *>(out[0]);
 		std::lock_guard<std::mutex> lock(self->mutex);
 		for (uint32_t i = 0; i < frames * 2; i++)
@@ -249,6 +261,11 @@ std::vector<OBSSource> AudioSources()
 			return true;
 		},
 		&list);
+	/* Médias des cues (sources privées). */
+	for (const OBSSource &m : CueMedia::Sources()) {
+		if (m && (obs_source_get_output_flags(m) & OBS_SOURCE_AUDIO) != 0)
+			list.push_back(m);
+	}
 	std::sort(list.begin(), list.end(), [](const OBSSource &a, const OBSSource &b) {
 		return QString::fromUtf8(obs_source_get_name(a))
 			       .compare(QString::fromUtf8(obs_source_get_name(b)), Qt::CaseInsensitive) < 0;
@@ -488,6 +505,17 @@ void Start()
 	timer->setInterval(1000);
 	QObject::connect(timer, &QTimer::timeout, []() { Reconcile(); });
 	timer->start();
+}
+
+void SetFadeGain(obs_source_t *source, float gain)
+{
+	if (!source)
+		return;
+	std::lock_guard<std::mutex> lock(fadeMutex);
+	if (gain >= 0.999f)
+		fadeGains.erase(source);
+	else
+		fadeGains[source] = std::max(0.0f, gain);
 }
 
 void Stop()

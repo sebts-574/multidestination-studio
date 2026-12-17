@@ -188,6 +188,7 @@ void Destination::Detach()
 	retired.clear();
 	if (old) {
 		obs_canvas_set_channel(old, 0, nullptr);
+		obs_canvas_set_channel(old, OVERLAY_CHANNEL, nullptr);
 		obs_canvas_release(old);
 	}
 	transition = nullptr;
@@ -685,6 +686,70 @@ void Destination::PurgeRetiredCopies()
 		obs_source_remove(*it);
 		it = retired.erase(it);
 	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Overlay des cues                                                     */
+/* ------------------------------------------------------------------ */
+
+OBSSource Destination::CreateOverlayScene(const std::string &sceneName)
+{
+	obs_scene_t *scene = nullptr;
+	if (isMain) {
+		scene = obs_scene_create_private(sceneName.c_str());
+	} else {
+		obs_canvas_t *c = nullptr;
+		{
+			std::lock_guard<std::mutex> lock(mutex);
+			c = canvas ? obs_canvas_get_ref(canvas) : nullptr;
+		}
+		if (!c)
+			return nullptr;
+		scene = obs_canvas_scene_create(c, sceneName.c_str());
+		obs_canvas_release(c);
+	}
+	if (!scene)
+		return nullptr;
+	OBSSource source = obs_scene_get_source(scene);
+	obs_scene_release(scene);
+	OBSDataAutoRelease priv = obs_source_get_private_settings(source);
+	obs_data_set_bool(priv, OVERLAY_KEY, true);
+	return source;
+}
+
+void Destination::SetOverlay(obs_source_t *scene)
+{
+	if (isMain) {
+		obs_set_output_source(OVERLAY_CHANNEL, scene);
+		return;
+	}
+	obs_canvas_t *c = nullptr;
+	{
+		std::lock_guard<std::mutex> lock(mutex);
+		c = canvas ? obs_canvas_get_ref(canvas) : nullptr;
+	}
+	if (!c)
+		return;
+	obs_canvas_set_channel(c, OVERLAY_CHANNEL, scene);
+	obs_canvas_release(c);
+}
+
+void Destination::RemoveOverlayScenes()
+{
+	if (isMain || !canvas)
+		return;
+	std::vector<OBSSource> stale;
+	obs_canvas_enum_scenes(
+		canvas,
+		[](void *param, obs_source_t *source) {
+			OBSDataAutoRelease priv = obs_source_get_private_settings(source);
+			if (obs_data_get_bool(priv, OVERLAY_KEY))
+				static_cast<std::vector<OBSSource> *>(param)->emplace_back(source);
+			return true;
+		},
+		&stale);
+	for (auto &s : stale)
+		obs_source_remove(s);
 }
 
 /* Copies restées dans le canvas d'une session précédente. */

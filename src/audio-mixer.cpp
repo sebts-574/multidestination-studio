@@ -18,6 +18,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #include "audio-mixer.hpp"
 #include "audio-routing.hpp"
+#include "cue-media.hpp"
 #include "destination.hpp"
 #include "manager.hpp"
 #include "text.hpp"
@@ -290,6 +291,10 @@ std::vector<std::string> AudioMixer::CurrentSourceIds() const
 		},
 		&all);
 
+	/* Médias des cues (sources privées, dans aucune scène). */
+	for (const OBSSource &m : CueMedia::Sources())
+		all.push_back(m);
+
 	if (showAll) {
 		for (auto &s : all)
 			add(s);
@@ -301,6 +306,9 @@ std::vector<std::string> AudioMixer::CurrentSourceIds() const
 		if (obs_source_active(s))
 			add(s);
 	}
+	/* Les médias des cues, toujours. */
+	for (const OBSSource &m : CueMedia::Sources())
+		add(m);
 	/* Puis celles de la scène sélectionnée, sur toutes les destinations. */
 	OBSSource preview = Manager::Get().PreviewScene();
 	if (preview) {

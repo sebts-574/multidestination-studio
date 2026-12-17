@@ -45,6 +45,12 @@ public:
 	static constexpr const char *LINK_KEY = "destinations_link";
 	static constexpr const char *EXCLUDE_MAIN_KEY = "destinations_exclude_main";
 	static constexpr const char *LIVE_KEY = "destinations_live_copy";
+	/* Scènes de l'overlay des cues (au-dessus du programme), recréées à
+	 * chaque chargement. */
+	static constexpr const char *OVERLAY_KEY = "destinations_cue_overlay";
+	/* Canal de sortie de l'overlay (au-dessus du canal 0 du programme ; les
+	 * canaux 1 à 6 sont les périphériques audio d'OBS). */
+	static constexpr uint32_t OVERLAY_CHANNEL = 30;
 
 	/* Destination par défaut = canvas principal d'OBS. */
 	static Destination *CreateMain();
@@ -139,6 +145,15 @@ public:
 	/* Thread graphique : réglages d'une sortie à afficher. */
 	bool GetRenderOutput(size_t index, BlendOutput &out, uint32_t &layoutW, uint32_t &layoutH,
 			     bool &testPattern) const;
+
+	/* --- Overlay des cues --- */
+	/* Nouvelle scène vide de la taille de la destination (privée pour la
+	 * destination par défaut, dans le canvas sinon), marquée OVERLAY_KEY. */
+	OBSSource CreateOverlayScene(const std::string &name);
+	/* Scène affichée par-dessus le programme (nullptr : aucune). */
+	void SetOverlay(obs_source_t *scene);
+	/* Supprime les scènes d'overlay restées dans le canvas. */
+	void RemoveOverlayScenes();
 
 	/* --- Rendu (thread graphique) --- */
 	void RenderProgram();

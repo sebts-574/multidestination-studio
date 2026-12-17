@@ -38,5 +38,8 @@ bool HasRoutes(obs_source_t *source);
 void EditSource(QWidget *parent, obs_source_t *source);
 /* Grille sources × sorties. */
 void ShowGrid(QWidget *parent);
+/* Gain de fondu d'une source (médias des cues), appliqué en plus du volume
+ * du mélangeur. 1 = pas de fondu. N'importe quel fil. */
+void SetFadeGain(obs_source_t *source, float gain);
 
 } // namespace AudioRouting

@@ -1,8 +1,8 @@
 diff --git a/companion/CHANGELOG.md b/companion/CHANGELOG.md
-index e578272..f49e79a 100644
+index e578272..94ba9c4 100644
 --- a/companion/CHANGELOG.md
 +++ b/companion/CHANGELOG.md
-@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
+@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
  
  ## [Unreleased]
  
@@ -16,15 +16,17 @@ index e578272..f49e79a 100644
 +  source), running cue status and variables, Stop Cue fades to black
 +- Multidestination Studio: the Running Cue Status button shows "No cue running" when idle, the running cue and
 +  its status otherwise, and turns red while a cue runs
++- Multidestination Studio: Stop All (cue action mode and preset) stops the running cue and fades out every cue
++  media, without changing the scene on air
 +
  ### Fixed
  
  - Variables from 3.x work again in the scene and source of "Scene in Program", "Scene in Preview"
 diff --git a/companion/HELP.md b/companion/HELP.md
-index 148054e..8802dc1 100644
+index 148054e..6c1a25a 100644
 --- a/companion/HELP.md
 +++ b/companion/HELP.md
-@@ -202,6 +202,31 @@ The available per-source variables depend on the source type and capabilities re
+@@ -202,6 +202,32 @@ The available per-source variables depend on the source type and capabilities re
  - **custom_command_type**, **custom_command_request**, **custom_command_response**
  - **vendor_event_name**, **vendor_event_type**, **vendor_event_data**
  
@@ -38,10 +40,11 @@ index 148054e..8802dc1 100644
 +- **Transition**: takes the studio Preview to Program with the current transition.
 +- **Transition With**: one button per OBS transition, which takes the Preview with that transition.
 +- **After a Transition** and **Destinations Shown**: toggles for the two studio settings, lit when on.
-+- **Cue to Preview**, **Stop Cue** and **Running Cue Status**, when the plugin's Cues feature is on. A
-+  cue in Preview starts with **Transition** or a **Transition With** button (its first scene uses that
-+  transition). **Stop Cue** ends the cue with a fade to black. The status button shows the step and the
-+  time left (wait, or Auto-follow media).
++- **Cue to Preview**, **Stop Cue**, **Stop All** and **Running Cue Status**, when the plugin's Cues
++  feature is on. A cue in Preview starts with **Transition** or a **Transition With** button (its first
++  scene uses that transition). **Stop Cue** ends the cue with a fade to black. **Stop All** stops the
++  running cue and fades out every cue media, without changing the scene on air. The status button shows
++  the step and the time left (wait, or Auto-follow media).
 +- **Group Source Selector**: one button per source group (groups with the same name share one
 +  button). It shows the group name and the source shown; each press shows the next source of the
 +  group and hides the others.
@@ -469,10 +472,10 @@ index a18a179..ef094fa 100644
  }
 diff --git a/src/actions/multidestination.ts b/src/actions/multidestination.ts
 new file mode 100644
-index 0000000..72f6496
+index 0000000..20c0eb6
 --- /dev/null
 +++ b/src/actions/multidestination.ts
-@@ -0,0 +1,208 @@
+@@ -0,0 +1,213 @@
 +import { CompanionActionDefinitions, type CompanionInputFieldDropdown, type JsonObject } from '@companion-module/base'
 +import type OBSInstance from '../main.js'
 +import { multidestinationRequest } from '../multidestination.js'
@@ -483,7 +486,7 @@ index 0000000..72f6496
 +	mdsTransition: { options: { transition: string; customDuration: boolean; duration: number } }
 +	mdsAfterTransition: { options: { mode: 'toggle' | 'on' | 'off' } }
 +	mdsDestinationsShown: { options: { mode: 'toggle' | 'on' | 'off' } }
-+	mdsCue: { options: { mode: 'preview' | 'go' | 'stop'; cue: string } }
++	mdsCue: { options: { mode: 'preview' | 'go' | 'stop' | 'stopall'; cue: string } }
 +	mdsGroup: { options: { mode: 'next' | 'previous' | 'select'; group: string; source: string; fade: string } }
 +}
 +
@@ -601,7 +604,7 @@ index 0000000..72f6496
 +		mdsCue: {
 +			name: 'Multidestination Studio - Cue',
 +			description:
-+				'Shows a cue in Preview (Transition then runs it), runs it, or stops the running cue with a fade to black',
++				'Shows a cue in Preview (Transition then runs it), runs it, stops the running cue with a fade to black, or stops everything (the running cue and every cue media, faded out)',
 +			options: [
 +				{
 +					type: 'dropdown',
@@ -612,14 +615,19 @@ index 0000000..72f6496
 +						{ id: 'preview', label: 'Cue to Preview' },
 +						{ id: 'go', label: 'Run Cue' },
 +						{ id: 'stop', label: 'Stop Cue (fade to black)' },
++						{ id: 'stopall', label: 'Stop All (cue and media fade out)' },
 +					],
 +					disableAutoExpression: true,
 +				},
-+				mdsDropdown('cue', 'Cue', state.cues, { isVisibleExpression: `$(options:mode) != 'stop'` }),
++				mdsDropdown('cue', 'Cue', state.cues, {
++					isVisibleExpression: `$(options:mode) != 'stop' && $(options:mode) != 'stopall'`,
++				}),
 +			],
 +			callback: async (action) => {
 +				if (action.options.mode === 'stop') {
 +					await multidestinationRequest(self, 'StopCue', {})
++				} else if (action.options.mode === 'stopall') {
++					await multidestinationRequest(self, 'StopAllCues', {})
 +				} else {
 +					await multidestinationRequest(self, action.options.mode === 'go' ? 'GoCue' : 'SetPreviewCue', {
 +						cueName: action.options.cue,
@@ -1181,10 +1189,10 @@ index 3a8274b..68b35a9 100644
  	const presets: CompanionPresetDefinitions<OBSInstanceTypes> = Object.assign({}, ...parts.map((p) => p.presets))
 diff --git a/src/presets/multidestination.ts b/src/presets/multidestination.ts
 new file mode 100644
-index 0000000..aaef593
+index 0000000..625576a
 --- /dev/null
 +++ b/src/presets/multidestination.ts
-@@ -0,0 +1,266 @@
+@@ -0,0 +1,273 @@
 +import { CompanionPresetDefinitions, CompanionPresetSection } from '@companion-module/base'
 +import type OBSInstance from '../main.js'
 +import type { OBSInstanceTypes } from '../main.js'
@@ -1376,6 +1384,13 @@ index 0000000..aaef593
 +			steps: [{ down: [{ actionId: 'mdsCue', options: { mode: 'stop', cue: '' } }], up: [] }],
 +			feedbacks: [],
 +		}
++		presets['mdsCueStopAll'] = {
++			type: 'simple',
++			name: 'Stop All (cue and media fade out)',
++			style: baseStyle({ text: 'Stop\nAll' }),
++			steps: [{ down: [{ actionId: 'mdsCue', options: { mode: 'stopall', cue: '' } }], up: [] }],
++			feedbacks: [],
++		}
 +		definitions.push(
 +			{
 +				id: 'mds-cues',
@@ -1385,7 +1400,7 @@ index 0000000..aaef593
 +				templateVariableName: 'cue',
 +				templateValues: state.cues.map((c) => ({ name: c, value: c })),
 +			},
-+			{ id: 'mds-cue-stop', name: 'Stop Cue', type: 'simple', presets: ['mdsCueStop', 'mdsCueStatus'] },
++			{ id: 'mds-cue-stop', name: 'Stop Cue', type: 'simple', presets: ['mdsCueStop', 'mdsCueStopAll', 'mdsCueStatus'] },
 +		)
 +		presets['mdsCueStatus'] = {
 +			type: 'simple',

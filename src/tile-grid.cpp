@@ -220,7 +220,30 @@ OBSSource TileWidget::LinkedScene() const
 
 OBSSource TileWidget::EditScene() const
 {
-	return program ? dest->LiveScene() : LinkedScene();
+	if (program)
+		return dest->LiveScene();
+	{
+		std::lock_guard<std::mutex> lock(mutex);
+		if (OBSSource overlay = OBSGetStrongRef(overlayEdit))
+			return overlay;
+	}
+	return LinkedScene();
+}
+
+void TileWidget::SetOverlayEdit(obs_source_t *scene)
+{
+	{
+		std::lock_guard<std::mutex> lock(mutex);
+		overlayEdit = scene ? OBSGetWeakRef(scene) : OBSWeakSource();
+	}
+	selectedId = -1;
+	drag = Drag::None;
+}
+
+bool TileWidget::OverlayEditing() const
+{
+	std::lock_guard<std::mutex> lock(mutex);
+	return !program && !obs_weak_source_expired(overlayEdit);
 }
 
 void TileWidget::SetEditable(bool value)
@@ -548,6 +571,19 @@ void TileWidget::DrawCb(void *data, uint32_t cx, uint32_t cy)
 				const bool previous = gs_set_linear_srgb(true);
 				obs_source_video_render(scene);
 				gs_set_linear_srgb(previous);
+			}
+			/* Réglage d'un média de cue : l'overlay par-dessus, et c'est
+			 * lui qu'on édite. */
+			OBSSource overlay;
+			{
+				std::lock_guard<std::mutex> lock(tile->mutex);
+				overlay = OBSGetStrongRef(tile->overlayEdit);
+			}
+			if (overlay) {
+				const bool previous = gs_set_linear_srgb(true);
+				obs_source_video_render(overlay);
+				gs_set_linear_srgb(previous);
+				scene = overlay;
 			}
 		}
 

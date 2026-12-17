@@ -245,6 +245,16 @@ void StopCue(obs_data_t *, obs_data_t *response, void *)
 	});
 }
 
+/* « Tout arrêter » : la cue en cours s'arrête et les médias des cues
+ * disparaissent en fondu ; la scène à l'antenne ne change pas. */
+void StopAllCues(obs_data_t *, obs_data_t *response, void *)
+{
+	OnUi([response]() {
+		CueEngine::Get().StopAll();
+		Ok(response);
+	});
+}
+
 /* ---- Sélecteur de groupes ----
  * Un groupe = un nom : les groupes de même nom (le même groupe référencé
  * dans plusieurs scènes, ou un groupe recréé à l'identique dans une autre
@@ -475,6 +485,7 @@ void RemoteControl::Register()
 		{"SetPreviewCue", SetPreviewCue},
 		{"GoCue", GoCue},
 		{"StopCue", StopCue},
+		{"StopAllCues", StopAllCues},
 		{"GoNextCue", GoNextCue},
 		{"SetAfterTransition", SetAfterTransition},
 		{"SetDestinationsShown", SetDestinationsShown},
