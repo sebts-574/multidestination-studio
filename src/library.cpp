@@ -17,6 +17,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 */
 
 #include "library.hpp"
+#include "dock-style.hpp"
 #include "plugin-support.h"
 
 #include "destination.hpp"
@@ -512,6 +513,7 @@ public:
 		auto *left = new QVBoxLayout();
 		left->addWidget(new QLabel(Tr("MDS.LibFiles"), this));
 		files = new QListWidget(this);
+		DockStyle::NoFocusFrame(files);
 		files->setDragDropMode(QAbstractItemView::InternalMove);
 		files->setSelectionMode(QAbstractItemView::SingleSelection);
 		left->addWidget(files, 1);
@@ -531,6 +533,7 @@ public:
 		auto *right = new QVBoxLayout();
 		right->addWidget(new QLabel(Tr("MDS.LibScenes"), this));
 		scenes = new QListWidget(this);
+		DockStyle::NoFocusFrame(scenes);
 		right->addWidget(scenes, 1);
 		allBtn = new QPushButton(Tr("MDS.LibAllScenes"), this);
 		right->addWidget(allBtn);
@@ -775,6 +778,7 @@ private:
 		pick.resize(420, 460);
 		auto *layout = new QVBoxLayout(&pick);
 		auto *list = new QListWidget(&pick);
+		DockStyle::NoFocusFrame(list);
 		list->setSelectionMode(QAbstractItemView::ExtendedSelection);
 		list->addItems(names);
 		layout->addWidget(list, 1);

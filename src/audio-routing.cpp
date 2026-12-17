@@ -17,6 +17,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 */
 
 #include "audio-routing.hpp"
+#include "dock-style.hpp"
 #include "audio-output.hpp"
 #include "plugin-support.h"
 #include "text.hpp"
@@ -545,6 +546,7 @@ void ShowGrid(QWidget *parent)
 		}
 	}
 	auto *table = new QTableWidget(int(sources.size()), int(columns.size()), &dialog);
+	DockStyle::NoFocusFrame(table);
 	table->setHorizontalHeaderLabels(headers);
 	QStringList rowNames;
 	for (const OBSSource &s : sources)

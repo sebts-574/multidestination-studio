@@ -15,6 +15,7 @@ New since **1.4.5**. Windows, macOS and Linux · OBS Studio 31.1 or later.
 
 ## Fixes
 - The highlight of a scene or source inside a group is now one continuous block (no more gap between the indent and the row).
+- No more dotted focus frame around the active row in the lists and tables of the plugin.
 - Audio files (mp3, wav, m4a, flac…) no longer show their embedded cover art, neither in the preview nor on air; the sound is unchanged. A new **Show image** option (right-click a media source) is unchecked automatically for audio files and can be changed by hand, for example to hide the image of an .mp4 that only contains sound. While the image is hidden, the source carries a "Hidden cover art (audio file)" filter.
 
 ## Documentation

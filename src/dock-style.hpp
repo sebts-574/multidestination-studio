@@ -33,6 +33,8 @@ class QWidget;
 /* Apparence des docks comme ceux d'OBS : barre d'outils du bas avec les
  * icônes du thème d'OBS (classes icon-plus, icon-trash…), lignes
  * arrondies, icônes des types de sources. */
+class QAbstractItemView;
+
 namespace DockStyle {
 
 QToolBar *Toolbar(QWidget *parent);
@@ -41,6 +43,8 @@ QToolBar *Toolbar(QWidget *parent);
 QAction *AddAction(QToolBar *bar, const char *iconClass, const QIcon &fallback, const QString &tip,
 		   const std::function<void()> &fn);
 void StyleTree(QTreeWidget *tree, bool trailingIcons = false);
+/* Pas de cadre pointillé autour de l'élément qui a le focus clavier. */
+void NoFocusFrame(QAbstractItemView *view);
 QWidget *Panel(QWidget *list, QToolBar *bar, QWidget *parent);
 
 /* Icône exposée par la fenêtre principale d'OBS (groupIcon, sceneIcon…). */

@@ -18,6 +18,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #include "dock-style.hpp"
 
+#include <QAbstractItemView>
+#include <QProxyStyle>
+
 #include <obs-frontend-api.h>
 
 #include <QAction>
@@ -89,6 +92,28 @@ void StyleTree(QTreeWidget *tree, bool trailingIcons)
 			"QTreeView::item:selected { background: transparent; color: palette(highlighted-text); }"
 			"QTreeView::item:hover, QTreeView::item:selected:hover { background: transparent; }")
 			.arg(trailingIcons ? "padding-right: 54px;" : ""));
+}
+
+namespace {
+class NoFocusFrameStyle : public QProxyStyle {
+public:
+	void drawPrimitive(PrimitiveElement element, const QStyleOption *option, QPainter *painter,
+			   const QWidget *widget) const override
+	{
+		if (element == PE_FrameFocusRect)
+			return;
+		QProxyStyle::drawPrimitive(element, option, painter, widget);
+	}
+};
+} // namespace
+
+void NoFocusFrame(QAbstractItemView *view)
+{
+	if (!view)
+		return;
+	auto *style = new NoFocusFrameStyle();
+	style->setParent(view);
+	view->setStyle(style);
 }
 
 QWidget *Panel(QWidget *list, QToolBar *bar, QWidget *parent)

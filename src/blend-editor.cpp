@@ -88,6 +88,7 @@ void NativeSize(const std::string &screenName, uint32_t &w, uint32_t &h)
 
 BlendOutputList::BlendOutputList(QWidget *parent) : QListWidget(parent)
 {
+	DockStyle::NoFocusFrame(this);
 	setDragEnabled(true);
 	setSelectionMode(QAbstractItemView::SingleSelection);
 	setDragDropMode(QAbstractItemView::DragOnly);

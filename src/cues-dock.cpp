@@ -180,6 +180,7 @@ public:
 		root->addLayout(form);
 
 		table = new QTableWidget(0, COL_COUNT, this);
+		DockStyle::NoFocusFrame(table);
 		table->setHorizontalHeaderLabels({Tr("MDS.CueScene"), Tr("MDS.CueStart"), Tr("MDS.CuePreWait"),
 						  Tr("MDS.CueTransition"), Tr("MDS.CueDuration"), Tr("MDS.CueMediaEnd"),
 						  Tr("MDS.CuePostWait")});

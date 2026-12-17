@@ -17,6 +17,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 */
 
 #include "manage-destinations.hpp"
+#include "dock-style.hpp"
 #include "destination.hpp"
 #include "dialogs.hpp"
 #include "manager.hpp"
@@ -53,6 +54,7 @@ ManageDestinationsDialog::ManageDestinationsDialog(QWidget *parent) : QDialog(pa
 	auto *leftLayout = new QVBoxLayout(left);
 	leftLayout->setContentsMargins(0, 0, 0, 0);
 	list = new QListWidget(left);
+	DockStyle::NoFocusFrame(list);
 	leftLayout->addWidget(list, 1);
 	auto *newButton = new QPushButton(Tr("MDS.NewDestinationMenu"), left);
 	leftLayout->addWidget(newButton);

@@ -18,6 +18,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #pragma once
 
+#include "dock-style.hpp"
+
 #include <QDragLeaveEvent>
 #include <QDropEvent>
 #include <QGuiApplication>
@@ -87,6 +89,8 @@ protected:
 	void initStyleOption(QStyleOptionViewItem *option, const QModelIndex &index) const override
 	{
 		QStyledItemDelegate::initStyleOption(option, index);
+		/* Pas de cadre pointillé autour de l'élément qui a le focus. */
+		option->state &= ~QStyle::State_HasFocus;
 		if (index.column() != 0 || !index.data(ContainerRole).toBool())
 			return;
 		/* Flèche + icône dans une seule image. */
@@ -140,6 +144,7 @@ public:
 		 * ligne, et les éléments hors dossier ne sont pas décalés. */
 		setRootIsDecorated(false);
 		delegate = new TrailingIconDelegate(this);
+		DockStyle::NoFocusFrame(this);
 		setItemDelegate(delegate);
 		setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
 		/* Jamais de défilement horizontal : une ligne de groupe plus
