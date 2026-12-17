@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License along
 with this program. If not, see <https://www.gnu.org/licenses/>
 */
 
+#include "icons.hpp"
 #include "audio-mixer.hpp"
 #include "audio-routing.hpp"
 #include "cue-media.hpp"
@@ -79,7 +80,8 @@ AudioStrip::AudioStrip(obs_source_t *src, QWidget *parent) : QWidget(parent), so
 
 	/* Écoute (monitoring) : comme « Propriétés audio avancées » d'OBS. */
 	monitorButton = new QToolButton(this);
-	monitorButton->setText("🎧");
+	Icons::Set(monitorButton, Icons::Headphones);
+	monitorButton->setIconSize(QSize(16, 16));
 	monitorButton->setToolTip(Tr("MDS.Monitoring"));
 	monitorButton->setPopupMode(QToolButton::InstantPopup);
 	auto *monitorMenu = new QMenu(monitorButton);
@@ -105,7 +107,8 @@ AudioStrip::AudioStrip(obs_source_t *src, QWidget *parent) : QWidget(parent), so
 
 	/* Sorties audio physiques de la source. */
 	outputButton = new QToolButton(this);
-	outputButton->setText("🔊");
+	Icons::Set(outputButton, Icons::Speaker);
+	outputButton->setIconSize(QSize(16, 16));
 	outputButton->setToolTip(Tr("MDS.AudioOutBtnTip"));
 	connect(outputButton, &QToolButton::clicked, this, [this]() { AudioRouting::EditSource(this, source); });
 	grid->addWidget(outputButton, 2, 4);
@@ -170,8 +173,9 @@ void AudioStrip::Poll()
 	dbLabel->setText(std::isfinite(db) ? QString("%1 dB").arg(double(db), 0, 'f', 1) : QString("-inf dB"));
 
 	const obs_monitoring_type monitoring = obs_source_get_monitoring_type(source);
-	monitorButton->setText(monitoring == OBS_MONITORING_TYPE_NONE ? "🎧" : "🎧•");
-	outputButton->setText(AudioRouting::HasRoutes(source) ? "🔊•" : "🔊");
+	/* Point d'accent : écoute active, sorties audio choisies. */
+	Icons::Set(monitorButton, monitoring == OBS_MONITORING_TYPE_NONE ? Icons::Headphones : Icons::HeadphonesOn);
+	Icons::Set(outputButton, AudioRouting::HasRoutes(source) ? Icons::SpeakerRouted : Icons::Speaker);
 
 	const bool muted = obs_source_muted(source);
 	if (muteButton->isChecked() != muted)

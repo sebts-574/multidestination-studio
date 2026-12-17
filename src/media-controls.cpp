@@ -17,48 +17,75 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 */
 
 #include "media-controls.hpp"
+#include "cue-media.hpp"
+#include "icons.hpp"
 #include "text.hpp"
 
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QScrollArea>
 #include <QSlider>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 
-MediaControls::MediaControls(QWidget *parent) : QWidget(parent)
+#include <algorithm>
+
+namespace {
+
+bool IsMedia(obs_source_t *src)
+{
+	return src && (obs_source_get_output_flags(src) & OBS_SOURCE_CONTROLLABLE_MEDIA);
+}
+
+bool Active(obs_source_t *src)
+{
+	const obs_media_state state = obs_source_media_get_state(src);
+	return state == OBS_MEDIA_STATE_PLAYING || state == OBS_MEDIA_STATE_BUFFERING ||
+	       state == OBS_MEDIA_STATE_OPENING;
+}
+
+QToolButton *IconButton(QWidget *parent, Icons::Kind kind, const QString &tip)
+{
+	auto *b = new QToolButton(parent);
+	Icons::Set(b, kind);
+	b->setIconSize(QSize(16, 16));
+	b->setToolTip(tip);
+	b->setAutoRaise(true);
+	return b;
+}
+
+} // namespace
+
+MediaRow::MediaRow(obs_source_t *src, const QString &tag_, QWidget *parent)
+	: QWidget(parent),
+	  source(OBSGetWeakRef(src)),
+	  raw(src),
+	  tag(tag_)
 {
 	auto *layout = new QVBoxLayout(this);
-	layout->setContentsMargins(4, 4, 4, 4);
-
+	layout->setContentsMargins(0, 2, 0, 4);
+	layout->setSpacing(2);
 	nameLabel = new QLabel(this);
 	layout->addWidget(nameLabel);
 
 	auto *row = new QHBoxLayout();
-	restartButton = new QToolButton(this);
-	restartButton->setText("⏮");
-	restartButton->setToolTip(Tr("MDS.MediaRestart"));
-	playButton = new QToolButton(this);
-	playButton->setToolTip(Tr("MDS.MediaPlayPause"));
-	stopButton = new QToolButton(this);
-	stopButton->setText("⏹");
-	stopButton->setToolTip(Tr("MDS.MediaStop"));
+	row->setSpacing(2);
+	restartButton = IconButton(this, Icons::Restart, Tr("MDS.MediaRestart"));
+	playButton = IconButton(this, Icons::Play, Tr("MDS.MediaPlayPause"));
+	stopButton = IconButton(this, Icons::Stop, Tr("MDS.MediaStop"));
 	row->addWidget(restartButton);
 	row->addWidget(playButton);
 	row->addWidget(stopButton);
-
 	slider = new QSlider(Qt::Horizontal, this);
 	slider->setRange(0, 1000);
 	row->addWidget(slider, 1);
-
 	timeLabel = new QLabel(this);
 	row->addWidget(timeLabel);
 	layout->addLayout(row);
-	layout->addStretch(1);
 
 	connect(restartButton, &QToolButton::clicked, this, [this]() {
-		OBSSource s = OBSGetStrongRef(source);
-		if (s)
+		if (OBSSource s = OBSGetStrongRef(source))
 			obs_source_media_restart(s);
 	});
 	connect(playButton, &QToolButton::clicked, this, [this]() {
@@ -73,13 +100,18 @@ MediaControls::MediaControls(QWidget *parent) : QWidget(parent)
 		else
 			/* Jamais lancé (média ajouté, mis en pause sur sa première
 			 * image, pas encore passé à l'antenne) : reprendre la pause
-			 * ne lirait rien. On le lance depuis le début, dans le
-			 * Preview. */
+			 * ne lirait rien. On le lance depuis le début. */
 			obs_source_media_restart(s);
 	});
 	connect(stopButton, &QToolButton::clicked, this, [this]() {
 		OBSSource s = OBSGetStrongRef(source);
-		if (s)
+		if (!s)
+			return;
+		/* Média de cue : arrêt avec son fondu, comme un Stop de cue. */
+		const std::string id = CueMedia::IdOf(s);
+		if (!id.empty())
+			CueMedia::FadeOut(id);
+		else
 			obs_source_media_stop(s);
 	});
 	connect(slider, &QSlider::sliderPressed, this, [this]() { seeking = true; });
@@ -92,12 +124,54 @@ MediaControls::MediaControls(QWidget *parent) : QWidget(parent)
 		if (duration > 0)
 			obs_source_media_set_time(s, duration * slider->value() / 1000);
 	});
+	Poll();
+}
+
+void MediaRow::Poll()
+{
+	OBSSource s = OBSGetStrongRef(source);
+	if (!s)
+		return;
+	const QString name = QString::fromUtf8(obs_source_get_name(s));
+	const QString text = tag.isEmpty() ? name : QString("%1  ·  %2").arg(name, tag);
+	if (nameLabel->text() != text)
+		nameLabel->setText(text);
+	const obs_media_state state = obs_source_media_get_state(s);
+	Icons::Set(playButton, state == OBS_MEDIA_STATE_PLAYING ? Icons::Pause : Icons::Play);
+	const int64_t duration = obs_source_media_get_duration(s);
+	const int64_t time = obs_source_media_get_time(s);
+	timeLabel->setText(MediaControls::FormatTime(time) + " / " + MediaControls::FormatTime(duration));
+	if (!seeking && duration > 0)
+		slider->setValue(int(time * 1000 / duration));
+}
+
+MediaControls::MediaControls(QWidget *parent) : QWidget(parent)
+{
+	auto *outer = new QVBoxLayout(this);
+	outer->setContentsMargins(0, 0, 0, 0);
+	auto *scroll = new QScrollArea(this);
+	scroll->setWidgetResizable(true);
+	scroll->setFrameShape(QFrame::NoFrame);
+	auto *inner = new QWidget(scroll);
+	inner->setAutoFillBackground(false);
+	auto *layout = new QVBoxLayout(inner);
+	layout->setContentsMargins(6, 4, 6, 4);
+	layout->setSpacing(4);
+	emptyLabel = new QLabel(Tr("MDS.NoMediaSelected"), inner);
+	emptyLabel->setProperty("mdsRole", "muted");
+	layout->addWidget(emptyLabel);
+	rowsLayout = new QVBoxLayout();
+	rowsLayout->setSpacing(6);
+	layout->addLayout(rowsLayout);
+	layout->addStretch(1);
+	scroll->setWidget(inner);
+	scroll->setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }");
+	outer->addWidget(scroll);
 
 	auto *timer = new QTimer(this);
 	connect(timer, &QTimer::timeout, this, &MediaControls::Poll);
 	timer->start(200);
-
-	SetSource(nullptr);
+	Poll();
 }
 
 QString MediaControls::FormatTime(int64_t ms)
@@ -115,33 +189,80 @@ QString MediaControls::FormatTime(int64_t ms)
 
 void MediaControls::SetSource(obs_source_t *src)
 {
-	const bool media = src && (obs_source_get_output_flags(src) & OBS_SOURCE_CONTROLLABLE_MEDIA);
-	source = media ? OBSGetWeakRef(src) : OBSWeakSource();
-
-	nameLabel->setText(media ? QString::fromUtf8(obs_source_get_name(src)) : Tr("MDS.NoMediaSelected"));
-	for (QWidget *w : {static_cast<QWidget *>(restartButton), static_cast<QWidget *>(playButton),
-			   static_cast<QWidget *>(stopButton), static_cast<QWidget *>(slider)})
-		w->setEnabled(media);
+	selected = IsMedia(src) ? OBSGetWeakRef(src) : OBSWeakSource();
 	Poll();
 }
 
 void MediaControls::Poll()
 {
-	OBSSource s = OBSGetStrongRef(source);
-	if (!s) {
-		playButton->setText("▶");
-		timeLabel->setText("--:-- / --:--");
-		if (!seeking)
-			slider->setValue(0);
-		return;
+	/* Candidats : la sélection, les médias qui jouent, ceux restés en pause. */
+	std::vector<OBSSource> found;
+	auto push = [&found](obs_source_t *src) {
+		if (!src)
+			return;
+		for (auto &s : found) {
+			if (s.Get() == src)
+				return;
+		}
+		found.emplace_back(src);
+	};
+	OBSSource sel = OBSGetStrongRef(selected);
+	if (sel)
+		push(sel);
+	std::vector<OBSSource> active;
+	obs_enum_sources(
+		[](void *param, obs_source_t *src) {
+			if (IsMedia(src) && Active(src))
+				static_cast<std::vector<OBSSource> *>(param)->emplace_back(src);
+			return true;
+		},
+		&active);
+	for (const OBSSource &s : CueMedia::Sources()) {
+		const std::string id = CueMedia::IdOf(s);
+		if (!id.empty() && CueMedia::Playing(id))
+			active.emplace_back(s);
+	}
+	for (auto &s : active)
+		push(s);
+	/* En pause : gardé tant qu'il n'est ni arrêté ni fini. */
+	for (auto it = sticky.begin(); it != sticky.end();) {
+		OBSSource s = OBSGetStrongRef(*it);
+		if (!s || obs_source_media_get_state(s) != OBS_MEDIA_STATE_PAUSED) {
+			it = sticky.erase(it);
+			continue;
+		}
+		push(s);
+		++it;
+	}
+	for (auto &s : found) {
+		if (s.Get() != sel.Get() && obs_source_media_get_state(s) == OBS_MEDIA_STATE_PAUSED) {
+			bool known = false;
+			for (auto &w : sticky)
+				known = known || obs_weak_source_references_source(w, s);
+			if (!known)
+				sticky.push_back(OBSGetWeakRef(s));
+		}
 	}
 
-	const obs_media_state state = obs_source_media_get_state(s);
-	playButton->setText(state == OBS_MEDIA_STATE_PLAYING ? "⏸" : "▶");
-
-	const int64_t duration = obs_source_media_get_duration(s);
-	const int64_t time = obs_source_media_get_time(s);
-	timeLabel->setText(FormatTime(time) + " / " + FormatTime(duration));
-	if (!seeking && duration > 0)
-		slider->setValue(int(time * 1000 / duration));
+	std::vector<obs_source_t *> order;
+	for (auto &s : found)
+		order.push_back(s.Get());
+	if (order != shown) {
+		for (MediaRow *r : rows)
+			delete r;
+		rows.clear();
+		for (auto &s : found) {
+			const bool cue = !CueMedia::IdOf(s).empty();
+			const QString tag = s.Get() == sel.Get() ? Tr("MDS.MediaSelectedTag")
+					    : cue                ? Tr("MDS.MediaCueTag")
+								 : QString();
+			auto *row = new MediaRow(s, tag, this);
+			rowsLayout->addWidget(row);
+			rows.push_back(row);
+		}
+		shown = order;
+	}
+	emptyLabel->setVisible(rows.empty());
+	for (MediaRow *r : rows)
+		r->Poll();
 }

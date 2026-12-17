@@ -1,8 +1,8 @@
 diff --git a/companion/CHANGELOG.md b/companion/CHANGELOG.md
-index e578272..dd8b28f 100644
+index e578272..e0ea4b4 100644
 --- a/companion/CHANGELOG.md
 +++ b/companion/CHANGELOG.md
-@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
+@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
  
  ## [Unreleased]
  
@@ -13,7 +13,7 @@ index e578272..dd8b28f 100644
 +  Transition and Transition With buttons, After a Transition and Destinations Shown toggles, and cues.
 +  Matching actions and feedbacks use the plugin's obs-websocket vendor requests and events
 +- Multidestination Studio: group source selector (one button per group, next / previous / chosen
-+  source), running cue status and variables, Stop Cue fades to black
++  source), running cue status and variables
 +- Multidestination Studio: the Running Cue Status button shows "No cue running" when idle, the running cue and
 +  its status otherwise, and turns red while a cue runs
 +- Multidestination Studio: Stop All (cue action mode and preset) stops the running cue and fades out every cue
@@ -22,12 +22,15 @@ index e578272..dd8b28f 100644
 +  language of the plugin (English, French or Norwegian, from its `GetState` "language"; English otherwise), label
 +  variables `mds_label_<name>`, `mds_swap_state` and `mds_destinations_state`, and a GO preset (cue action mode
 +  "GO") that works like the space bar of the studio
++- Multidestination Studio: Stop Cue stops the running cue and fades out its media, without changing the scene on
++  air (no fade to black); Pause / Play (cue action mode "pause" and preset) pauses or resumes the running cue,
++  its media and its waits, with a "Cue Paused" feedback
 +
  ### Fixed
  
  - Variables from 3.x work again in the scene and source of "Scene in Program", "Scene in Preview"
 diff --git a/companion/HELP.md b/companion/HELP.md
-index 148054e..c04d704 100644
+index 148054e..8ed2f14 100644
 --- a/companion/HELP.md
 +++ b/companion/HELP.md
 @@ -202,6 +202,38 @@ The available per-source variables depend on the source type and capabilities re
@@ -48,10 +51,10 @@ index 148054e..c04d704 100644
 +- **Transition**: takes the studio Preview to Program with the current transition.
 +- **Transition With**: one button per OBS transition, which takes the Preview with that transition.
 +- **After a Transition** and **Destinations Shown**: toggles for the two studio settings, lit when on.
-+- **Cue to Preview**, **GO**, **Stop Cue**, **Stop All** and **Running Cue Status**, when the plugin's
++- **Cue to Preview**, **GO**, **Pause / Play**, **Stop Cue**, **Stop All** and **Running Cue Status**, when the plugin's
 +  Cues feature is on. **GO** works like the space bar of the studio: next step of a cue waiting for GO,
 +  otherwise the cue in Preview runs. A cue in Preview is dark blue, a running cue red. A cue in Preview starts with **Transition** or a **Transition With** button (its first
-+  scene uses that transition). **Stop Cue** ends the cue with a fade to black. **Stop All** stops the
++  scene uses that transition). **Pause / Play** pauses the running cue (its media and its waits) and resumes it; the button shows PLAY while paused. **Stop Cue** stops the running cue and fades out its media, without changing the scene on air. **Stop All** stops the
 +  running cue and fades out every cue media, without changing the scene on air. The status button shows
 +  the step and the time left (wait, or Auto-follow media).
 +- **Group Source Selector**: one button per source group (groups with the same name share one
@@ -490,10 +493,10 @@ index a18a179..ef094fa 100644
  }
 diff --git a/src/actions/multidestination.ts b/src/actions/multidestination.ts
 new file mode 100644
-index 0000000..140bbd3
+index 0000000..5e27b0c
 --- /dev/null
 +++ b/src/actions/multidestination.ts
-@@ -0,0 +1,216 @@
+@@ -0,0 +1,219 @@
 +import { CompanionActionDefinitions, type CompanionInputFieldDropdown, type JsonObject } from '@companion-module/base'
 +import type OBSInstance from '../main.js'
 +import { multidestinationRequest } from '../multidestination.js'
@@ -504,7 +507,7 @@ index 0000000..140bbd3
 +	mdsTransition: { options: { transition: string; customDuration: boolean; duration: number } }
 +	mdsAfterTransition: { options: { mode: 'toggle' | 'on' | 'off' } }
 +	mdsDestinationsShown: { options: { mode: 'toggle' | 'on' | 'off' } }
-+	mdsCue: { options: { mode: 'preview' | 'go' | 'gonext' | 'stop' | 'stopall'; cue: string } }
++	mdsCue: { options: { mode: 'preview' | 'go' | 'gonext' | 'pause' | 'stop' | 'stopall'; cue: string } }
 +	mdsGroup: { options: { mode: 'next' | 'previous' | 'select'; group: string; source: string; fade: string } }
 +}
 +
@@ -622,7 +625,7 @@ index 0000000..140bbd3
 +		mdsCue: {
 +			name: 'Multidestination Studio - Cue',
 +			description:
-+				'Shows a cue in Preview (Transition then runs it), runs it, GO (like the space bar of the studio: next step of a waiting cue, or runs the cue in Preview), stops the running cue with a fade to black, or stops everything (the running cue and every cue media, faded out)',
++				'Shows a cue in Preview (Transition then runs it), runs it, GO (like the space bar of the studio: next step of a waiting cue, or runs the cue in Preview), pauses or resumes the running cue (its media and waits), stops the running cue (its media fade out, the scene on air stays), or stops everything (the running cue and every cue media, faded out)',
 +			options: [
 +				{
 +					type: 'dropdown',
@@ -633,18 +636,21 @@ index 0000000..140bbd3
 +						{ id: 'preview', label: 'Cue to Preview' },
 +						{ id: 'go', label: 'Run Cue' },
 +						{ id: 'gonext', label: 'GO (next step, or the cue in Preview)' },
-+						{ id: 'stop', label: 'Stop Cue (fade to black)' },
++						{ id: 'pause', label: 'Pause / Play Cue' },
++						{ id: 'stop', label: 'Stop Cue (its media fade out)' },
 +						{ id: 'stopall', label: 'Stop All (cue and media fade out)' },
 +					],
 +					disableAutoExpression: true,
 +				},
 +				mdsDropdown('cue', 'Cue', state.cues, {
-+					isVisibleExpression: `$(options:mode) != 'stop' && $(options:mode) != 'stopall' && $(options:mode) != 'gonext'`,
++					isVisibleExpression: `$(options:mode) != 'stop' && $(options:mode) != 'stopall' && $(options:mode) != 'gonext' && $(options:mode) != 'pause'`,
 +				}),
 +			],
 +			callback: async (action) => {
 +				if (action.options.mode === 'stop') {
 +					await multidestinationRequest(self, 'StopCue', {})
++				} else if (action.options.mode === 'pause') {
++					await multidestinationRequest(self, 'PauseCue', {})
 +				} else if (action.options.mode === 'stopall') {
 +					await multidestinationRequest(self, 'StopAllCues', {})
 +				} else if (action.options.mode === 'gonext') {
@@ -763,10 +769,10 @@ index bdd7a0e..b9a65e7 100644
  }
 diff --git a/src/feedbacks/multidestination.ts b/src/feedbacks/multidestination.ts
 new file mode 100644
-index 0000000..1b9ca67
+index 0000000..9370216
 --- /dev/null
 +++ b/src/feedbacks/multidestination.ts
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,129 @@
 +import { CompanionFeedbackDefinitions } from '@companion-module/base'
 +import type OBSInstance from '../main.js'
 +import { styleActive, stylePreview, styleProgram } from '../presets/style.js'
@@ -778,6 +784,7 @@ index 0000000..1b9ca67
 +	mdsDestinationsShown: { type: 'boolean'; options: Record<string, never> }
 +	mdsCue: { type: 'boolean'; options: { cue: string; state: 'running' | 'preview' } }
 +	mdsCueRunning: { type: 'boolean'; options: Record<string, never> }
++	mdsCuePaused: { type: 'boolean'; options: Record<string, never> }
 +	mdsGroupSource: { type: 'boolean'; options: { group: string; source: string } }
 +}
 +
@@ -866,6 +873,15 @@ index 0000000..1b9ca67
 +			callback: () => self.multidestination.available && self.multidestination.runningCue !== '',
 +		},
 +
++		mdsCuePaused: {
++			type: 'boolean',
++			name: 'Multidestination Studio - Cue Paused',
++			description: 'If the cue is paused (Pause / Play), change the style of the button',
++			defaultStyle: styleActive(),
++			options: [],
++			callback: () => self.multidestination.available && self.multidestination.cuePaused,
++		},
++
 +		mdsGroupSource: {
 +			type: 'boolean',
 +			name: 'Multidestination Studio - Source Shown in Group',
@@ -945,10 +961,10 @@ index 6658168..8484ede 100644
  
 diff --git a/src/multidestination.ts b/src/multidestination.ts
 new file mode 100644
-index 0000000..ecc8c0b
+index 0000000..9d32b43
 --- /dev/null
 +++ b/src/multidestination.ts
-@@ -0,0 +1,303 @@
+@@ -0,0 +1,311 @@
 +import { createModuleLogger, type JsonObject } from '@companion-module/base'
 +import type OBSInstance from './main.js'
 +import { validName } from './utils.js'
@@ -978,6 +994,7 @@ index 0000000..ecc8c0b
 +	cueSteps: number
 +	/** 'pre_wait', 'post_wait', 'media' or '' */
 +	cuePhase: string
++	cuePaused: boolean
 +	/** Time left in the current wait, or in the followed media (ms). */
 +	cueRemaining: number
 +	cueMediaTime: number
@@ -1010,6 +1027,7 @@ index 0000000..ecc8c0b
 +		cueStep: 0,
 +		cueSteps: 0,
 +		cuePhase: '',
++		cuePaused: false,
 +		cueRemaining: 0,
 +		cueMediaTime: 0,
 +		cueMediaDuration: 0,
@@ -1032,7 +1050,10 @@ index 0000000..ecc8c0b
 +	cue: { en: 'CUE', fr: 'CUE', nb: 'CUE' },
 +	go: { en: 'GO', fr: 'GO', nb: 'GO' },
 +	stop: { en: 'STOP', fr: 'STOP', nb: 'STOPP' },
-+	stopCue: { en: 'Cue fade to black', fr: 'Cue fondu au noir', nb: 'Cue fade til svart' },
++	stopCue: { en: 'Cue + its media', fr: 'Cue + ses médias', nb: 'Cue + medier' },
++	pause: { en: 'PAUSE', fr: 'PAUSE', nb: 'PAUSE' },
++	play: { en: 'PLAY', fr: 'LECTURE', nb: 'SPILL' },
++	paused: { en: 'PAUSED', fr: 'EN PAUSE', nb: 'PAUSE' },
 +	stopAll: { en: 'All cue + media', fr: 'Tout cue + médias', nb: 'Alt cue + medier' },
 +	status: { en: 'STATUS', fr: 'STATUT', nb: 'STATUS' },
 +	running: { en: 'RUNNING', fr: 'EN COURS', nb: 'KJØRER' },
@@ -1095,6 +1116,7 @@ index 0000000..ecc8c0b
 +/** Text of the Running Cue Status button: a label line, then the running cue and its status, or 'No cue running'. */
 +export function cueButtonText(state: MultidestinationState): string {
 +	if (!state.runningCue) return `${mdsLabel(state, 'status')}\n${mdsLabel(state, 'noCue')}`
++	if (state.cuePaused) return `${mdsLabel(state, 'paused')}\n${state.runningCue}`
 +	const status = cueStatusText(state)
 +	return status
 +		? `${mdsLabel(state, 'running')} ${status}\n${state.runningCue}`
@@ -1203,6 +1225,7 @@ index 0000000..ecc8c0b
 +		cueStep: num(data.cueStep),
 +		cueSteps: num(data.cueSteps),
 +		cuePhase: typeof data.cuePhase === 'string' ? data.cuePhase : '',
++		cuePaused: data.cuePaused === true,
 +		cueRemaining: num(data.cueRemaining),
 +		cueMediaTime: num(data.cueMediaTime),
 +		cueMediaDuration: num(data.cueMediaDuration),
@@ -1216,6 +1239,7 @@ index 0000000..ecc8c0b
 +	'mdsDestinationsShown',
 +	'mdsCue',
 +	'mdsCueRunning',
++	'mdsCuePaused',
 +	'mdsGroupSource',
 +] as const
 +
@@ -1274,10 +1298,10 @@ index 3a8274b..68b35a9 100644
  	const presets: CompanionPresetDefinitions<OBSInstanceTypes> = Object.assign({}, ...parts.map((p) => p.presets))
 diff --git a/src/presets/multidestination.ts b/src/presets/multidestination.ts
 new file mode 100644
-index 0000000..fa72550
+index 0000000..513885f
 --- /dev/null
 +++ b/src/presets/multidestination.ts
-@@ -0,0 +1,321 @@
+@@ -0,0 +1,338 @@
 +import { CompanionPresetDefinitions, CompanionPresetSection } from '@companion-module/base'
 +import type OBSInstance from '../main.js'
 +import type { OBSInstanceTypes } from '../main.js'
@@ -1296,6 +1320,8 @@ index 0000000..fa72550
 +	toggleOn: Style.mdsToggleOn,
 +	armed: Style.mdsArmed,
 +	stopAll: Style.mdsStopAll,
++	paused: Style.mdsPaused,
++	pausedText: Style.mdsPausedText,
 +	primary: Style.mdsPrimary,
 +	primaryText: Style.mdsPrimaryText,
 +} as const
@@ -1496,7 +1522,7 @@ index 0000000..fa72550
 +		}
 +		presets['mdsCueStop'] = {
 +			type: 'simple',
-+			name: 'Stop Cue (fade to black)',
++			name: 'Stop Cue (its media fade out)',
 +			previewStyle: mdsStyle({ text: 'Stop\nCue' }),
 +			style: mdsStyle({ text: `${label('stop')}\n${label('stopCue')}` }),
 +			steps: [{ down: [{ actionId: 'mdsCue', options: { mode: 'stop', cue: '' } }], up: [] }],
@@ -1510,6 +1536,21 @@ index 0000000..fa72550
 +			style: mdsStyle({ text: label('go'), size: 24, bgcolor: MDS.preview, color: MDS.previewText }),
 +			steps: [{ down: [{ actionId: 'mdsCue', options: { mode: 'gonext', cue: '' } }], up: [] }],
 +			feedbacks: [],
++		}
++		presets['mdsCuePause'] = {
++			type: 'simple',
++			keywords: ['pause', 'play', 'resume'],
++			name: 'Pause / Play Cue',
++			previewStyle: mdsStyle({ text: 'Pause\nPlay' }),
++			style: mdsStyle({ text: label('pause') }),
++			steps: [{ down: [{ actionId: 'mdsCue', options: { mode: 'pause', cue: '' } }], up: [] }],
++			feedbacks: [
++				{
++					feedbackId: 'mdsCuePaused',
++					options: {},
++					style: { text: label('play'), bgcolor: MDS.paused, color: MDS.pausedText },
++				},
++			],
 +		}
 +		presets['mdsCueStopAll'] = {
 +			type: 'simple',
@@ -1532,7 +1573,7 @@ index 0000000..fa72550
 +				id: 'mds-cue-stop',
 +				name: 'Stop Cue',
 +				type: 'simple',
-+				presets: ['mdsCueGo', 'mdsCueStop', 'mdsCueStopAll', 'mdsCueStatus'],
++				presets: ['mdsCueGo', 'mdsCuePause', 'mdsCueStop', 'mdsCueStopAll', 'mdsCueStatus'],
 +			},
 +		)
 +		presets['mdsCueStatus'] = {
@@ -1600,10 +1641,10 @@ index 0000000..fa72550
 +	return { presets, sections }
 +}
 diff --git a/src/presets/style.ts b/src/presets/style.ts
-index 96a1cd2..cbd532b 100644
+index 96a1cd2..722fe0f 100644
 --- a/src/presets/style.ts
 +++ b/src/presets/style.ts
-@@ -28,6 +28,17 @@ export const Style = {
+@@ -28,6 +28,19 @@ export const Style = {
  	alert: Color.Crimson, // Muted/error
  	caution: Color.Yellow, // Threshold warning
  	disabled: Color.Gray, // Not applicable/no signal
@@ -1616,6 +1657,8 @@ index 96a1cd2..cbd532b 100644
 +	mdsToggleOn: 0x2f5fd0, // Setting on
 +	mdsArmed: 0x18264a, // Cue in Preview
 +	mdsStopAll: 0x5a1a17,
++	mdsPaused: 0xe2a23b, // Cue paused (with dark text)
++	mdsPausedText: 0x1d1405,
 +	mdsPrimary: 0xe6e8ee, // Transition
 +	mdsPrimaryText: 0x0d0f14,
  } as const

@@ -22,12 +22,39 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #include <QWidget>
 
+#include <vector>
+
 class QLabel;
 class QSlider;
 class QToolButton;
+class QVBoxLayout;
 
-/* Lecteur pour la source média sélectionnée : lecture/pause, arrêt,
- * redémarrage, barre de position et temps. */
+/* Une ligne de lecteur : nom, redémarrer, lecture/pause, arrêt, position,
+ * temps. */
+class MediaRow : public QWidget {
+	Q_OBJECT
+
+public:
+	MediaRow(obs_source_t *source, const QString &tag, QWidget *parent);
+
+	obs_source_t *Source() const { return raw; }
+	void Poll();
+
+private:
+	OBSWeakSource source;
+	obs_source_t *raw = nullptr;
+	QLabel *nameLabel = nullptr;
+	QLabel *timeLabel = nullptr;
+	QSlider *slider = nullptr;
+	QToolButton *playButton = nullptr;
+	QToolButton *stopButton = nullptr;
+	QToolButton *restartButton = nullptr;
+	QString tag;
+	bool seeking = false;
+};
+
+/* Dock Contrôles média : la source média sélectionnée (en haut), puis
+ * tous les médias qui jouent, médias des cues compris. */
 class MediaControls : public QWidget {
 	Q_OBJECT
 
@@ -36,16 +63,17 @@ public:
 
 	void SetSource(obs_source_t *source);
 
-private:
-	void Poll();
 	static QString FormatTime(int64_t ms);
 
-	OBSWeakSource source;
-	QLabel *nameLabel = nullptr;
-	QLabel *timeLabel = nullptr;
-	QSlider *slider = nullptr;
-	QToolButton *playButton = nullptr;
-	QToolButton *stopButton = nullptr;
-	QToolButton *restartButton = nullptr;
-	bool seeking = false;
+private:
+	void Poll();
+
+	OBSWeakSource selected;
+	QLabel *emptyLabel = nullptr;
+	QVBoxLayout *rowsLayout = nullptr;
+	std::vector<MediaRow *> rows;
+	/* Ordre affiché (sélection d'abord) : reconstruit quand il change. */
+	std::vector<obs_source_t *> shown;
+	/* Médias mis en pause pendant qu'ils étaient affichés : gardés. */
+	std::vector<OBSWeakSource> sticky;
 };

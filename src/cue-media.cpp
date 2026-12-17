@@ -763,6 +763,16 @@ bool Playing(const std::string &id)
 	return m && m->playing;
 }
 
+void SetPaused(const std::string &id, bool paused)
+{
+	Media *m = FindMedia(id);
+	if (!m || !m->source || !m->playing)
+		return;
+	obs_source_media_play_pause(m->source, paused);
+	obs_log(LOG_INFO, "média de cue « %s » : %s", m->name.c_str(), paused ? "pause" : "reprise");
+	emit Signals() -> stateChanged();
+}
+
 bool AnyPlaying()
 {
 	for (auto &m : medias) {

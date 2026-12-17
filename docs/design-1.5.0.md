@@ -37,3 +37,7 @@ Interface redesign (validated Dec 17, also in 1.5.0), from the design canvas "Mu
 23. Companion texts follow the plugin's language setting (English by default), through module variables so placed buttons follow a language change; preset names change on reconnection.
 24. One build for everything.
 25. **Colors follow the OBS theme** (validated Dec 17, replaces "whatever the OBS theme" in 20): new setting **Settings → Appearance…**, default "Follow the OBS theme", or "Plugin colors". Yami, Grey, Acri, Classic, Rachni and Light get the palettes of the canvas pages "Thème …"; System and custom themes use the plugin colors. A theme change in OBS recolors the open studio at once. Green Preview, red Program and GO keep their colors; Light uses darker tones for tags. Companion keys keep fixed colors.
+26. **Stop** (validated Dec 17, replaces 13 for the Stop button): stops the running cue (or the last one started) and fades out its media; the scene on air stays; the fade to black is removed. **Pause / Play**: one toggle button, pauses the running cue's media and waits (Companion button too).
+27. **Media controls dock**: lists every media playing (cue media included), the selected source on top.
+28. **Stop / fade "At end of"**: start when a chosen media of the same cue ends.
+29. **Icons**: line icons instead of emoji / blue-filled icons, everywhere in the plugin.

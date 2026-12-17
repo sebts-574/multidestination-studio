@@ -54,6 +54,9 @@ struct CueStep {
 	 * de l'opérateur (barre espace, bouton GO). Sans effet sur la première
 	 * scène, que lance le départ de la cue. */
 	bool waitGo = false;
+	/* Stop / Fondu : part à la fin de ce média de la cue (id CueMedia ;
+	 * vide = départ normal). */
+	std::string afterMedia;
 };
 
 struct Cue {
@@ -96,8 +99,17 @@ public:
 	bool WaitingGo() const { return Running() && phase == PhaseWaitGo; }
 	/* Arrête la cue sans rien changer à l'antenne. */
 	void Stop();
-	/* Bouton « Arrêter la cue » : arrêt avec un fondu au noir. */
-	void StopWithFade();
+	/* Bouton Stop : la cue en cours (ou la dernière lancée) s'arrête et
+	 * ses médias disparaissent en fondu ; la scène à l'antenne ne change
+	 * pas. */
+	void StopCue();
+	/* Pause / reprise de la cue en cours (ou de la dernière lancée) : ses
+	 * médias et ses attentes. */
+	void SetPaused(bool paused);
+	void TogglePause() { SetPaused(!paused); }
+	bool Paused() const { return paused; }
+	/* Une cue (ou ses médias) peut être mise en pause. */
+	bool CanPause() const;
 	/* « Tout arrêter » : la cue en cours s'arrête et tous les médias
 	 * disparaissent en fondu ; la scène à l'antenne ne change pas. */
 	void StopAll();
@@ -130,6 +142,7 @@ private:
 	void RunMediaStep(const CueStep &step);
 	void Finish();
 	void Schedule(int ms, std::function<void()> fn);
+	void MediaDone();
 	void StartPhase(int phase, int ms);
 	void WatchMedia(obs_source_t *scene);
 	void WatchSource(obs_source_t *source);
@@ -149,8 +162,18 @@ private:
 	int firstDurationMs = -1;
 	/* Dernière scène de la dernière cue finie (« Arrêter » la ferme en
 	 * fondu tant qu'elle est à l'antenne). */
-	OBSWeakSource lastCueScene;
 	int generation = 0;
+	/* Médias lancés par la dernière cue (Stop, Pause). */
+	std::vector<std::string> cueMedia;
+	/* Attente en cours (une seule à la fois) : relancée après une pause. */
+	QTimer stepTimer;
+	std::function<void()> stepFn;
+	bool paused = false;
+	int pausedRemaining = -1;
+	qint64 pausedAt = 0;
+	/* Fin du média suivi : lance cet élément au lieu de passer au
+	 * suivant (Stop « à la fin de … »). */
+	std::function<void()> onMediaEnd;
 
 	/* Suivi de l'étape en cours. */
 	enum Phase { PhaseNone, PhasePreWait, PhaseOnAir, PhasePostWait, PhaseMedia, PhaseWaitGo };

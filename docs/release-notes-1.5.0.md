@@ -8,8 +8,9 @@ The studio and every plugin window get a new, modern but light look.
 - **Colors follow the OBS theme** (Yami, Grey, Acri, Classic, Rachni, Light) and change with it. **Settings → Appearance…** keeps the plugin's own dark colors instead. Other themes (System, custom) use the plugin colors. Preview green, Program red and GO stay the same everywhere.
 
 - **Studio**: column titles **Preview** (green dot) and **Program** (red dot); each tile has icon buttons (full size, lock) and, in Program, the name of the scene on air. Outlines: active Preview tile green, Program tiles red. **Transition** is the main button; quick transitions are pills.
-- **Cues dock**: a big **GO** at the top with **Stop** (fade to black) and **Stop all**, and a status line (running cue and element, or next cue). Each element shows its type, its start, its fades and, for a playing media, its time and a progress bar. Toolbar at the bottom: **+ Cue**, **+ Media**, edit, delete, move up / down.
+- **Cues dock**: a big **GO** at the top with **Pause / Play**, **Stop** and **Stop all**, and a status line (running cue and element, or next cue). Each element shows its type, its start, its fades and, for a playing media, its time and a progress bar. Toolbar at the bottom: **+ Cue**, **+ Media**, edit, delete, move up / down.
 - **Cue editor**: the list of elements on the left, the settings of the selected element on the right (start, transition, fades, then, destinations, audio outputs).
+- **Icons**: line icons in the plugin colors replace the colored emoji icons (Media controls, Audio mixer, cue states, Cues dock toolbar).
 - **Library**: files with thumbnails (images), the file in Preview outlined in green, the file on air in red.
 - **Manage destinations**: tags **blended** and **locked**.
 - **About** and every other dialog follow the new style. The **Inter** font is included (SIL Open Font License).
@@ -24,10 +25,14 @@ The Cues dock is reworked: besides changing scenes, a cue now plays media (click
 - **Video** plays in an **overlay** above the program of each destination: the scene on air stays underneath and can still be changed by hand, the video keeps playing. By default full screen (aspect ratio kept) in every destination.
 - **Placement per destination**: select a video element in the Cues dock: each Preview shows it over the scene; move and resize it with the handles (or Cmd/Ctrl + wheel). **Right-click → Show in** chooses the destinations.
 - **Audio files** have no picture: sound only.
+- **Stop / fade at the end of a media**: a Stop / fade element can start when a chosen media of the same cue ends (Start: **At end of**).
 - **Fades**: fade in and fade out per media (picture and sound), 0.5 s by default.
 - **Media lifetime**: a media plays to its end (or loops) even when the next cue starts. It stops with a **Stop / fade** element or with **Stop all**. GO on a cue whose media is already playing restarts it from the beginning.
-- **Stop all** (top of the Cues dock and right-click, Companion): stops the running cue and fades out every media, without changing the scene on air. The **Stop cue** button keeps its fade to black.
+- **Stop** (next to GO, right-click, Companion): stops the running cue (or the last one started) and fades out its media. The scene on air stays: no more fade to black.
+- **Pause / Play** (one button next to GO, right-click, Companion): pauses the running cue (or the last one started): its media and its waits. Play, or GO, resumes where it was.
+- **Stop all** (top of the Cues dock and right-click, Companion): stops the running cue and fades out every media, without changing the scene on air.
 - **Properties**: double-click a media element for its OBS properties (loop, etc.).
+- **Media controls dock**: lists every media playing, cue media included, each with play / pause, stop, position and time; the selected source stays on top.
 - **Sound**: media appear in the Audio mixer and use the audio outputs (device, channels, mono, pan) like any source.
 - **Ready to go**: every cue media is opened when the show loads, on its first frame.
 - Existing cues and shows keep working unchanged.
@@ -36,6 +41,7 @@ The Cues dock is reworked: besides changing scenes, a cue now plays media (click
 New version `obs-studio-4.0.0-multidestination.6.tgz`:
 - **Stop All** (cue action mode and preset) stops the running cue and fades out every cue media.
 - **GO** (cue action mode and preset): like the space bar of the studio.
+- **Pause / Play** (cue action mode and preset, shows PLAY while paused) and **Stop Cue**: same as the studio buttons.
 - Buttons in the studio colors, with a short first line (PREVIEW, PROGRAM, STOP…) in the language of the plugin (English, French or Norwegian; English otherwise).
 
 ## Documentation

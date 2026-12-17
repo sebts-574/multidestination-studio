@@ -127,6 +127,7 @@ void GetState(obs_data_t *, obs_data_t *response, void *)
 		/* Avancement de la cue en cours (retour pendant la lecture d'un
 		 * média, temps restant d'une attente). */
 		obs_data_set_int(response, "cueStep", engine.Running() ? engine.RunningStep() + 1 : 0);
+		obs_data_set_bool(response, "cuePaused", engine.Paused());
 		obs_data_set_int(response, "cueSteps", running ? int64_t(running->steps.size()) : 0);
 		obs_data_set_string(response, "cuePhase", engine.PhaseName());
 		obs_data_set_int(response, "cueRemaining", engine.RemainingMs());
@@ -242,7 +243,20 @@ void GoNextCue(obs_data_t *, obs_data_t *response, void *)
 void StopCue(obs_data_t *, obs_data_t *response, void *)
 {
 	OnUi([response]() {
-		CueEngine::Get().StopWithFade();
+		CueEngine::Get().StopCue();
+		Ok(response);
+	});
+}
+
+/* Pause / reprise de la cue en cours ("paused" absent : bascule). */
+void PauseCue(obs_data_t *request, obs_data_t *response, void *)
+{
+	const bool toggle = !obs_data_has_user_value(request, "paused");
+	const bool value = obs_data_get_bool(request, "paused");
+	OnUi([response, toggle, value]() {
+		CueEngine &engine = CueEngine::Get();
+		engine.SetPaused(toggle ? !engine.Paused() : value);
+		obs_data_set_bool(response, "paused", engine.Paused());
 		Ok(response);
 	});
 }
@@ -488,6 +502,7 @@ void RemoteControl::Register()
 		{"GoCue", GoCue},
 		{"StopCue", StopCue},
 		{"StopAllCues", StopAllCues},
+		{"PauseCue", PauseCue},
 		{"GoNextCue", GoNextCue},
 		{"SetAfterTransition", SetAfterTransition},
 		{"SetDestinationsShown", SetDestinationsShown},

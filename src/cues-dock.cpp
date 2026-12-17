@@ -28,6 +28,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "reorder-list.hpp"
 #include "text.hpp"
 #include "theme.hpp"
+#include "icons.hpp"
 
 #include <obs-frontend-api.h>
 
@@ -241,6 +242,8 @@ QString StepStart(size_t index, const CueStep &step)
 	QString start = index == 0    ? Tr("MDS.CueStartLaunch")
 			: step.waitGo ? Tr("MDS.CueStartGoShort")
 				      : Tr("MDS.CueStartAfter");
+	if (index > 0 && step.type == CueStepStop && !step.afterMedia.empty())
+		start = Tr("MDS.CueStartMediaEndOf").arg(MediaName(step.afterMedia));
 	if (step.preWaitMs > 0)
 		start += " · " + Tr("MDS.CueAfterDelay").arg(Seconds(step.preWaitMs));
 	return start;
@@ -372,8 +375,12 @@ private:
 		bold.setWeight(QFont::DemiBold);
 		p->setFont(bold);
 		p->setPen(Theme::Text);
-		QString prefix = state == "running" ? QString::fromUtf8("▶ ") : QString();
-		const QString title = prefix + index.data(ROLE_TITLE).toString();
+		const QString title = index.data(ROLE_TITLE).toString();
+		/* Cue en cours : petit triangle de lecture avant le nom. */
+		if (state == "running") {
+			Icons::Paint(p, QRectF(x, r.center().y() - 7, 14, 14), Icons::Play, Theme::PreviewText);
+			x += 18;
+		}
 		/* Pastille à droite. */
 		int right = r.right() - 8;
 		if (state == "running" || state == "armed") {
@@ -433,6 +440,27 @@ private:
 		const int x = badge.right() + 10;
 		int right = r.right() - 8;
 		const QString rightText = index.data(ROLE_RIGHT).toString();
+		/* État de l'étape : un signe en tête (⏱ ● ▶ ⏸) devient une icône
+		 * au trait (les émojis sont dessinés en couleur par Windows). */
+		QString shownRight = rightText;
+		Icons::Kind rightIcon = Icons::Play;
+		bool hasIcon = false;
+		const struct {
+			const char *glyph;
+			Icons::Kind kind;
+		} marks[] = {{"\u23F1", Icons::Timer},
+			     {"\u25CF", Icons::Wait},
+			     {"\u25B6", Icons::Play},
+			     {"\u23F8", Icons::Pause}};
+		for (const auto &m : marks) {
+			const QString g = QString::fromUtf8(m.glyph);
+			if (rightText.startsWith(g + " ")) {
+				shownRight = rightText.mid(g.size() + 1);
+				rightIcon = m.kind;
+				hasIcon = true;
+				break;
+			}
+		}
 		QFont small = font;
 		small.setPixelSize(11);
 		QFont title = font;
@@ -441,11 +469,15 @@ private:
 		if (!rightText.isEmpty()) {
 			QFont rf = font;
 			rf.setPixelSize(12);
-			const int w = QFontMetrics(rf).horizontalAdvance(rightText) + 4;
+			const int w = QFontMetrics(rf).horizontalAdvance(shownRight) + 4;
 			p->setFont(rf);
-			p->setPen(Theme::C(QColor(0xC9, 0xD3, 0xE8)));
-			p->drawText(QRect(right - w, r.top() + 6, w, 20), Qt::AlignRight | Qt::AlignVCenter, rightText);
-			right -= w + 8;
+			const QColor rc = Theme::C(QColor(0xC9, 0xD3, 0xE8));
+			p->setPen(rc);
+			p->drawText(QRect(right - w, r.top() + 6, w, 20), Qt::AlignRight | Qt::AlignVCenter,
+				    shownRight);
+			if (hasIcon)
+				Icons::Paint(p, QRectF(right - w - 16, r.top() + 9, 14, 14), rightIcon, rc);
+			right -= w + 8 + (hasIcon ? 18 : 0);
 		}
 		p->setFont(title);
 		p->setPen(selected ? QColor(Qt::white) : Theme::Text);
@@ -603,7 +635,8 @@ public:
 		auto *addScene = new QPushButton(QString::fromUtf8("＋ ") + Tr("MDS.CueScene"), left);
 		auto *addMedia = new QPushButton(QString::fromUtf8("＋ ") + Tr("MDS.CueAddMediaShort"), left);
 		auto *addStop = new QPushButton(QString::fromUtf8("＋ ") + Tr("MDS.CueStopTitle"), left);
-		auto *remove = new QPushButton(QString::fromUtf8("−"), left);
+		auto *remove = new QPushButton(left);
+		Icons::Set(remove, Icons::Minus);
 		remove->setToolTip(Tr("MDS.CueRemoveScene"));
 		remove->setFixedWidth(34);
 		buttons->addWidget(addScene);
@@ -790,8 +823,28 @@ private:
 		targetCombo = new QComboBox(p);
 		targetCombo->setMinimumWidth(260);
 		rowTarget = AddRow(p, Tr("MDS.CueStopTarget"), targetCombo);
-		rowStart = AddRow(p, Tr("MDS.CueStart"),
-				  Segmented(p, startAuto, startGo, Tr("MDS.CueStartAfter"), Tr("MDS.CueStartGoShort")));
+		/* Départ : à la suite, sur GO, ou (Stop / Fondu) à la fin d'un
+		 * média de la cue. */
+		auto *startCell = new QWidget(p);
+		auto *startLayout = new QHBoxLayout(startCell);
+		startLayout->setContentsMargins(0, 0, 0, 0);
+		startLayout->setSpacing(8);
+		QWidget *seg =
+			Segmented(startCell, startAuto, startGo, Tr("MDS.CueStartAfter"), Tr("MDS.CueStartGoShort"));
+		startEnd = new QPushButton(Tr("MDS.CueStartMediaEnd"), seg);
+		startEnd->setCheckable(true);
+		Theme::Style(startEnd, "QPushButton { border-top-left-radius: 0; border-bottom-left-radius: 0;"
+				       " border-left: none; }");
+		Theme::Style(startGo, "QPushButton { border-radius: 0; border-left: none; }");
+		seg->layout()->addWidget(startEnd);
+		if (auto *group = seg->findChild<QButtonGroup *>())
+			group->addButton(startEnd);
+		startLayout->addWidget(seg);
+		afterCombo = new QComboBox(startCell);
+		afterCombo->setMinimumWidth(180);
+		afterCombo->setToolTip(Tr("MDS.CueStartMediaEndTip"));
+		startLayout->addWidget(afterCombo);
+		rowStart = AddRow(p, Tr("MDS.CueStart"), startCell);
 		startLaunch = new QLabel(Tr("MDS.CueStartLaunch"), p);
 		grid->addWidget(startLaunch, grid->rowCount() - 1, 1, Qt::AlignLeft | Qt::AlignVCenter);
 		preSpin = SecondsSpin(0, p);
@@ -860,6 +913,8 @@ private:
 		connect(sceneCombo, &QComboBox::currentIndexChanged, this, store);
 		connect(targetCombo, &QComboBox::currentIndexChanged, this, store);
 		connect(startAuto, &QPushButton::toggled, this, store);
+		connect(startEnd, &QPushButton::toggled, this, store);
+		connect(afterCombo, &QComboBox::currentIndexChanged, this, store);
 		connect(preSpin, &QDoubleSpinBox::valueChanged, this, store);
 		connect(transitionCombo, &QComboBox::currentIndexChanged, this, [this]() {
 			UpdateDurationField(transitionCombo, durationSpin);
@@ -982,8 +1037,23 @@ private:
 			const bool first = row == 0;
 			startAuto->parentWidget()->setVisible(!first);
 			startLaunch->setVisible(first);
-			startAuto->setChecked(!s.waitGo);
-			startGo->setChecked(s.waitGo);
+			/* Médias de cette cue qu'un Stop peut attendre. */
+			afterCombo->clear();
+			for (const auto &st : steps) {
+				if (st.type == CueStepMedia &&
+				    afterCombo->findData(QString::fromStdString(st.media)) < 0)
+					afterCombo->addItem(MediaName(st.media), QString::fromStdString(st.media));
+			}
+			const bool stopType = type == CueStepStop;
+			const bool canWait = stopType && afterCombo->count() > 0;
+			startEnd->setVisible(canWait);
+			const bool waitsMedia = canWait && !s.afterMedia.empty();
+			const int ai = afterCombo->findData(QString::fromStdString(s.afterMedia));
+			afterCombo->setCurrentIndex(ai >= 0 ? ai : 0);
+			afterCombo->setVisible(waitsMedia && !first);
+			startAuto->setChecked(!s.waitGo && !waitsMedia);
+			startGo->setChecked(s.waitGo && !waitsMedia);
+			startEnd->setChecked(waitsMedia);
 			preSpin->setValue(s.preWaitMs / 1000.0);
 			const int tri = transitionCombo->findData(QString::fromStdString(s.transition));
 			transitionCombo->setCurrentIndex(tri >= 0 ? tri : 0);
@@ -1068,6 +1138,10 @@ private:
 		if (s.type == CueStepStop)
 			s.media = targetCombo->currentData().toString().toStdString();
 		s.waitGo = current > 0 && startGo->isChecked();
+		const bool waitsMedia = s.type == CueStepStop && current > 0 && startEnd->isVisible() &&
+					startEnd->isChecked() && afterCombo->count() > 0;
+		s.afterMedia = waitsMedia ? afterCombo->currentData().toString().toStdString() : std::string();
+		afterCombo->setVisible(waitsMedia);
 		s.preWaitMs = int(preSpin->value() * 1000.0 + 0.5);
 		if (s.type == CueStepScene) {
 			s.transition = transitionCombo->currentData().toString().toStdString();
@@ -1100,6 +1174,8 @@ private:
 	QComboBox *targetCombo = nullptr;
 	QPushButton *startAuto = nullptr;
 	QPushButton *startGo = nullptr;
+	QPushButton *startEnd = nullptr;
+	QComboBox *afterCombo = nullptr;
 	QLabel *startLaunch = nullptr;
 	QDoubleSpinBox *preSpin = nullptr;
 	QComboBox *transitionCombo = nullptr;
@@ -1157,16 +1233,29 @@ CuesPanel::CuesPanel(QWidget *parent) : QWidget(parent)
 		if (Manager::Get().CuesEnabled())
 			CueEngine::Get().GoNext();
 	});
-	auto *stop = new QPushButton(QString::fromUtf8("■"), head);
+	/* Pause / Play (un seul bouton) : la cue en cours et ses médias. */
+	pauseButton = new QPushButton(head);
+	Icons::Set(pauseButton, Icons::Pause);
+	pauseButton->setIconSize(QSize(16, 16));
+	pauseButton->setToolTip(Tr("MDS.CuePause"));
+	pauseButton->setFixedSize(34, 34);
+	pauseButton->setEnabled(false);
+	connect(pauseButton, &QPushButton::clicked, this, []() { CueEngine::Get().TogglePause(); });
+	/* Stop : la cue en cours s'arrête, ses médias en fondu ; la scène ne
+	 * change pas. */
+	auto *stop = new QPushButton(head);
+	Icons::Set(stop, Icons::Stop);
+	stop->setIconSize(QSize(16, 16));
 	stop->setToolTip(Tr("MDS.CueStop"));
 	stop->setFixedSize(34, 34);
-	connect(stop, &QPushButton::clicked, this, []() { CueEngine::Get().StopWithFade(); });
+	connect(stop, &QPushButton::clicked, this, []() { CueEngine::Get().StopCue(); });
 	auto *stopAll = new QPushButton(Tr("MDS.CueStopAllShort"), head);
 	Theme::SetRole(stopAll, "danger");
 	stopAll->setToolTip(Tr("MDS.CueStopAll"));
 	stopAll->setMinimumHeight(34);
 	connect(stopAll, &QPushButton::clicked, this, []() { CueEngine::Get().StopAll(); });
 	buttons->addWidget(go);
+	buttons->addWidget(pauseButton);
 	buttons->addWidget(stop);
 	buttons->addWidget(stopAll);
 	headLayout->addLayout(buttons);
@@ -1270,10 +1359,13 @@ CuesPanel::CuesPanel(QWidget *parent) : QWidget(parent)
 			connect(menu.addAction(Tr("MDS.CueRemove")), &QAction::triggered, this,
 				&CuesPanel::RemoveSelected);
 		}
-		if (CueEngine::Get().Running()) {
+		if (CueEngine::Get().CanPause()) {
 			menu.addSeparator();
+			const bool paused = CueEngine::Get().Paused();
+			connect(menu.addAction(Tr(paused ? "MDS.CueResume" : "MDS.CuePause")), &QAction::triggered,
+				this, []() { CueEngine::Get().TogglePause(); });
 			connect(menu.addAction(Tr("MDS.CueStop")), &QAction::triggered, this,
-				[]() { CueEngine::Get().StopWithFade(); });
+				[]() { CueEngine::Get().StopCue(); });
 		}
 		if (CueEngine::Get().Running() || CueMedia::AnyPlaying()) {
 			connect(menu.addAction(Tr("MDS.CueStopAll")), &QAction::triggered, this,
@@ -1288,7 +1380,6 @@ CuesPanel::CuesPanel(QWidget *parent) : QWidget(parent)
 	connect(CueMedia::Signals(), &CueMedia::Notifier::changed, this, &CuesPanel::UpdateState);
 	connect(CueMedia::Signals(), &CueMedia::Notifier::stateChanged, this, &CuesPanel::UpdateState);
 
-	QStyle *st = style();
 	QToolBar *bar = DockStyle::Toolbar(this);
 	bar->setToolButtonStyle(Qt::ToolButtonTextOnly);
 	QAction *newCue = bar->addAction(QString::fromUtf8("＋ ") + Tr("MDS.Cue"));
@@ -1297,19 +1388,24 @@ CuesPanel::CuesPanel(QWidget *parent) : QWidget(parent)
 	QAction *newMedia = bar->addAction(QString::fromUtf8("＋ ") + Tr("MDS.CueAddMediaShort"));
 	newMedia->setToolTip(Tr("MDS.CueAddMedia"));
 	connect(newMedia, &QAction::triggered, this, [this]() { AddMediaToCurrent(); });
-	QAction *edit = bar->addAction(st->standardIcon(QStyle::SP_FileDialogDetailedView), QString::fromUtf8("⚙"));
+	bar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+	QAction *edit = bar->addAction(QString());
+	Icons::Set(edit, Icons::Gear);
 	edit->setToolTip(Tr("MDS.CueEdit"));
 	connect(edit, &QAction::triggered, this, [this]() { EditCue(CurrentCueId()); });
-	QAction *del = bar->addAction(QString::fromUtf8("−"));
+	QAction *del = bar->addAction(QString());
+	Icons::Set(del, Icons::Minus);
 	del->setToolTip(Tr("MDS.CueRemove"));
 	connect(del, &QAction::triggered, this, [this]() { RemoveSelected(); });
 	auto *spacer = new QWidget(bar);
 	spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 	bar->addWidget(spacer);
-	QAction *up = bar->addAction(QString::fromUtf8("↑"));
+	QAction *up = bar->addAction(QString());
+	Icons::Set(up, Icons::Up);
 	up->setToolTip(Tr("MDS.MoveUp"));
 	connect(up, &QAction::triggered, this, [this]() { MoveCue(-1); });
-	QAction *down = bar->addAction(QString::fromUtf8("↓"));
+	QAction *down = bar->addAction(QString());
+	Icons::Set(down, Icons::Down);
 	down->setToolTip(Tr("MDS.MoveDown"));
 	connect(down, &QAction::triggered, this, [this]() { MoveCue(1); });
 
@@ -1499,8 +1595,16 @@ void CuesPanel::UpdateStatus()
 	if (!status)
 		return;
 	const CueEngine &engine = CueEngine::Get();
+	if (pauseButton) {
+		const bool paused = engine.Paused();
+		pauseButton->setEnabled(engine.CanPause());
+		Icons::Set(pauseButton, paused ? Icons::Play : Icons::Pause);
+		pauseButton->setToolTip(Tr(paused ? "MDS.CueResume" : "MDS.CuePause"));
+	}
 	QString text;
-	if (const Cue *cue = engine.Find(engine.RunningId())) {
+	if (engine.Paused()) {
+		text = Theme::Css("<span style=\"color:#F2C46B\">&#9679;</span>&nbsp; ") + Tr("MDS.CueStatusPaused");
+	} else if (const Cue *cue = engine.Find(engine.RunningId())) {
 		text = Theme::Css("<span style=\"color:#FF8A82\">&#9679;</span>&nbsp; ") +
 		       Tr("MDS.CueStatusRunning")
 			       .arg(QString::fromStdString(cue->name).toHtmlEscaped())

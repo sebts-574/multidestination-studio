@@ -26,6 +26,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 class OrganizerTree;
 class QLabel;
+class QPushButton;
 class QTreeWidgetItem;
 #include <QStringList>
 
@@ -59,5 +60,6 @@ private:
 
 	OrganizerTree *tree = nullptr;
 	QLabel *status = nullptr;
+	QPushButton *pauseButton = nullptr;
 	bool refreshing = false;
 };

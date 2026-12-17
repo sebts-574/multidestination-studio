@@ -95,6 +95,8 @@ void FadeOut(const std::string &id, int ms = -1);
  * la durée donnée. */
 void FadeOutAll(int ms = -1);
 bool Playing(const std::string &id);
+/* Met en pause / reprend un média en lecture (sans fondu). */
+void SetPaused(const std::string &id, bool paused);
 bool AnyPlaying();
 
 /* Réglage de la position dans les Aperçus. */

@@ -54,6 +54,13 @@ CueEngine::CueEngine()
 {
 	ticker.setInterval(250);
 	connect(&ticker, &QTimer::timeout, this, &CueEngine::Tick);
+	stepTimer.setSingleShot(true);
+	connect(&stepTimer, &QTimer::timeout, this, [this]() {
+		auto fn = std::move(stepFn);
+		stepFn = nullptr;
+		if (fn)
+			fn();
+	});
 	Manager &m = Manager::Get();
 	/* Une autre scène choisie en Aperçu : la cue n'est plus armée. */
 	connect(&m, &Manager::previewChanged, this, [this]() {
@@ -145,11 +152,18 @@ void CueEngine::Disarm()
 
 void CueEngine::Schedule(int ms, std::function<void()> fn)
 {
+	/* Une seule attente à la fois ; Stop l'annule (génération), Pause la
+	 * fige. */
 	const int gen = generation;
-	QTimer::singleShot(std::max(0, ms), this, [this, gen, fn]() {
+	stepFn = [this, gen, fn]() {
 		if (gen == generation)
 			fn();
-	});
+	};
+	if (paused) {
+		pausedRemaining = std::max(0, ms);
+		return;
+	}
+	stepTimer.start(std::max(0, ms));
 }
 
 bool CueEngine::Go(const std::string &id, bool cut, obs_source_t *transition, int durationMs)
@@ -163,7 +177,9 @@ bool CueEngine::Go(const std::string &id, bool cut, obs_source_t *transition, in
 	firstCut = cut;
 	firstTransition = transition ? OBSGetWeakRef(transition) : OBSWeakSource();
 	firstDurationMs = durationMs;
-	lastCueScene = nullptr;
+	if (paused)
+		SetPaused(false);
+	cueMedia.clear();
 	armedId.clear();
 	obs_log(LOG_INFO, "cue « %s » lancée (%zu scène(s))", cue->name.c_str(), cue->steps.size());
 	ticker.start();
@@ -189,6 +205,20 @@ void CueEngine::RunStep()
 	}
 	const CueStep step = cue->steps[size_t(runningStep)];
 	emit stateChanged();
+	/* Stop / Fondu « à la fin de » un média de la cue : attend la fin de
+	 * ce média (tout de suite s'il ne joue pas), puis le pré-délai. */
+	if (step.type == CueStepStop && !step.afterMedia.empty() && CueMedia::Playing(step.afterMedia)) {
+		WatchSource(CueMedia::SourceOf(step.afterMedia));
+		if (OBSGetStrongRef(media)) {
+			obs_log(LOG_INFO, "cue : Stop en attente de la fin d'un média");
+			onMediaEnd = [this, step]() {
+				StartPhase(PhasePreWait, step.preWaitMs);
+				Schedule(step.preWaitMs, [this, step]() { RunMediaStep(step); });
+			};
+			StartPhase(PhaseMedia, 0);
+			return;
+		}
+	}
 	StartPhase(PhasePreWait, step.preWaitMs);
 	if (step.type != CueStepScene) {
 		Schedule(step.preWaitMs, [this, step]() { RunMediaStep(step); });
@@ -256,6 +286,8 @@ void CueEngine::RunMediaStep(const CueStep &step)
 {
 	if (step.type == CueStepMedia) {
 		CueMedia::Play(step.media);
+		if (std::find(cueMedia.begin(), cueMedia.end(), step.media) == cueMedia.end())
+			cueMedia.push_back(step.media);
 	} else if (step.media.empty()) {
 		obs_log(LOG_INFO, "cue : fondu de sortie de tous les médias");
 		CueMedia::FadeOutAll(step.fadeMs);
@@ -283,6 +315,11 @@ void CueEngine::RunMediaStep(const CueStep &step)
 
 bool CueEngine::GoNext()
 {
+	/* En pause : GO reprend (comme le bouton Play). */
+	if (paused) {
+		SetPaused(false);
+		return true;
+	}
 	if (WaitingGo()) {
 		obs_log(LOG_INFO, "cue : GO");
 		Advance();
@@ -313,6 +350,7 @@ bool CueEngine::GoNext()
 
 void CueEngine::Advance()
 {
+	onMediaEnd = nullptr;
 	mediaGeneration++;
 	mediaEnded.Disconnect();
 	mediaHeld = nullptr;
@@ -334,7 +372,23 @@ void CueEngine::OnMediaEnded(int gen)
 {
 	if (gen != mediaGeneration.load() || !Running() || phase != PhaseMedia)
 		return;
-	obs_log(LOG_INFO, "cue : fin du média, scène suivante");
+	obs_log(LOG_INFO, "cue : fin du média");
+	MediaDone();
+}
+
+/* Fin du média suivi : élément suivant, ou l'élément qui l'attendait. */
+void CueEngine::MediaDone()
+{
+	if (onMediaEnd) {
+		auto fn = std::move(onMediaEnd);
+		onMediaEnd = nullptr;
+		mediaGeneration++;
+		mediaEnded.Disconnect();
+		mediaHeld = nullptr;
+		media = nullptr;
+		fn();
+		return;
+	}
 	Advance();
 }
 
@@ -423,10 +477,14 @@ void CueEngine::Tick()
 {
 	if (!Running())
 		return;
+	if (paused) {
+		emit progressChanged();
+		return;
+	}
 	if (phase == PhaseMedia) {
 		OBSSource src = OBSGetStrongRef(media);
 		if (!src) {
-			Advance();
+			MediaDone();
 			return;
 		}
 		const obs_media_state state = obs_source_media_get_state(src);
@@ -438,7 +496,7 @@ void CueEngine::Tick()
 		/* Un média qui ne démarre jamais (déjà fini, pas de redémarrage)
 		 * ne bloque pas la cue plus de 5 s. */
 		if ((finished && mediaStarted) || (!mediaStarted && NowMs() - phaseStart > 5000)) {
-			Advance();
+			MediaDone();
 			return;
 		}
 	}
@@ -471,7 +529,8 @@ qint64 CueEngine::RemainingMs() const
 		int64_t t = 0, d = 0;
 		return MediaTimes(t, d) ? std::max<int64_t>(0, d - t) : 0;
 	}
-	return std::max<qint64>(0, phaseLength - (NowMs() - phaseStart));
+	const qint64 now = paused ? pausedAt : NowMs();
+	return std::max<qint64>(0, phaseLength - (now - phaseStart));
 }
 
 bool CueEngine::MediaTimes(int64_t &time, int64_t &duration) const
@@ -488,6 +547,8 @@ QString CueEngine::StatusText() const
 {
 	if (!Running())
 		return QString();
+	if (paused)
+		return QString("⏸ %1").arg(Tr("MDS.CuePausedShort"));
 	const qint64 elapsed = NowMs() - phaseStart;
 	switch (phase) {
 	case PhasePreWait:
@@ -518,25 +579,69 @@ void CueEngine::Finish()
 	mediaEnded.Disconnect();
 	mediaHeld = nullptr;
 	media = nullptr;
-	ticker.stop();
-	OBSSource program = Manager::Get().ProgramScene();
-	lastCueScene = program ? OBSGetWeakRef(program.Get()) : OBSWeakSource();
+	onMediaEnd = nullptr;
+	stepFn = nullptr;
+	stepTimer.stop();
+	if (!paused)
+		ticker.stop();
 	/* Fin de cue : la dernière scène reste à l'antenne et l'Aperçu ne change
 	 * pas ; la suite (par exemple un fond) est à l'opérateur, ou dans la cue
 	 * elle-même. */
 	emit stateChanged();
 }
 
-void CueEngine::StopWithFade()
+void CueEngine::StopCue()
 {
-	OBSSource program = Manager::Get().ProgramScene();
-	const bool lastOnAir = program && obs_weak_source_references_source(lastCueScene, program);
-	if (!Running() && !lastOnAir)
+	const bool any = Running() || std::any_of(cueMedia.begin(), cueMedia.end(),
+						  [](const std::string &id) { return CueMedia::Playing(id); });
+	if (!any)
 		return;
+	if (paused)
+		SetPaused(false);
 	Stop();
-	lastCueScene = nullptr;
-	obs_log(LOG_INFO, "cue arrêtée : fondu au noir");
-	Manager::Get().FadeToBlack();
+	obs_log(LOG_INFO, "Stop : cue arrêtée, ses médias en fondu de sortie");
+	for (const std::string &id : cueMedia)
+		CueMedia::FadeOut(id);
+	cueMedia.clear();
+}
+
+bool CueEngine::CanPause() const
+{
+	if (paused || Running())
+		return true;
+	return std::any_of(cueMedia.begin(), cueMedia.end(),
+			   [](const std::string &id) { return CueMedia::Playing(id); });
+}
+
+void CueEngine::SetPaused(bool value)
+{
+	if (value == paused)
+		return;
+	if (value && !CanPause())
+		return;
+	paused = value;
+	if (paused) {
+		pausedAt = NowMs();
+		pausedRemaining = -1;
+		if (stepTimer.isActive()) {
+			pausedRemaining = std::max(0, stepTimer.remainingTime());
+			stepTimer.stop();
+		}
+		ticker.start();
+	} else {
+		/* Les attentes reprennent où elles en étaient. */
+		phaseStart += NowMs() - pausedAt;
+		if (pausedRemaining >= 0 && stepFn)
+			stepTimer.start(pausedRemaining);
+		pausedRemaining = -1;
+		if (!Running())
+			ticker.stop();
+	}
+	for (const std::string &id : cueMedia)
+		CueMedia::SetPaused(id, paused);
+	obs_log(LOG_INFO, "cue : %s", paused ? "pause" : "reprise");
+	emit stateChanged();
+	emit progressChanged();
 }
 
 void CueEngine::StopAll()
@@ -544,6 +649,7 @@ void CueEngine::StopAll()
 	Stop();
 	obs_log(LOG_INFO, "tout arrêter : cue arrêtée, médias en fondu de sortie");
 	CueMedia::FadeOutAll();
+	cueMedia.clear();
 }
 
 void CueEngine::CollectMedia()
@@ -564,6 +670,16 @@ void CueEngine::CollectMedia()
 void CueEngine::Stop()
 {
 	generation++;
+	stepFn = nullptr;
+	stepTimer.stop();
+	onMediaEnd = nullptr;
+	if (paused) {
+		paused = false;
+		pausedRemaining = -1;
+		for (const std::string &id : cueMedia)
+			CueMedia::SetPaused(id, false);
+		emit stateChanged();
+	}
 	mediaGeneration++;
 	mediaEnded.Disconnect();
 	mediaHeld = nullptr;
@@ -596,6 +712,7 @@ void CueEngine::Save(obs_data_t *data) const
 			obs_data_set_string(st, "transition", s.transition.c_str());
 			obs_data_set_int(st, "duration", s.durationMs);
 			obs_data_set_bool(st, "next_on_media_end", s.nextOnMediaEnd);
+			obs_data_set_string(st, "after_media", s.afterMedia.c_str());
 			obs_data_set_bool(st, "wait_go", s.waitGo);
 			obs_data_array_push_back(steps, st);
 		}
@@ -636,6 +753,7 @@ void CueEngine::Load(obs_data_t *data)
 			s.transition = obs_data_get_string(st, "transition");
 			s.durationMs = int(obs_data_get_int(st, "duration"));
 			s.nextOnMediaEnd = obs_data_get_bool(st, "next_on_media_end");
+			s.afterMedia = obs_data_get_string(st, "after_media");
 			s.waitGo = obs_data_get_bool(st, "wait_go");
 			c.steps.push_back(s);
 		}
