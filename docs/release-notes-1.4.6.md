@@ -14,7 +14,7 @@ New since **1.4.5**. Windows, macOS and Linux · OBS Studio 31.1 or later.
 - **Scene in a destination**: in a destination other than the main one, **+ → Add a scene** now shows the chosen scene *as it is in this destination*. If that scene does not use this destination, the source shows **Not in this destination**. A scene source of this kind can also be set by hand (scene and destination) in its properties.
 
 ## Fixes
-- Audio files (mp3, wav, m4a, flac…) no longer show their embedded cover art in the preview when they are dropped or clicked in the source list.
+- Audio files (mp3, wav, m4a, flac…) no longer show their embedded cover art, neither in the preview nor on air: the image is hidden automatically (a "Hidden cover art (audio file)" filter is added to the media source), the sound is unchanged.
 
 ## Documentation
 Unchanged since 1.4.3: see the [1.4.3 guides](https://github.com/sebts-574/multidestination-studio/tree/main/docs).

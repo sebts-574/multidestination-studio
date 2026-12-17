@@ -25,6 +25,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "about-dialog.hpp"
 #include "audio-routing.hpp"
 #include "scene-ref-source.hpp"
+#include "audio-cover.hpp"
 #include "manager.hpp"
 #include "media-controls.hpp"
 #include "projector-window.hpp"
@@ -2699,24 +2700,12 @@ void StudioWindow::UpdateMediaControls()
  * en pause sur la première image du fichier (quelle qu'elle soit). Elle est
  * ainsi visible pour le placement, et Lecture la lit dans le Preview. Une
  * vidéo en cours de lecture ou à l'antenne n'est pas touchée. */
-/* Fichier audio (d'après son extension) : pas de « première image », sinon
- * la pochette intégrée au fichier s'afficherait. */
-static bool IsAudioFile(obs_source_t *source)
-{
-	if (strcmp(obs_source_get_unversioned_id(source), "ffmpeg_source") != 0)
-		return false;
-	OBSDataAutoRelease settings = obs_source_get_settings(source);
-	const QString path = QString::fromUtf8(obs_data_get_string(settings, "local_file"));
-	static const QStringList audio = {"mp3", "wav",  "wave", "aac", "m4a",  "flac", "ogg",  "oga", "opus",
-					  "aif", "aiff", "aifc", "wma", "alac", "ac3",  "eac3", "mka", "caf"};
-	return audio.contains(QFileInfo(path).suffix().toLower());
-}
-
 void StudioWindow::ShowFirstFrame(obs_source_t *source)
 {
 	if (!source || !(obs_source_get_output_flags(source) & OBS_SOURCE_CONTROLLABLE_MEDIA))
 		return;
-	if (IsAudioFile(source))
+	/* Fichier audio : pas d'image à montrer. */
+	if (AudioCover::IsAudioFile(source))
 		return;
 	OBSWeakSource weak = OBSGetWeakRef(source);
 	QTimer::singleShot(100, this, [this, weak]() {
