@@ -73,10 +73,10 @@ index 148054e..8ed2f14 100644
  
  ### Custom – Send Command
 diff --git a/src/__tests__/__snapshots__/option-shape.test.ts.snap b/src/__tests__/__snapshots__/option-shape.test.ts.snap
-index 1dc4ea7..cf6d7e7 100644
+index 1dc4ea7..64fc900 100644
 --- a/src/__tests__/__snapshots__/option-shape.test.ts.snap
 +++ b/src/__tests__/__snapshots__/option-shape.test.ts.snap
-@@ -132,6 +132,235 @@ exports[`option shape > action options are unchanged 1`] = `
+@@ -132,6 +132,239 @@ exports[`option shape > action options are unchanged 1`] = `
      },
    ],
    "do_transition": [],
@@ -119,8 +119,12 @@ index 1dc4ea7..cf6d7e7 100644
 +          "label": "GO (next step, or the cue in Preview)",
 +        },
 +        {
++          "id": "pause",
++          "label": "Pause / Play Cue",
++        },
++        {
 +          "id": "stop",
-+          "label": "Stop Cue (fade to black)",
++          "label": "Stop Cue (its media fade out)",
 +        },
 +        {
 +          "id": "stopall",
@@ -143,7 +147,7 @@ index 1dc4ea7..cf6d7e7 100644
 +      ],
 +      "default": "Cue 1",
 +      "id": "cue",
-+      "isVisibleExpression": "$(options:mode) != 'stop' && $(options:mode) != 'stopall' && $(options:mode) != 'gonext'",
++      "isVisibleExpression": "$(options:mode) != 'stop' && $(options:mode) != 'stopall' && $(options:mode) != 'gonext' && $(options:mode) != 'pause'",
 +      "label": "Cue",
 +      "type": "dropdown",
 +    },
@@ -312,7 +316,7 @@ index 1dc4ea7..cf6d7e7 100644
    "media_control": [
      {
        "choices": [
-@@ -2397,6 +2626,109 @@ exports[`option shape > feedback options are unchanged 1`] = `
+@@ -2397,6 +2630,110 @@ exports[`option shape > feedback options are unchanged 1`] = `
        "type": "number",
      },
    ],
@@ -349,6 +353,7 @@ index 1dc4ea7..cf6d7e7 100644
 +      "type": "dropdown",
 +    },
 +  ],
++  "mdsCuePaused": [],
 +  "mdsCueRunning": [],
 +  "mdsDestinationsShown": [],
 +  "mdsGroupSource": [
