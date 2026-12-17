@@ -14,6 +14,7 @@ New since **1.4.5**. Windows, macOS and Linux · OBS Studio 31.1 or later.
 - **Scene in a destination**: in a destination other than the main one, **+ → Add a scene** now shows the chosen scene *as it is in this destination*. If that scene does not use this destination, the source shows **Not in this destination**. A scene source of this kind can also be set by hand (scene and destination) in its properties.
 
 ## Fixes
+- The highlight of a scene or source inside a group is now one continuous block (no more gap between the indent and the row).
 - Audio files (mp3, wav, m4a, flac…) no longer show their embedded cover art, neither in the preview nor on air; the sound is unchanged. A new **Show image** option (right-click a media source) is unchecked automatically for audio files and can be changed by hand, for example to hide the image of an .mp4 that only contains sound. While the image is hidden, the source carries a "Hidden cover art (audio file)" filter.
 
 ## Documentation

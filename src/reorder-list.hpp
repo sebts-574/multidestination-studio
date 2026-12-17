@@ -27,6 +27,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QPainter>
 #include <QPersistentModelIndex>
 #include <QStyledItemDelegate>
+#include <QItemSelectionModel>
+#include <QCursor>
 #include <QTimer>
 #include <QTreeWidget>
 
@@ -184,6 +186,31 @@ public:
 	std::function<void(QTreeWidgetItem *target, int position)> onMove;
 
 protected:
+	/* Sélection et survol : un seul bloc arrondi sur toute la ligne (retrait
+	 * des éléments de groupe compris), couleurs données par
+	 * DockStyle::StyleTree. */
+	void drawRow(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override
+	{
+		const QColor highlight = property("mdsHighlight").value<QColor>();
+		const QColor hover = property("mdsHover").value<QColor>();
+		if (highlight.isValid()) {
+			const QPoint cursor = viewport()->mapFromGlobal(QCursor::pos());
+			const QModelIndex under = viewport()->underMouse() ? indexAt(cursor) : QModelIndex();
+			const bool hovered = under.isValid() && under.row() == index.row() &&
+					     under.parent() == index.parent();
+			const bool selected = selectionModel() && selectionModel()->isSelected(index);
+			if (hovered || selected) {
+				painter->save();
+				painter->setRenderHint(QPainter::Antialiasing);
+				painter->setPen(Qt::NoPen);
+				painter->setBrush(hovered && hover.isValid() ? hover : highlight);
+				painter->drawRoundedRect(QRectF(option.rect), 4.0, 4.0);
+				painter->restore();
+			}
+		}
+		QTreeWidget::drawRow(painter, option, index);
+	}
+
 	void mousePressEvent(QMouseEvent *event) override
 	{
 		/* Sur un élément (sélectionné ou non) : on le déplace. Depuis une

@@ -74,16 +74,21 @@ void StyleTree(QTreeWidget *tree, bool trailingIcons)
 	const QColor hover = highlight.lighter(125);
 	tree->setFrameShape(QFrame::NoFrame);
 	tree->setIconSize(QSize(16, 16));
+	/* Le fond de sélection / survol est peint par la liste elle-même
+	 * (OrganizerTree::drawRow), d'un seul bloc sur toute la ligne, retrait
+	 * des éléments de groupe compris : pas de fente entre le retrait et
+	 * l'élément. */
+	tree->setProperty("mdsHighlight", highlight);
+	tree->setProperty("mdsHover", hover);
 	tree->setStyleSheet(
 		QString("QTreeView { border: none; outline: 0; padding: 2px; show-decoration-selected: 0; }"
-			"QTreeView::branch { background: transparent; border: none; image: none; }"
+			"QTreeView::branch, QTreeView::branch:selected, QTreeView::branch:hover,"
+			" QTreeView::branch:selected:hover { background: transparent; border: none; image: none; }"
 			"QTreeView::item { padding: 4px 5px; %1 border: 1px solid transparent;"
-			" border-radius: 4px; color: palette(text); }"
-			"QTreeView::item:selected { background-color: %2; color: palette(highlighted-text); }"
-			"QTreeView::item:hover, QTreeView::item:selected:hover { background-color: %3; }")
-			.arg(trailingIcons ? "padding-right: 54px;" : "")
-			.arg(highlight.name())
-			.arg(hover.name()));
+			" border-radius: 4px; color: palette(text); background: transparent; }"
+			"QTreeView::item:selected { background: transparent; color: palette(highlighted-text); }"
+			"QTreeView::item:hover, QTreeView::item:selected:hover { background: transparent; }")
+			.arg(trailingIcons ? "padding-right: 54px;" : ""));
 }
 
 QWidget *Panel(QWidget *list, QToolBar *bar, QWidget *parent)
