@@ -3,7 +3,7 @@
 New since **1.4.5**. Windows, macOS and Linux · OBS Studio 31.1 or later.
 
 ## New
-- **Audio outputs per source**: send a source with sound (playback, click track…) to physical outputs: a device and a pair of channels, for example the playback on outputs 1-2 of a sound card and the click track on outputs 3-4, or on headphones. A source can go to several outputs. The volume and mute of the mixer apply; OBS monitoring (headphones button) stays separate. Set it in three places:
+- **Audio outputs per source**: send a source with sound (playback, click track…) to physical outputs: a device and a pair of channels, for example the playback on outputs 1-2 of a sound card and the click track on outputs 3-4, or on headphones. A source can go to several outputs. Each output can be set to **Mono**, with a **Pan** slider from the left to the right channel of the pair (for example the click track only in the left ear). The volume and mute of the mixer apply; OBS monitoring (headphones button) stays separate. Set it in three places:
   - **right-click a source → Audio outputs…** in the Sources dock;
   - the **🔊** button of each source in the Audio mixer;
   - **Configuration Settings → Audio routing…**: a grid with the sources in rows and every output (device and channel pair) in columns.

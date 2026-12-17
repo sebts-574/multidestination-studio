@@ -520,4 +520,8 @@ static const DefaultString DEFAULT_STRINGS[] = {
 	{"MDS.AudioGridTitle", "Audio routing"},
 	{"MDS.AudioGridHint", "Tick where each source goes. A source can go to several outputs."},
 	{"MDS.AudioGridNoSources", "No source with sound in this show."},
+	{"MDS.AudioOutMono", "Mono"},
+	{"MDS.AudioOutPan", "Pan"},
+	{"MDS.AudioOutPanTip",
+	 "Mono: from the left channel of the pair to the right one. Double-click for the centre."},
 };

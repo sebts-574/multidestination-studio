@@ -29,15 +29,18 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QDateTime>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QEvent>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
 #include <QPushButton>
+#include <QSlider>
 #include <QTableWidget>
 #include <QTimer>
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <atomic>
 #include <deque>
 #include <map>
 #include <memory>
@@ -55,6 +58,8 @@ struct Spec {
 	std::string device;
 	std::string deviceName;
 	int channel = 0; /* premier canal de la paire, depuis 0 */
+	bool mono = false;
+	int pan = 0; /* -100 (gauche) … 100 (droite), en mono */
 	bool operator==(const Spec &o) const { return device == o.device && channel == o.channel; }
 };
 
@@ -69,6 +74,8 @@ std::vector<Spec> ReadRoutes(obs_source_t *source)
 		s.device = obs_data_get_string(item, "device");
 		s.deviceName = obs_data_get_string(item, "name");
 		s.channel = int(obs_data_get_int(item, "channel"));
+		s.mono = obs_data_get_bool(item, "mono");
+		s.pan = std::clamp(int(obs_data_get_int(item, "pan")), -100, 100);
 		if (!s.device.empty() && std::find(list.begin(), list.end(), s) == list.end())
 			list.push_back(s);
 	}
@@ -84,6 +91,8 @@ void WriteRoutes(obs_source_t *source, const std::vector<Spec> &list)
 		obs_data_set_string(item, "device", s.device.c_str());
 		obs_data_set_string(item, "name", s.deviceName.c_str());
 		obs_data_set_int(item, "channel", s.channel);
+		obs_data_set_bool(item, "mono", s.mono);
+		obs_data_set_int(item, "pan", s.pan);
 		obs_data_array_push_back(arr, item);
 	}
 	obs_data_set_array(priv, ROUTES_KEY, arr);
@@ -104,6 +113,7 @@ class Route {
 public:
 	Route(obs_source_t *source, const Spec &spec) : weak(OBSGetWeakRef(source)), channel(spec.channel)
 	{
+		Configure(spec);
 		stream = AudioOutput::Open(spec.device, [this](float *out, uint32_t frames, uint32_t channels) {
 			Pull(out, frames, channels);
 		});
@@ -142,6 +152,15 @@ public:
 
 	bool Ok() const { return attached; }
 
+	/* Mono et panoramique (modifiables sans rouvrir la sortie). */
+	void Configure(const Spec &spec)
+	{
+		const float p = float(spec.pan) / 100.0f;
+		mono = spec.mono;
+		gainLeft = spec.mono ? std::min(1.0f, 1.0f - p) : 1.0f;
+		gainRight = spec.mono ? std::min(1.0f, 1.0f + p) : 1.0f;
+	}
+
 private:
 	static void Capture(void *param, obs_source_t *source, const struct audio_data *data, bool muted)
 	{
@@ -179,11 +198,14 @@ private:
 			buffer.pop_front();
 			const float r = buffer.front();
 			buffer.pop_front();
+			const float m = 0.5f * (l + r);
+			const float outL = (mono.load() ? m : l) * gainLeft.load();
+			const float outR = (mono.load() ? m : r) * gainRight.load();
 			if (right < channels) {
-				out[f * channels + left] += l;
-				out[f * channels + right] += r;
+				out[f * channels + left] += outL;
+				out[f * channels + right] += outR;
 			} else if (left < channels) {
-				out[f * channels + left] += 0.5f * (l + r);
+				out[f * channels + left] += 0.5f * (outL + outR);
 			}
 		}
 	}
@@ -196,6 +218,9 @@ private:
 	std::mutex mutex;
 	std::deque<float> buffer;
 	bool attached = false;
+	std::atomic<bool> mono{false};
+	std::atomic<float> gainLeft{1.0f};
+	std::atomic<float> gainRight{1.0f};
 };
 
 std::map<std::string, std::unique_ptr<Route>> routes;
@@ -246,8 +271,10 @@ void Reconcile()
 	}
 	const qint64 now = QDateTime::currentMSecsSinceEpoch();
 	for (auto &[key, w] : wanted) {
-		if (routes.count(key))
+		if (auto r = routes.find(key); r != routes.end()) {
+			r->second->Configure(w.spec);
 			continue;
+		}
 		/* Sortie absente ou refusée : nouvel essai toutes les 5 s. */
 		auto f = failedAt.find(key);
 		if (f != failedAt.end() && now - f->second < 5000)
@@ -307,11 +334,25 @@ public:
 		setMinimumWidth(520);
 	}
 
+protected:
+	bool eventFilter(QObject *obj, QEvent *event) override
+	{
+		if (event->type() == QEvent::MouseButtonDblClick) {
+			if (auto *slider = qobject_cast<QSlider *>(obj)) {
+				slider->setValue(0);
+				return true;
+			}
+		}
+		return QDialog::eventFilter(obj, event);
+	}
+
 private:
 	struct Row {
 		QWidget *widget;
 		QComboBox *device;
 		QComboBox *pair;
+		QCheckBox *mono;
+		QSlider *pan;
 	};
 
 	uint32_t ChannelsOf(const std::string &id) const
@@ -353,12 +394,29 @@ private:
 			FillPairs(pair, ChannelsOf(device->currentData().toString().toStdString()),
 				  pair->currentData().toInt());
 		});
+		auto *mono = new QCheckBox(Tr("MDS.AudioOutMono"), w);
+		mono->setChecked(spec.mono);
+		auto *panLabel = new QLabel(Tr("MDS.AudioOutPan"), w);
+		auto *pan = new QSlider(Qt::Horizontal, w);
+		pan->setRange(-100, 100);
+		pan->setValue(spec.pan);
+		pan->setFixedWidth(110);
+		pan->setToolTip(Tr("MDS.AudioOutPanTip"));
+		pan->setEnabled(spec.mono);
+		panLabel->setEnabled(spec.mono);
+		connect(mono, &QCheckBox::toggled, pan, &QWidget::setEnabled);
+		connect(mono, &QCheckBox::toggled, panLabel, &QWidget::setEnabled);
+		/* Double-clic : retour au centre. */
+		pan->installEventFilter(this);
 		auto *remove = new QPushButton(Tr("MDS.AudioOutRemove"), w);
 		h->addWidget(device, 1);
 		h->addWidget(pair);
+		h->addWidget(mono);
+		h->addWidget(panLabel);
+		h->addWidget(pan);
 		h->addWidget(remove);
 		rowsBox->addWidget(w);
-		rows.push_back(Row{w, device, pair});
+		rows.push_back(Row{w, device, pair, mono, pan});
 		connect(remove, &QPushButton::clicked, this, [this, w]() {
 			rows.erase(std::remove_if(rows.begin(), rows.end(),
 						  [w](const Row &r) { return r.widget == w; }),
@@ -381,6 +439,8 @@ private:
 					s.deviceName = d.name;
 			}
 			s.channel = r.pair->currentData().toInt();
+			s.mono = r.mono->isChecked();
+			s.pan = r.pan->value();
 			if (std::find(list.begin(), list.end(), s) == list.end())
 				list.push_back(s);
 		}
@@ -491,9 +551,11 @@ void ShowGrid(QWidget *parent)
 		s.device = columns[c].device;
 		s.deviceName = columns[c].name;
 		s.channel = columns[c].channel;
-		list.erase(std::remove(list.begin(), list.end(), s), list.end());
-		if (item->checkState() == Qt::Checked)
+		const bool had = std::find(list.begin(), list.end(), s) != list.end();
+		if (item->checkState() == Qt::Checked && !had)
 			list.push_back(s);
+		else if (item->checkState() != Qt::Checked)
+			list.erase(std::remove(list.begin(), list.end(), s), list.end());
 		WriteRoutes(sources[r], list);
 		Reconcile();
 	});
