@@ -60,10 +60,10 @@ index 148054e..6c1a25a 100644
  
  ### Custom – Send Command
 diff --git a/src/__tests__/__snapshots__/option-shape.test.ts.snap b/src/__tests__/__snapshots__/option-shape.test.ts.snap
-index 1dc4ea7..a50af2a 100644
+index 1dc4ea7..68ba7e2 100644
 --- a/src/__tests__/__snapshots__/option-shape.test.ts.snap
 +++ b/src/__tests__/__snapshots__/option-shape.test.ts.snap
-@@ -132,6 +132,227 @@ exports[`option shape > action options are unchanged 1`] = `
+@@ -132,6 +132,231 @@ exports[`option shape > action options are unchanged 1`] = `
      },
    ],
    "do_transition": [],
@@ -105,6 +105,10 @@ index 1dc4ea7..a50af2a 100644
 +          "id": "stop",
 +          "label": "Stop Cue (fade to black)",
 +        },
++        {
++          "id": "stopall",
++          "label": "Stop All (cue and media fade out)",
++        },
 +      ],
 +      "default": "preview",
 +      "disableAutoExpression": true,
@@ -122,7 +126,7 @@ index 1dc4ea7..a50af2a 100644
 +      ],
 +      "default": "Cue 1",
 +      "id": "cue",
-+      "isVisibleExpression": "$(options:mode) != 'stop'",
++      "isVisibleExpression": "$(options:mode) != 'stop' && $(options:mode) != 'stopall'",
 +      "label": "Cue",
 +      "type": "dropdown",
 +    },
@@ -291,7 +295,7 @@ index 1dc4ea7..a50af2a 100644
    "media_control": [
      {
        "choices": [
-@@ -2397,6 +2618,109 @@ exports[`option shape > feedback options are unchanged 1`] = `
+@@ -2397,6 +2622,109 @@ exports[`option shape > feedback options are unchanged 1`] = `
        "type": "number",
      },
    ],
@@ -1189,10 +1193,10 @@ index 3a8274b..68b35a9 100644
  	const presets: CompanionPresetDefinitions<OBSInstanceTypes> = Object.assign({}, ...parts.map((p) => p.presets))
 diff --git a/src/presets/multidestination.ts b/src/presets/multidestination.ts
 new file mode 100644
-index 0000000..625576a
+index 0000000..32b2590
 --- /dev/null
 +++ b/src/presets/multidestination.ts
-@@ -0,0 +1,273 @@
+@@ -0,0 +1,278 @@
 +import { CompanionPresetDefinitions, CompanionPresetSection } from '@companion-module/base'
 +import type OBSInstance from '../main.js'
 +import type { OBSInstanceTypes } from '../main.js'
@@ -1400,7 +1404,12 @@ index 0000000..625576a
 +				templateVariableName: 'cue',
 +				templateValues: state.cues.map((c) => ({ name: c, value: c })),
 +			},
-+			{ id: 'mds-cue-stop', name: 'Stop Cue', type: 'simple', presets: ['mdsCueStop', 'mdsCueStopAll', 'mdsCueStatus'] },
++			{
++				id: 'mds-cue-stop',
++				name: 'Stop Cue',
++				type: 'simple',
++				presets: ['mdsCueStop', 'mdsCueStopAll', 'mdsCueStatus'],
++			},
 +		)
 +		presets['mdsCueStatus'] = {
 +			type: 'simple',
