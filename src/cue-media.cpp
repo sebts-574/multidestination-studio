@@ -408,8 +408,12 @@ void BuildOverlays()
 		d->RemoveOverlayScenes();
 		Overlay o;
 		o.dest = d;
-		o.live = d->CreateOverlayScene("MDS cue overlay");
-		o.edit = d->CreateOverlayScene("MDS cue overlay (edit)");
+		/* Noms uniques : les scènes d'avant peuvent ne pas encore être
+		 * libérées. */
+		static int built = 0;
+		built++;
+		o.live = d->CreateOverlayScene("MDS cue overlay " + std::to_string(built));
+		o.edit = d->CreateOverlayScene("MDS cue overlay edit " + std::to_string(built));
 		if (!o.live)
 			continue;
 		d->SetOverlay(o.live);
