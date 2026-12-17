@@ -22,6 +22,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "destination.hpp"
 #include "manager.hpp"
 #include "text.hpp"
+#include "theme.hpp"
 
 #include <obs-frontend-api.h>
 #include <plugin-support.h>
@@ -120,6 +121,7 @@ bool SaveCurrentFirst(QWidget *parent, const QString &title)
 	if (!Show::IsDirty())
 		return true;
 	QMessageBox save(parent);
+	Theme::Apply(&save);
 	save.setIcon(QMessageBox::Question);
 	save.setWindowTitle(title);
 	save.setText(Tr("MDS.SimSaveFirst").arg(Show::CurrentName()));
@@ -495,6 +497,7 @@ void ImportInto(QWidget *parent)
 		return;
 	const QString title = Tr("MDS.ShowImportIntoTitle");
 	QMessageBox box(parent);
+	Theme::Apply(&box);
 	box.setIcon(QMessageBox::Question);
 	box.setWindowTitle(title);
 	box.setText(Tr("MDS.ShowImportIntoQuestion").arg(current));

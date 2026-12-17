@@ -25,6 +25,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <vector>
 
 class OrganizerTree;
+class QLabel;
 class QTreeWidgetItem;
 #include <QStringList>
 
@@ -50,10 +51,13 @@ private:
 	void MoveRows(QTreeWidgetItem *target, int position);
 	void AddFiles(QTreeWidgetItem *target, const QStringList &files);
 	void UpdateMediaEdit();
+	void AddMediaToCurrent();
+	void UpdateStatus();
 	std::string CurrentCueId() const;
 	/* Média de la ligne sélectionnée (élément média), sinon vide. */
 	std::string CurrentMediaId() const;
 
 	OrganizerTree *tree = nullptr;
+	QLabel *status = nullptr;
 	bool refreshing = false;
 };

@@ -22,6 +22,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "manager.hpp"
 #include "show-folder.hpp"
 #include "text.hpp"
+#include "theme.hpp"
 
 #include <obs-frontend-api.h>
 #include <util/config-file.h>
@@ -155,6 +156,7 @@ bool ApplyFile(QWidget *parent, const QString &path, bool askMode)
 	}
 	if (askMode && !existing.empty()) {
 		QMessageBox box(parent);
+		Theme::Apply(&box);
 		box.setIcon(QMessageBox::Question);
 		box.setWindowTitle(Tr("MDS.DestConfigImportTitle"));
 		box.setText(Tr("MDS.DestConfigMode").arg(existing.size()));
@@ -243,6 +245,7 @@ bool ApplyDefault(QWidget *parent)
 void EditDefault(QWidget *parent)
 {
 	QDialog dialog(parent);
+	Theme::Apply(&dialog);
 	dialog.setWindowTitle(Tr("MDS.DestDefaultTitle"));
 	auto *layout = new QVBoxLayout(&dialog);
 	auto *intro = new QLabel(Tr("MDS.DestDefaultIntro"), &dialog);

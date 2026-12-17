@@ -28,3 +28,11 @@ Second round (validated the same day):
 19. **Preload**: every cue media is opened when the show loads, ready on its first frame (uses more memory).
 
 Open point (not in 1.5.0): the audio-file cover filter of 1.4.6 stays as is in 1.5.0. To look at for 1.5.1: keep OBS's classic behaviour without the filter.
+
+Interface redesign (validated Dec 17, also in 1.5.0), from the design canvas "Multidestination Studio – refonte de l'interface":
+
+20. The whole plugin UI follows the canvas palette (dark surfaces, green Preview, red Program, blue selection), whatever the OBS theme; OBS's own windows (Properties, Filters) are unchanged.
+21. Inter font bundled with the plugin (OFL).
+22. Validated changes: library files as a thumbnail grid (green outline: Preview, red: on air); blending edge blends laid out around the output; destination list shows "blended" / "locked" tags; Companion keys with a small top line and the new colors.
+23. Companion texts follow the plugin's language setting (English by default), through module variables so placed buttons follow a language change; preset names change on reconnection.
+24. One build for everything.

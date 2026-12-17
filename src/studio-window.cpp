@@ -46,6 +46,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "text.hpp"
 #include "tile-grid.hpp"
 #include "undo.hpp"
+#include "theme.hpp"
 
 #include <obs-frontend-api.h>
 #include <plugin-support.h>
@@ -187,6 +188,7 @@ StudioWindow::StudioWindow(QWidget *parent) : QMainWindow(parent, Qt::Window)
 {
 	setWindowTitle("Multidestination Studio");
 	setDockNestingEnabled(true);
+	Theme::Apply(this);
 	setAcceptDrops(true);
 	qApp->installEventFilter(this);
 	TileWidget::openProperties = [this](obs_source_t *source) {
@@ -269,37 +271,30 @@ StudioWindow::~StudioWindow()
 
 /* Titre « Aperçu » / « Programme » : très grand et gras, proportionnel à
  * la largeur de la colonne. Les destinations prennent la place restante. */
+/* Titre de colonne (refonte) : pastille de couleur (vert Aperçu, rouge
+ * Programme) puis le titre, 18 px, à gauche. */
 class ColumnTitle : public QLabel {
 public:
-	ColumnTitle(const QString &text, QWidget *parent) : QLabel(text, parent)
+	ColumnTitle(const QString &text, const QColor &dot, QWidget *parent) : QLabel(parent), dotColor(dot)
 	{
-		setAlignment(Qt::AlignCenter);
-		Fit();
+		setTextFormat(Qt::RichText);
+		setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+		QFont f = font();
+		f.setPixelSize(18);
+		f.setWeight(QFont::DemiBold);
+		setFont(f);
+		setContentsMargins(2, 6, 0, 8);
+		SetTitle(text);
 	}
 
-protected:
-	void resizeEvent(QResizeEvent *event) override
+	void SetTitle(const QString &text)
 	{
-		QLabel::resizeEvent(event);
-		Fit();
+		setText(QString("<span style=\"color:%1;\">&#9679;</span>&nbsp;&nbsp;%2")
+				.arg(dotColor.name(), text.toHtmlEscaped()));
 	}
 
 private:
-	void Fit()
-	{
-		/* Maquette (1920×1080) : titre d'environ 36 px pour une colonne
-		 * de 830 px, bien détaché du haut et des destinations. */
-		const int px = std::clamp(width() * 36 / 830, 22, 48);
-		if (font().pixelSize() != px || !font().bold()) {
-			QFont f = font();
-			f.setPixelSize(px);
-			f.setBold(true);
-			setFont(f);
-		}
-		const QMargins m(0, px * 2 / 3, 0, px);
-		if (contentsMargins() != m)
-			setContentsMargins(m);
-	}
+	QColor dotColor;
 };
 
 /* Barre T d'OBS : on ne la déplace qu'en tirant sa poignée (un clic à côté
@@ -329,12 +324,12 @@ void StudioWindow::BuildCentral()
 	layout->setContentsMargins(4, 4, 4, 4);
 	layout->setSpacing(6);
 
-	auto makeColumn = [this](const QString &label, TileGrid *grid) {
+	auto makeColumn = [this](const QString &label, const QColor &dot, TileGrid *grid) {
 		auto *col = new QWidget(monitors);
 		auto *l = new QVBoxLayout(col);
 		l->setContentsMargins(0, 0, 0, 0);
 		l->setSpacing(2);
-		auto *t = new ColumnTitle(label, col);
+		auto *t = new ColumnTitle(label, dot, col);
 		l->addWidget(t);
 		grid->setParent(col);
 		l->addWidget(grid, 1);
@@ -343,17 +338,17 @@ void StudioWindow::BuildCentral()
 
 	pvwGrid = new TileGrid(false, monitors);
 	pgmGrid = new TileGrid(true, monitors);
-	QWidget *pvwColumn = makeColumn(Tr("MDS.Preview"), pvwGrid);
+	QWidget *pvwColumn = makeColumn(Tr("MDS.Preview"), Theme::Preview, pvwGrid);
 	layout->addWidget(pvwColumn, 1);
 	/* Cue en Aperçu : le titre le dit (Transition lancera la cue, pas
 	 * seulement sa première scène). */
-	if (auto *title = pvwColumn->findChild<QLabel *>()) {
+	if (auto *title = static_cast<ColumnTitle *>(pvwColumn->findChild<QLabel *>())) {
 		auto update = [title]() {
 			const CueEngine &engine = CueEngine::Get();
 			const Cue *armed = engine.Find(engine.ArmedId());
-			title->setText(armed && Manager::Get().CuesEnabled()
-					       ? Tr("MDS.PreviewCue").arg(QString::fromStdString(armed->name))
-					       : Tr("MDS.Preview"));
+			title->SetTitle(armed && Manager::Get().CuesEnabled()
+						? Tr("MDS.PreviewCue").arg(QString::fromStdString(armed->name))
+						: Tr("MDS.Preview"));
 		};
 		connect(&CueEngine::Get(), &CueEngine::stateChanged, title, update);
 		connect(&Manager::Get(), &Manager::settingsChanged, title, update);
@@ -376,7 +371,7 @@ void StudioWindow::BuildCentral()
 	modifyPgmButton->setToolTip(Tr("MDS.ModifyProgramTip"));
 	/* Rouge, texte blanc quand il est activé ; style normal sinon. */
 	modifyPgmButton->setStyleSheet(
-		"QPushButton:checked { background-color: #c62828; color: white; border-color: #c62828; }");
+		"QPushButton:checked { background-color: #E2382F; color: white; border-color: #E2382F; }");
 	connect(modifyPgmButton, &QPushButton::toggled, this, &StudioWindow::SetModifyProgram);
 	controls->addWidget(modifyPgmButton);
 	controls->addStretch(3);
@@ -386,6 +381,8 @@ void StudioWindow::BuildCentral()
 	auto *transitionRow = new QHBoxLayout();
 	transitionRow->setSpacing(4);
 	auto *transition = new QPushButton(Tr("MDS.Transition"), monitors);
+	Theme::SetRole(transition, "primary");
+	transition->setMinimumHeight(40);
 	transition->setToolTip(Tr("MDS.TransitionTip"));
 	connect(transition, &QPushButton::clicked, this, []() { Manager::Get().Take(false); });
 	transitionRow->addWidget(transition, 1);
@@ -416,7 +413,7 @@ void StudioWindow::BuildCentral()
 	folderTakeNote->setWordWrap(true);
 	folderTakeNote->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
 	folderTakeNote->setMaximumWidth(std::max(transition->sizeHint().width(), 110) + 30);
-	folderTakeNote->setStyleSheet("color: #ffb74d; font-size: 11px;");
+	folderTakeNote->setStyleSheet("color: #F2C46B; font-size: 11px;");
 	folderTakeNote->hide();
 	controls->addWidget(folderTakeNote);
 	/* Transitions rapides, comme le mode Studio d'OBS. */
@@ -453,7 +450,7 @@ void StudioWindow::BuildCentral()
 	controls->addStretch(5);
 	layout->addLayout(controls);
 
-	layout->addWidget(makeColumn(Tr("MDS.Program"), pgmGrid), 1);
+	layout->addWidget(makeColumn(Tr("MDS.Program"), Theme::Program, pgmGrid), 1);
 	setCentralWidget(monitors);
 }
 
@@ -1644,8 +1641,13 @@ bool StudioWindow::eventFilter(QObject *watched, QEvent *event)
 		auto *w = qobject_cast<QWidget *>(watched);
 		QWidget *main = static_cast<QWidget *>(obs_frontend_get_main_window());
 		if (w && w != this && w->isWindow() && w->parentWidget() == main && w->windowHandle() &&
-		    windowHandle() && !w->inherits("QMenu"))
+		    windowHandle() && !w->inherits("QMenu")) {
 			w->windowHandle()->setTransientParent(windowHandle());
+			/* Refonte 1.5.0 : la fenêtre d'OBS prend une version réduite
+			 * du style du studio (OBS la garde ensuite telle quelle). */
+			if (qobject_cast<QDialog *>(w))
+				Theme::ApplyHosted(w);
+		}
 	}
 
 	/* La fenêtre d'OBS revient (clic dans la barre des tâches / le Dock,
@@ -2891,6 +2893,7 @@ void StudioWindow::AddFrame()
 	}
 
 	QDialog dialog(this);
+	Theme::Apply(&dialog);
 	dialog.setWindowTitle(Tr("MDS.FrameTitle"));
 	auto *form = new QFormLayout(&dialog);
 	auto *nameEdit = new QLineEdit(UniqueSourceName(Tr("MDS.FrameName")), &dialog);
@@ -3515,6 +3518,7 @@ void StudioWindow::EditCrop()
 
 	obs_source_t *source = obs_sceneitem_get_source(item);
 	QDialog dialog(this);
+	Theme::Apply(&dialog);
 	dialog.setWindowTitle(Tr("MDS.CropTitle").arg(QString::fromUtf8(obs_source_get_name(source))));
 	auto *root = new QVBoxLayout(&dialog);
 	auto *form = new QFormLayout();
@@ -3868,6 +3872,7 @@ void StudioWindow::RefreshQuickTransitions()
 		if (!tr)
 			continue;
 		auto *button = new MenuButton(QuickTransitionText(list[i], tr), quickPanel);
+		Theme::SetRole(button, "pill");
 		const int index = int(i);
 		auto *menu = new QMenu(button);
 		connect(menu, &QMenu::aboutToShow, this, [this, menu, index]() {

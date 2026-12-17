@@ -132,6 +132,7 @@ private:
 
 	QWidget *header = nullptr;
 	QLabel *headerLabel = nullptr;
+	QLabel *sceneChip = nullptr;
 	QString headerText; /* texte complet (le libellé peut être abrégé) */
 	std::atomic<bool> absent{false};
 	QPushButton *lockButton = nullptr;

@@ -22,6 +22,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "dialogs.hpp"
 #include "manager.hpp"
 #include "text.hpp"
+#include "theme.hpp"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -33,16 +34,84 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMessageBox>
+#include <QPainter>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSpinBox>
 #include <QSplitter>
+#include <QStyledItemDelegate>
 #include <QVBoxLayout>
 
 #include <set>
 
+namespace {
+
+constexpr int ROLE_NAME = Qt::UserRole + 1;
+constexpr int ROLE_SIZE = Qt::UserRole + 2;
+constexpr int ROLE_TAGS = Qt::UserRole + 3; /* "blend", "lock", "off" */
+
+/* Ligne d'une destination : nom, taille, étiquettes (refonte 1.5.0). */
+class DestinationDelegate : public QStyledItemDelegate {
+public:
+	using QStyledItemDelegate::QStyledItemDelegate;
+
+	QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override { return QSize(200, 50); }
+
+	void paint(QPainter *p, const QStyleOptionViewItem &option, const QModelIndex &index) const override
+	{
+		p->save();
+		p->setRenderHint(QPainter::Antialiasing);
+		const QRect r = option.rect.adjusted(2, 2, -2, -2);
+		const bool selected = option.state & QStyle::State_Selected;
+		if (selected || (option.state & QStyle::State_MouseOver)) {
+			p->setPen(Qt::NoPen);
+			p->setBrush(selected ? Theme::SelectBg : Theme::Raised);
+			p->drawRoundedRect(r, 6, 6);
+		}
+		QFont f = option.font;
+		f.setWeight(QFont::DemiBold);
+		p->setFont(f);
+		p->setPen(selected ? QColor(Qt::white) : Theme::Text);
+		const QRect nameRect(r.left() + 10, r.top() + 6, r.width() - 20, 20);
+		p->drawText(nameRect, Qt::AlignLeft | Qt::AlignVCenter,
+			    QFontMetrics(f).elidedText(index.data(ROLE_NAME).toString(), Qt::ElideRight,
+						       nameRect.width()));
+		f.setWeight(QFont::Normal);
+		f.setPixelSize(11);
+		p->setFont(f);
+		const QFontMetrics fm(f);
+		const QString size = index.data(ROLE_SIZE).toString();
+		p->setPen(Theme::TextMuted);
+		int x = r.left() + 10;
+		p->drawText(QRect(x, r.top() + 27, fm.horizontalAdvance(size) + 2, 16),
+			    Qt::AlignLeft | Qt::AlignVCenter, size);
+		x += fm.horizontalAdvance(size) + 8;
+		auto pill = [&](const QString &text, const QColor &bg, const QColor &fg) {
+			const int w = fm.horizontalAdvance(text) + 12;
+			const QRect pr(x, r.top() + 27, w, 16);
+			p->setPen(Qt::NoPen);
+			p->setBrush(bg);
+			p->drawRoundedRect(pr, 8, 8);
+			p->setPen(fg);
+			p->drawText(pr, Qt::AlignCenter, text);
+			x += w + 5;
+		};
+		const QStringList tags = index.data(ROLE_TAGS).toStringList();
+		if (tags.contains("blend"))
+			pill(Tr("MDS.TagBlended"), Theme::MediaBg, Theme::Media);
+		if (tags.contains("lock"))
+			pill(Tr("MDS.TagLocked"), Theme::WarningBg, Theme::WarningText);
+		if (tags.contains("off"))
+			pill(Tr("MDS.DisabledSuffix"), Theme::Raised, Theme::TextMuted);
+		p->restore();
+	}
+};
+
+} // namespace
+
 ManageDestinationsDialog::ManageDestinationsDialog(QWidget *parent) : QDialog(parent)
 {
+	Theme::Apply(this);
 	setWindowTitle(Tr("MDS.ManageDestinations"));
 	resize(820, 560);
 	auto *root = new QVBoxLayout(this);
@@ -55,6 +124,8 @@ ManageDestinationsDialog::ManageDestinationsDialog(QWidget *parent) : QDialog(pa
 	leftLayout->setContentsMargins(0, 0, 0, 0);
 	list = new QListWidget(left);
 	DockStyle::NoFocusFrame(list);
+	list->setItemDelegate(new DestinationDelegate(list));
+	list->setMouseTracking(true);
 	leftLayout->addWidget(list, 1);
 	auto *newButton = new QPushButton(Tr("MDS.NewDestinationMenu"), left);
 	leftLayout->addWidget(newButton);
@@ -171,6 +242,16 @@ void ManageDestinationsDialog::Refresh()
 		if (d->Disabled())
 			text += "  — " + Tr("MDS.DisabledSuffix");
 		auto *item = new QListWidgetItem(text, list);
+		item->setData(ROLE_NAME, QString::fromStdString(d->Name()));
+		item->setData(ROLE_SIZE, QString("%1 × %2").arg(d->Width()).arg(d->Height()));
+		QStringList tags;
+		if (!d->IsMain() && d->IsBlended())
+			tags << "blend";
+		if (d->Locked())
+			tags << "lock";
+		if (d->Disabled())
+			tags << "off";
+		item->setData(ROLE_TAGS, tags);
 		item->setData(Qt::UserRole, QVariant::fromValue(static_cast<void *>(d)));
 	}
 	loading = false;

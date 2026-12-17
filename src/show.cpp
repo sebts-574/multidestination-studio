@@ -21,6 +21,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "show-folder.hpp"
 #include "manager.hpp"
 #include "text.hpp"
+#include "theme.hpp"
 
 #include <obs.hpp>
 #include <plugin-support.h>
@@ -470,6 +471,7 @@ void Delete(QWidget *parent)
 	const bool hasFolder = QDir(folder).exists();
 
 	QMessageBox box(owner);
+	Theme::Apply(&box);
 	box.setIcon(QMessageBox::Warning);
 	box.setWindowTitle(Tr("MDS.ShowDeleteTitle"));
 	box.setText(Tr("MDS.ShowDeleteQuestion").arg(name));

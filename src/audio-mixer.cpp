@@ -22,6 +22,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "destination.hpp"
 #include "manager.hpp"
 #include "text.hpp"
+#include "theme.hpp"
 
 #include <obs-frontend-api.h>
 
@@ -211,6 +212,7 @@ AudioMixer::AudioMixer(QWidget *parent, bool showAll_) : QWidget(parent), showAl
 		auto *all = new QPushButton(Tr("MDS.ViewAll"), this);
 		connect(all, &QPushButton::clicked, this, [this]() {
 			QDialog dialog(this);
+			Theme::Apply(&dialog);
 			dialog.setWindowTitle(Tr("MDS.AllAudioSources"));
 			dialog.resize(460, 520);
 			auto *l = new QVBoxLayout(&dialog);

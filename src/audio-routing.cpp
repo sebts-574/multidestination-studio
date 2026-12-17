@@ -22,6 +22,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "audio-output.hpp"
 #include "plugin-support.h"
 #include "text.hpp"
+#include "theme.hpp"
 
 #include <obs.hpp>
 #include <media-io/audio-resampler.h>
@@ -37,6 +38,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QLabel>
 #include <QPushButton>
 #include <QSignalBlocker>
+#include <QStringList>
 #include <QSlider>
 #include <QTableWidget>
 #include <QTimer>
@@ -319,6 +321,7 @@ class SourceDialog : public QDialog {
 public:
 	SourceDialog(QWidget *parent, obs_source_t *src) : QDialog(parent), source(src)
 	{
+		Theme::Apply(this);
 		setWindowTitle(Tr("MDS.AudioOutTitle").arg(QString::fromUtf8(obs_source_get_name(src))));
 		devices = AudioOutput::Devices();
 		auto *root = new QVBoxLayout(this);
@@ -507,6 +510,19 @@ void Start()
 	timer->start();
 }
 
+QString Summary(obs_source_t *source)
+{
+	QStringList parts;
+	if (source) {
+		for (const Spec &spec : ReadRoutes(source))
+			parts << QString("%1 · %2-%3")
+					 .arg(QString::fromStdString(spec.deviceName))
+					 .arg(spec.channel + 1)
+					 .arg(spec.channel + 2);
+	}
+	return parts.isEmpty() ? Tr("MDS.CueAudioNone") : parts.join(", ");
+}
+
 void SetFadeGain(obs_source_t *source, float gain)
 {
 	if (!source)
@@ -548,6 +564,7 @@ void EditSource(QWidget *parent, obs_source_t *source)
 void ShowGrid(QWidget *parent)
 {
 	QDialog dialog(parent);
+	Theme::Apply(&dialog);
 	dialog.setWindowTitle(Tr("MDS.AudioGridTitle"));
 	auto *root = new QVBoxLayout(&dialog);
 	const std::vector<AudioOutput::Device> devices = AudioOutput::Devices();

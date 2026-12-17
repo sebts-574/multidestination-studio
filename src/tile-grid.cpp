@@ -22,6 +22,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "render-helpers.hpp"
 #include "text.hpp"
 #include "undo.hpp"
+#include "theme.hpp"
 
 #include <obs-frontend-api.h>
 
@@ -32,6 +33,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QFontMetrics>
 #include <QApplication>
 #include <QLabel>
+#include <QIcon>
+#include <QPainterPath>
+#include <QPainter>
 #include <QDateTime>
 #include <QMouseEvent>
 #include <QWheelEvent>
@@ -44,10 +48,57 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 using SceneEditor::Box;
 
 static constexpr int HEADER_HEIGHT = 24;
+
+/* Icônes des boutons d'en-tête (trait 2 px, comme le canevas) : agrandir
+ * (coins) ou verrou. Couleur suivant l'état du bouton. */
+static QIcon HeaderIcon(bool lock)
+{
+	QIcon icon;
+	const struct {
+		QColor color;
+		QIcon::Mode mode;
+		QIcon::State state;
+	} variants[] = {{QColor(0xA3, 0xA9, 0xB8), QIcon::Normal, QIcon::Off},
+			{QColor(0xE6, 0xE8, 0xEE), QIcon::Active, QIcon::Off},
+			{lock ? QColor(0xF2, 0xC4, 0x6B) : QColor(0xFF, 0xFF, 0xFF), QIcon::Normal, QIcon::On},
+			{lock ? QColor(0xF2, 0xC4, 0x6B) : QColor(0xFF, 0xFF, 0xFF), QIcon::Active, QIcon::On}};
+	for (const auto &v : variants) {
+		QPixmap pm(48, 48);
+		pm.fill(Qt::transparent);
+		QPainter p(&pm);
+		p.setRenderHint(QPainter::Antialiasing);
+		p.scale(2.0, 2.0);
+		QPen pen(v.color, 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+		p.setPen(pen);
+		p.setBrush(Qt::NoBrush);
+		if (lock) {
+			p.drawRoundedRect(QRectF(5, 11, 14, 9), 2, 2);
+			QPainterPath arc;
+			arc.moveTo(8, 11);
+			arc.lineTo(8, 8);
+			arc.arcTo(QRectF(8, 4, 8, 8), 180, -180);
+			if (v.state == QIcon::On)
+				arc.lineTo(16, 11);
+			p.drawPath(arc);
+		} else {
+			const QPointF pts[][3] = {{{4, 9}, {4, 4}, {9, 4}},
+						  {{20, 9}, {20, 4}, {15, 4}},
+						  {{4, 15}, {4, 20}, {9, 20}},
+						  {{20, 15}, {20, 20}, {15, 20}}};
+			for (const auto &c : pts)
+				p.drawPolyline(c, 3);
+		}
+		p.end();
+		icon.addPixmap(pm, v.mode, v.state);
+	}
+	return icon;
+}
 static constexpr int GRID_GAP = 6;
 static constexpr float HANDLE_TOLERANCE_PX = 7.0f;
 static constexpr float SNAP_PX = 8.0f;
-static constexpr uint32_t ACTIVE_FRAME_COLOR = 0xB0228B3A; /* vert discret */
+static constexpr uint32_t ACTIVE_FRAME_COLOR = 0xFF17A866;  /* vert Aperçu */
+static constexpr uint32_t PROGRAM_FRAME_COLOR = 0xFFE2382F; /* rouge Programme */
+static constexpr uint32_t PROGRAM_FRAME_SOFT = 0xFF5A1A17;
 
 /* ------------------------------------------------------------------ */
 /* Affichage avec souris et clavier                                     */
@@ -159,9 +210,18 @@ TileWidget::TileWidget(Destination *destination, bool program_, QWidget *parent)
 	headerLayout->setContentsMargins(0, 0, 0, 0);
 	headerLayout->setSpacing(4);
 	headerLabel = new QLabel(header);
+	headerLabel->setTextFormat(Qt::RichText);
 	headerLayout->addWidget(headerLabel, 1);
+	/* Programme : la scène à l'antenne dans une étiquette rouge. */
+	sceneChip = new QLabel(header);
+	sceneChip->setStyleSheet("QLabel { background: #2A1517; color: #FF8A82; border-radius: 4px;"
+				 " padding: 2px 8px; font-size: 12px; }");
+	sceneChip->hide();
+	headerLayout->addWidget(sceneChip);
 
 	focusButton = new QPushButton(header);
+	Theme::SetRole(focusButton, "icon");
+	focusButton->setIcon(HeaderIcon(false));
 	focusButton->setFixedHeight(HEADER_HEIGHT);
 	focusButton->setToolTip(Tr("MDS.FocusTip"));
 	connect(focusButton, &QPushButton::clicked, this, [this]() { emit focusRequested(this); });
@@ -169,6 +229,8 @@ TileWidget::TileWidget(Destination *destination, bool program_, QWidget *parent)
 
 	if (!program) {
 		lockButton = new QPushButton(header);
+		Theme::SetRole(lockButton, "lock");
+		lockButton->setIcon(HeaderIcon(true));
 		lockButton->setCheckable(true);
 		lockButton->setChecked(dest->Locked());
 		lockButton->setToolTip(Tr("MDS.LockTip"));
@@ -357,13 +419,18 @@ void TileWidget::RefreshHeader()
 {
 	QString text =
 		QString("%1  ·  %2×%3").arg(QString::fromStdString(dest->Name())).arg(dest->Width()).arg(dest->Height());
+	QString chip;
 	if (program) {
 		const std::string pgm = dest->ProgramSceneName();
-		if (!pgm.empty())
+		if (!pgm.empty()) {
 			text += "  —  " + QString::fromStdString(pgm);
+			chip = QString::fromStdString(pgm);
+		}
 	}
 	headerText = text;
 	headerLabel->setToolTip(text);
+	sceneChip->setText(chip);
+	sceneChip->setVisible(!chip.isEmpty());
 
 	/* Destination absente de la scène sélectionnée : image hachurée avec
 	 * « Absente de cette scène » en rouge au centre (voir DrawCb). */
@@ -404,63 +471,37 @@ void TileWidget::SetHeaderHeight(int height)
 
 void TileWidget::FitHeaderButtons()
 {
-	/* Tailles proportionnelles à la hauteur de l'en-tête (elle-même liée à
-	 * la largeur de la colonne). Boutons : texte complet (« ⛶ Agrandir »)
-	 * si tout tient, sinon symbole seul, jamais coupés. Nom : abrégé avec
-	 * « … » si nécessaire, complet dans l'info-bulle. */
-	const int h = std::max(HEADER_HEIGHT, header->height());
-	QFont font = focusButton->font();
-	font.setPixelSize(std::clamp(h * 42 / 100, 12, 19));
-	font.setBold(false);
-
-	QFont labelFont = font;
-	labelFont.setPixelSize(std::clamp(h * 52 / 100, 13, 24));
-	labelFont.setBold(true);
-	headerLabel->setFont(labelFont);
-
-	const QString focusFull = focused ? Tr("MDS.Unfocus") : Tr("MDS.Focus");
-	const QString lockFull = dest->Locked() ? Tr("MDS.Locked") : Tr("MDS.Lock");
-	auto symbol = [](const QString &text) {
-		return text.section(' ', 0, 0);
-	};
-
-	const QFontMetrics fm(font);
-	const QFontMetrics labelFm(labelFont);
-	const int padding = 2 * std::max(12, h / 2);
-	auto widthFor = [&](const QString &text) {
-		return fm.horizontalAdvance(text) + padding;
-	};
-
-	const int total = std::max(1, width());
-	int needed = widthFor(focusFull);
-	if (lockButton)
-		needed += widthFor(lockFull);
-	const int labelMin = std::min(labelFm.horizontalAdvance(headerText), 220);
-	const bool full = needed + labelMin + 16 <= total;
-
-	const QString focusText = full ? focusFull : symbol(focusFull);
-	focusButton->setFont(font);
-	focusButton->setText(focusText);
-	focusButton->setFixedWidth(widthFor(focusText));
-	int used = focusButton->width() + 16;
+	/* Refonte : nom en gras, résolution discrète, boutons-icônes carrés
+	 * (le texte complet est dans l'info-bulle). Nom abrégé avec « … » si la
+	 * place manque. */
+	const int h = std::clamp(header->height(), HEADER_HEIGHT, 34);
+	const int side = std::min(h, 30);
+	focusButton->setFixedSize(side, side);
+	focusButton->setIconSize(QSize(side / 2, side / 2));
+	focusButton->setToolTip(focused ? Tr("MDS.Unfocus") : Tr("MDS.Focus"));
+	int used = side + 8;
 	if (lockButton) {
-		const QString lockText = full ? lockFull : symbol(lockFull);
-		lockButton->setFont(font);
-		lockButton->setText(lockText);
-		lockButton->setFixedWidth(widthFor(lockText));
-		used += lockButton->width();
+		lockButton->setFixedSize(side, side);
+		lockButton->setIconSize(QSize(side / 2, side / 2));
+		lockButton->setToolTip(dest->Locked() ? Tr("MDS.Locked") : Tr("MDS.Lock"));
+		used += side + 4;
 	}
-	/* Nom complet, jamais abrégé : la police rétrécit jusqu'à ce qu'il
-	 * tienne (« … » seulement en dernier recours, sous 8 px). */
-	const int room = std::max(20, total - used);
-	QFont fitted = labelFont;
-	int px = labelFont.pixelSize();
-	while (px > 8 && QFontMetrics(fitted).horizontalAdvance(headerText) > room) {
-		px--;
-		fitted.setPixelSize(px);
-	}
-	headerLabel->setFont(fitted);
-	headerLabel->setText(QFontMetrics(fitted).elidedText(headerText, Qt::ElideRight, room));
+	QFont labelFont = headerLabel->font();
+	labelFont.setPixelSize(std::clamp(h * 48 / 100, 12, 16));
+	labelFont.setBold(false);
+	headerLabel->setFont(labelFont);
+	if (sceneChip->isVisible())
+		used += sceneChip->sizeHint().width() + 8;
+	const QString name = QString::fromStdString(dest->Name());
+	const QString size = QString("%1 × %2").arg(dest->Width()).arg(dest->Height());
+	const int room = std::max(40, width() - used);
+	QFont bold = labelFont;
+	bold.setWeight(QFont::DemiBold);
+	const int sizeWidth = QFontMetrics(labelFont).horizontalAdvance(size) + 16;
+	const QString shown = QFontMetrics(bold).elidedText(name, Qt::ElideRight, std::max(20, room - sizeWidth));
+	headerLabel->setText(QString("<span style=\"font-weight:600;\">%1</span>&nbsp;&nbsp;"
+				     "<span style=\"color:#8C92A3;\">%2</span>")
+				     .arg(shown.toHtmlEscaped(), size));
 }
 
 /* ------------------------------------------------------------------ */
@@ -588,9 +629,17 @@ void TileWidget::DrawCb(void *data, uint32_t cx, uint32_t cy)
 		}
 
 		/* Contour discret de la destination sur laquelle on travaille. */
-		if (isActive && canEdit)
-			DrawOutline(1.5f * px, 1.5f * px, float(w) - 3.0f * px, float(h) - 3.0f * px, 1.5f * px,
+		/* Refonte : Aperçu actif en vert ; Programme toujours en rouge,
+		 * plus marqué sur la destination active. */
+		if (tile->program) {
+			const bool strong = tile->active.load();
+			const float t = (strong ? 2.0f : 1.0f) * px;
+			DrawOutline(t, t, float(w) - 2.0f * t, float(h) - 2.0f * t, t,
+				    strong ? PROGRAM_FRAME_COLOR : PROGRAM_FRAME_SOFT);
+		} else if (isActive && canEdit) {
+			DrawOutline(2.0f * px, 2.0f * px, float(w) - 4.0f * px, float(h) - 4.0f * px, 2.0f * px,
 				    ACTIVE_FRAME_COLOR);
+		}
 
 		/* Sélection et guides seulement sur la tuile active ; cadres
 		 * provisoires des médias toujours visibles. */

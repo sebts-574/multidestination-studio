@@ -25,6 +25,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "render-helpers.hpp"
 #include "show-folder.hpp"
 #include "text.hpp"
+#include "theme.hpp"
 
 #include <obs-frontend-api.h>
 #include <obs-module.h>
@@ -203,6 +204,7 @@ bool EditLayer(QWidget *parent, Layer &l, bool creating, double aspect = 16.0 / 
 {
 	aspect = std::max(0.01, aspect);
 	QDialog dialog(parent);
+	Theme::Apply(&dialog);
 	dialog.setWindowTitle(creating ? Tr("MDS.SimAddLayer") : Tr("MDS.SimEditLayer"));
 	auto *form = new QFormLayout(&dialog);
 	auto *nameEdit = new QLineEdit(QString::fromStdString(l.name), &dialog);
@@ -1047,6 +1049,7 @@ class SimulatorWindow : public QWidget {
 public:
 	SimulatorWindow() : QWidget(nullptr, Qt::Window)
 	{
+		Theme::Apply(this);
 		setWindowTitle(Tr("MDS.Simulator"));
 		resize(1280, 780);
 		auto *layout = new QVBoxLayout(this);

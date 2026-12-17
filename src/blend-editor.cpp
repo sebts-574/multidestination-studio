@@ -22,6 +22,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "dialogs.hpp"
 #include "manager.hpp"
 #include "text.hpp"
+#include "theme.hpp"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -482,6 +483,7 @@ BlendEditor::BlendEditor(QWidget *parent, Destination *destination, const std::s
 	  dest(destination),
 	  defaultName(defaultDestName)
 {
+	Theme::Apply(this);
 	if (dest)
 		config = dest->Blend();
 	if (dest && !config.HasLayout()) {
@@ -1014,6 +1016,7 @@ void BlendEditor::reject()
 {
 	if (dest && Dirty()) {
 		QMessageBox box(this);
+		Theme::Apply(&box);
 		box.setIcon(QMessageBox::Question);
 		box.setWindowTitle(Tr("MDS.OutputBlending"));
 		box.setText(Tr("MDS.UnsavedChanges"));

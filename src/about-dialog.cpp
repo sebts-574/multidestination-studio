@@ -19,6 +19,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "about-dialog.hpp"
 #include "plugin-support.h"
 #include "text.hpp"
+#include "theme.hpp"
 
 #include <QDialog>
 #include <QFrame>
@@ -43,7 +44,6 @@ const QColor INK("#14161C");
 const QColor WIRE("#3A3F4E");
 const QColor SOFT("#8C92A3");
 const QColor LIGHT("#C9CCD6");
-const QColor CONSOLE("#E8ECF0");
 const QColor PGM("#E2382F");
 const QColor PVW("#17A866");
 
@@ -109,7 +109,7 @@ protected:
 
 QString Link(const char *url, const QString &text)
 {
-	return QString("<a href=\"%1\" style=\"color:#6FB8FF;\">%2</a>").arg(url, text.toHtmlEscaped());
+	return QString("<a href=\"%1\" style=\"color:#8FB0FF;\">%2</a>").arg(url, text.toHtmlEscaped());
 }
 
 } // namespace
@@ -117,15 +117,13 @@ QString Link(const char *url, const QString &text)
 void Show(QWidget *parent)
 {
 	QDialog dialog(parent);
+	Theme::Apply(&dialog);
 	dialog.setWindowTitle(Tr("MDS.AboutTitle"));
 	dialog.setObjectName("mdsAbout");
-	dialog.setStyleSheet(
-		QString("QDialog#mdsAbout { background: %1; }"
-			"QDialog#mdsAbout QLabel { color: %2; background: transparent; }"
-			"QDialog#mdsAbout QPushButton { color: #FFFFFF; background: %3; border: 1px solid #5E6472;"
-			" border-radius: 5px; padding: 5px 20px; }"
-			"QDialog#mdsAbout QPushButton:hover { background: #4A5062; }")
-			.arg(ROOM.name(), CONSOLE.name(), WIRE.name()));
+	/* Refonte 1.5.0 : fond de la fenêtre du plugin, bouton du thème. */
+	dialog.setStyleSheet(QString("QDialog#mdsAbout { background: %1; }"
+				     "QDialog#mdsAbout QLabel { color: %2; background: transparent; }")
+				     .arg(SCREEN.name(), Theme::Text.name()));
 
 	auto *outer = new QVBoxLayout(&dialog);
 	outer->setContentsMargins(0, 0, 0, 0);
@@ -156,9 +154,9 @@ void Show(QWidget *parent)
 	auto *version = new QLabel(QString("<span style=\"color:%1;\">&#9679;</span>&nbsp;%2")
 					   .arg(PVW.name(), Tr("MDS.AboutVersion").arg(PLUGIN_VERSION).toHtmlEscaped()),
 				   &dialog);
-	version->setStyleSheet(QString("QLabel { color: %1; background: %2; border: 1px solid %3; border-radius: 4px;"
-				       " padding: 2px 8px; }")
-				       .arg(LIGHT.name(), SCREEN.name(), WIRE.name()));
+	version->setStyleSheet(QString("QLabel { color: %1; background: %2; border: 1px solid %3; border-radius: 10px;"
+				       " padding: 2px 10px; }")
+				       .arg(LIGHT.name(), Theme::Panel.name(), Theme::Line.name()));
 	titles->addSpacing(6);
 	titles->addWidget(version, 0, Qt::AlignLeft);
 	head->addLayout(titles, 1);
@@ -174,7 +172,7 @@ void Show(QWidget *parent)
 	/* Détails. */
 	auto *line = new QFrame(&dialog);
 	line->setFixedHeight(1);
-	line->setStyleSheet(QString("background: %1;").arg(WIRE.name()));
+	line->setStyleSheet(QString("background: %1;").arg(Theme::LineSoft.name()));
 	body->addWidget(line);
 	body->addSpacing(10);
 	auto *details = new QLabel(&dialog);
@@ -194,9 +192,9 @@ void Show(QWidget *parent)
 	/* Non-affiliation, bien visible. */
 	auto *notice = new QLabel(Tr("MDS.AboutNotAffiliated"), &dialog);
 	notice->setWordWrap(true);
-	notice->setStyleSheet(QString("QLabel { color: #FFFFFF; background: %1; border: 1px solid %2;"
-				      " border-left: 3px solid %3; padding: 8px 12px; }")
-				      .arg(SCREEN.name(), WIRE.name(), SOFT.name()));
+	notice->setStyleSheet(QString("QLabel { color: %1; background: %2; border: 1px solid %3; border-radius: 6px;"
+				      " padding: 8px 12px; }")
+				      .arg(Theme::TextSecondary.name(), Theme::Panel.name(), Theme::Line.name()));
 	body->addSpacing(16);
 	body->addWidget(notice);
 

@@ -21,6 +21,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "cues.hpp"
 #include "library.hpp"
 #include "manager.hpp"
+#include "text.hpp"
 #include "obs-websocket-api.h"
 
 #include <obs-frontend-api.h>
@@ -88,6 +89,7 @@ void GetState(obs_data_t *, obs_data_t *response, void *)
 	OnUi([response]() {
 		Manager &m = Manager::Get();
 		obs_data_set_string(response, "previewScene", SceneName(m.PreviewScene()));
+		obs_data_set_string(response, "language", UiLanguage().c_str());
 		obs_data_set_string(response, "programScene", SceneName(m.ProgramScene()));
 		OBSDataArrayAutoRelease scenes = obs_data_array_create();
 		for (auto &s : Manager::MainScenes()) {

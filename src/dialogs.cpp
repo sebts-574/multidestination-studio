@@ -20,6 +20,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "destination.hpp"
 #include "manager.hpp"
 #include "text.hpp"
+#include "theme.hpp"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -107,6 +108,7 @@ static bool SceneDialog(QWidget *parent, obs_source_t *scene, std::string &name,
 			bool isNew, bool duplicate)
 {
 	QDialog dialog(parent);
+	Theme::Apply(&dialog);
 	dialog.setWindowTitle(duplicate ? Tr("MDS.DuplicateSceneTitle")
 					: (isNew ? Tr("MDS.NewScene") : Tr("MDS.SceneSettings")));
 	dialog.setMinimumWidth(380);
@@ -190,6 +192,7 @@ QComboBox *ScreenCombo(const std::string &current, QWidget *parent)
 bool EditDestination(QWidget *parent, Destination *dest, DestinationSettings &settings)
 {
 	QDialog dialog(parent);
+	Theme::Apply(&dialog);
 	dialog.setWindowTitle(dest ? Tr("MDS.DestinationSettingsTitle").arg(QString::fromStdString(dest->Name()))
 				   : Tr("MDS.NewDestination"));
 	dialog.setMinimumWidth(420);
@@ -302,6 +305,7 @@ static bool ChooseOption(QWidget *parent, const QString &title, const QString &i
 			 const QString &detailA, const QString &optionB, const QString &detailB, bool &chooseA)
 {
 	QDialog dialog(parent);
+	Theme::Apply(&dialog);
 	dialog.setWindowTitle(title);
 	dialog.setMinimumWidth(460);
 	auto *layout = new QVBoxLayout(&dialog);
@@ -382,6 +386,7 @@ void EditSwitchSetting(QWidget *parent, const QString &title, const QString &not
 		       const std::vector<SwitchOption> &options)
 {
 	QDialog dialog(parent);
+	Theme::Apply(&dialog);
 	dialog.setWindowTitle(title);
 	dialog.setMinimumWidth(520);
 	auto *layout = new QVBoxLayout(&dialog);
@@ -441,6 +446,7 @@ void EditStartupSetting(QWidget *parent)
 bool EditLanguageSetting(QWidget *parent, std::string &locale)
 {
 	QDialog dialog(parent);
+	Theme::Apply(&dialog);
 	dialog.setWindowTitle(Tr("MDS.SettingLanguage"));
 	dialog.setMinimumWidth(420);
 	auto *layout = new QVBoxLayout(&dialog);
@@ -485,6 +491,7 @@ bool EditLanguageSetting(QWidget *parent, std::string &locale)
 bool ConfirmDeleteDestination(QWidget *parent, Destination *dest)
 {
 	QMessageBox box(parent);
+	Theme::Apply(&box);
 	box.setIcon(QMessageBox::Warning);
 	box.setWindowTitle(Tr("MDS.DeleteDestinationTitle"));
 	box.setText(Tr("MDS.DeleteDestinationText").arg(QString::fromStdString(dest->Name())));

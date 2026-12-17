@@ -20,6 +20,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #include <obs.h>
 
+#include <QString>
+
 class QWidget;
 
 /* Routage audio : chaque source peut être envoyée vers une ou plusieurs
@@ -34,6 +36,8 @@ void Stop();
 void OnReset();
 
 bool HasRoutes(obs_source_t *source);
+/* Résumé des sorties d'une source (« Appareil · 1-2, … »). */
+QString Summary(obs_source_t *source);
 /* Sorties d'une source (clic droit, bouton du mélangeur). */
 void EditSource(QWidget *parent, obs_source_t *source);
 /* Grille sources × sorties. */

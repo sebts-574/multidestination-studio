@@ -26,6 +26,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "scene-editor.hpp"
 #include "show-folder.hpp"
 #include "text.hpp"
+#include "theme.hpp"
 
 #include <obs-frontend-api.h>
 
@@ -41,7 +42,10 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QLabel>
 #include <QListWidget>
 #include <QMessageBox>
+#include <QImageReader>
+#include <QPainter>
 #include <QPushButton>
+#include <QStyledItemDelegate>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -488,10 +492,148 @@ void PlaceIn(obs_source_t *scene, obs_source_t *group)
 	applying = false;
 }
 
+} // namespace
+bool SameFiles(obs_source_t *copy, obs_source_t *group);
+namespace {
+
+/* ---- Fichiers en vignettes (refonte 1.5.0) ---- */
+
+constexpr int ROLE_PREVIEW = Qt::UserRole + 1;
+constexpr int ROLE_ONAIR = Qt::UserRole + 2;
+constexpr int ROLE_INFO = Qt::UserRole + 3;
+
+/* Chemin du fichier d'une source (image, média). */
+QString FileOf(obs_source_t *src)
+{
+	OBSDataAutoRelease settings = obs_source_get_settings(src);
+	for (const char *key : {"file", "local_file"}) {
+		const char *f = obs_data_get_string(settings, key);
+		if (f && *f)
+			return QString::fromUtf8(f);
+	}
+	return {};
+}
+
+/* Vignette : l'image elle-même pour une image, sinon un pictogramme et
+ * l'extension (aucune image n'est extraite des vidéos). */
+QIcon Thumbnail(const QString &file, const QSize &size)
+{
+	QPixmap pix(size);
+	pix.fill(QColor(0x0F, 0x11, 0x17));
+	QPainter p(&pix);
+	p.setRenderHint(QPainter::Antialiasing);
+	QImageReader reader(file);
+	reader.setAutoTransform(true);
+	bool drawn = false;
+	if (!file.isEmpty() && reader.canRead()) {
+		const QSize src = reader.size();
+		if (src.isValid())
+			reader.setScaledSize(src.scaled(size, Qt::KeepAspectRatio));
+		const QImage img = reader.read();
+		if (!img.isNull()) {
+			p.drawImage(QPoint((size.width() - img.width()) / 2, (size.height() - img.height()) / 2), img);
+			drawn = true;
+		}
+	}
+	if (!drawn) {
+		p.setPen(Qt::NoPen);
+		p.setBrush(QColor(0x32, 0x38, 0x48));
+		const QPointF c(size.width() / 2.0, size.height() / 2.0 - 6);
+		const QPointF tri[3] = {c + QPointF(-7, -9), c + QPointF(-7, 9), c + QPointF(9, 0)};
+		p.drawPolygon(tri, 3);
+		QFont f = p.font();
+		f.setPixelSize(10);
+		f.setBold(true);
+		p.setFont(f);
+		p.setPen(QColor(0x8C, 0x92, 0xA3));
+		const QString ext = QFileInfo(file).suffix().toUpper();
+		p.drawText(QRect(0, size.height() / 2 + 8, size.width(), 14), Qt::AlignCenter,
+			   ext.isEmpty() ? QString::fromUtf8("—") : ext);
+	}
+	p.end();
+	return QIcon(pix);
+}
+
+/* Ligne d'un fichier : vignette, nom, état (Aperçu en vert, antenne en
+ * rouge). */
+class FileDelegate : public QStyledItemDelegate {
+public:
+	using QStyledItemDelegate::QStyledItemDelegate;
+
+	QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override { return QSize(200, 66); }
+
+	void paint(QPainter *p, const QStyleOptionViewItem &option, const QModelIndex &index) const override
+	{
+		p->save();
+		p->setRenderHint(QPainter::Antialiasing);
+		const QRect r = option.rect.adjusted(2, 2, -2, -2);
+		const bool selected = option.state & QStyle::State_Selected;
+		p->setPen(Qt::NoPen);
+		p->setBrush(selected ? Theme::SelectBg
+				     : (option.state & QStyle::State_MouseOver ? Theme::Raised : Theme::Panel));
+		p->drawRoundedRect(r, 6, 6);
+		const QRect thumb(r.left() + 6, r.top() + 5, 96, 54);
+		const QIcon icon = index.data(Qt::DecorationRole).value<QIcon>();
+		icon.paint(p, thumb);
+		const bool preview = index.data(ROLE_PREVIEW).toBool();
+		const bool onAir = index.data(ROLE_ONAIR).toBool();
+		if (preview || onAir) {
+			/* Les deux : rouge dehors, vert dedans. */
+			if (onAir) {
+				p->setPen(QPen(Theme::Program, 2));
+				p->setBrush(Qt::NoBrush);
+				p->drawRoundedRect(QRectF(thumb).adjusted(-1, -1, 1, 1), 3, 3);
+			}
+			if (preview) {
+				p->setPen(QPen(Theme::Preview, 2));
+				p->setBrush(Qt::NoBrush);
+				p->drawRoundedRect(QRectF(thumb).adjusted(onAir ? 2 : -1, onAir ? 2 : -1,
+									  onAir ? -2 : 1, onAir ? -2 : 1),
+						   3, 3);
+			}
+		}
+		const int tx = thumb.right() + 12;
+		QFont f = option.font;
+		f.setWeight(QFont::DemiBold);
+		p->setFont(f);
+		p->setPen(Theme::Text);
+		const QRect nameRect(tx, r.top() + 10, r.right() - tx - 8, 20);
+		p->drawText(nameRect, Qt::AlignLeft | Qt::AlignVCenter,
+			    QFontMetrics(f).elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideMiddle,
+						       nameRect.width()));
+		f.setWeight(QFont::Normal);
+		f.setPixelSize(11);
+		p->setFont(f);
+		int x = tx;
+		auto pill = [&](const QString &text, const QColor &bg, const QColor &fg) {
+			const int w = QFontMetrics(f).horizontalAdvance(text) + 14;
+			const QRect pr(x, r.top() + 36, w, 18);
+			p->setPen(Qt::NoPen);
+			p->setBrush(bg);
+			p->drawRoundedRect(pr, 9, 9);
+			p->setPen(fg);
+			p->drawText(pr, Qt::AlignCenter, text);
+			x += w + 6;
+		};
+		if (preview)
+			pill(Tr("MDS.LibInPreview"), Theme::PreviewBg, Theme::PreviewText);
+		if (onAir)
+			pill(Tr("MDS.LibOnAir"), Theme::ProgramBg, Theme::ProgramText);
+		const QString info = index.data(ROLE_INFO).toString();
+		if (!info.isEmpty()) {
+			p->setPen(Theme::TextMuted);
+			p->drawText(QRect(x, r.top() + 36, r.right() - x - 8, 18), Qt::AlignLeft | Qt::AlignVCenter,
+				    info);
+		}
+		p->restore();
+	}
+};
+
 class LibraryDialog : public QDialog {
 public:
 	LibraryDialog(QWidget *parent, Destination *d) : QDialog(parent), dest(d)
 	{
+		Theme::Apply(this);
 		setWindowTitle(Tr("MDS.LibTitle").arg(QString::fromStdString(d->Name())));
 		resize(760, 520);
 		auto *root = new QVBoxLayout(this);
@@ -516,6 +658,9 @@ public:
 		DockStyle::NoFocusFrame(files);
 		files->setDragDropMode(QAbstractItemView::InternalMove);
 		files->setSelectionMode(QAbstractItemView::SingleSelection);
+		files->setItemDelegate(new FileDelegate(files));
+		files->setMouseTracking(true);
+		files->setSpacing(1);
 		left->addWidget(files, 1);
 		auto *fileBtns = new QHBoxLayout();
 		addBtn = new QPushButton(Tr("MDS.LibAddFiles"), this);
@@ -582,9 +727,34 @@ public:
 				scenes->item(i)->setCheckState(Qt::Checked);
 		});
 		FillLibraries();
+		/* Aperçu / antenne suivis pendant que la fenêtre est ouverte. */
+		auto *ticker = new QTimer(this);
+		connect(ticker, &QTimer::timeout, this, [this]() { UpdateStates(); });
+		ticker->start(700);
 	}
 
 private:
+	void UpdateStates()
+	{
+		OBSSource lib = Current();
+		if (!lib || filling)
+			return;
+		const std::string onAir = OnAirName(lib);
+		std::map<std::string, bool> visible;
+		for (obs_sceneitem_t *c : Children(lib))
+			visible[NameOf(obs_sceneitem_get_source(c))] = obs_sceneitem_visible(c);
+		for (int i = 0; i < files->count(); i++) {
+			QListWidgetItem *it = files->item(i);
+			const std::string name = it->text().toStdString();
+			const bool preview = visible[name];
+			const bool air = !onAir.empty() && name == onAir;
+			if (it->data(ROLE_PREVIEW).toBool() != preview)
+				it->setData(ROLE_PREVIEW, preview);
+			if (it->data(ROLE_ONAIR).toBool() != air)
+				it->setData(ROLE_ONAIR, air);
+		}
+	}
+
 	Destination *dest;
 	QComboBox *combo = nullptr;
 	QListWidget *files = nullptr;
@@ -633,14 +803,17 @@ private:
 		fadeBox->setEnabled(lib != nullptr);
 		fadeBox->setValue(lib ? FadeMs(lib) / 1000.0 : DEFAULT_FADE_MS / 1000.0);
 		if (lib) {
+			const std::string onAir = OnAirName(lib);
 			for (obs_sceneitem_t *c : Ordered(lib)) {
-				auto *it = new QListWidgetItem(
-					QString::fromStdString(NameOf(obs_sceneitem_get_source(c))));
-				if (obs_sceneitem_visible(c)) {
-					QFont f = it->font();
-					f.setBold(true);
-					it->setFont(f);
-				}
+				obs_source_t *src = obs_sceneitem_get_source(c);
+				const std::string name = NameOf(src);
+				auto *it = new QListWidgetItem(QString::fromStdString(name));
+				const QString file = FileOf(src);
+				it->setIcon(Thumbnail(file, QSize(96, 54)));
+				it->setToolTip(file);
+				it->setData(ROLE_PREVIEW, obs_sceneitem_visible(c));
+				it->setData(ROLE_ONAIR, !onAir.empty() && name == onAir);
+				it->setData(ROLE_INFO, QFileInfo(file).suffix().toUpper());
 				files->addItem(it);
 			}
 			for (const SceneRef &ref : ScenesOf(dest)) {
@@ -652,6 +825,40 @@ private:
 			}
 		}
 		filling = false;
+	}
+
+	/* Fichier à l'antenne : celui affiché dans la copie de la bibliothèque
+	 * qui est dans la scène à l'antenne de la destination (vide si la
+	 * bibliothèque n'y est pas, ou si l'état n'est pas net). */
+	std::string OnAirName(obs_source_t *lib) const
+	{
+		OBSSource live = dest->LiveScene();
+		obs_scene_t *scene = live ? obs_scene_from_source(live) : nullptr;
+		if (!scene)
+			return {};
+		struct Ctx {
+			obs_source_t *lib;
+			std::vector<std::string> shown;
+		} ctx{lib, {}};
+		obs_scene_enum_items(
+			scene,
+			[](obs_scene_t *, obs_sceneitem_t *item, void *param) {
+				auto *c = static_cast<Ctx *>(param);
+				obs_source_t *copy = obs_sceneitem_get_source(item);
+				if (!obs_sceneitem_is_group(item) || !obs_sceneitem_visible(item))
+					return true;
+				if (copy != c->lib && !SameFiles(copy, c->lib))
+					return true;
+				for (obs_sceneitem_t *ch : Children(copy)) {
+					if (obs_sceneitem_visible(ch))
+						c->shown.push_back(NameOf(obs_sceneitem_get_source(ch)));
+				}
+				return true;
+			},
+			&ctx);
+		/* Un seul fichier visible : l'état est sûr. Pendant un fondu,
+		 * deux le sont : rien n'est marqué. */
+		return ctx.shown.size() == 1 ? ctx.shown.front() : std::string();
 	}
 
 	std::string AskName(const QString &title, const QString &initial)
@@ -774,6 +981,7 @@ private:
 		}
 
 		QDialog pick(this);
+		Theme::Apply(&pick);
 		pick.setWindowTitle(Tr("MDS.LibAddExisting"));
 		pick.resize(420, 460);
 		auto *layout = new QVBoxLayout(&pick);
