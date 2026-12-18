@@ -205,20 +205,56 @@ void CueEngine::RunStep()
 	}
 	const CueStep step = cue->steps[size_t(runningStep)];
 	emit stateChanged();
-	/* Stop / Fondu « à la fin de » un média de la cue : attend la fin de
-	 * ce média (tout de suite s'il ne joue pas), puis le pré-délai. */
-	if (step.type == CueStepStop && !step.afterMedia.empty() && CueMedia::Playing(step.afterMedia)) {
-		WatchSource(CueMedia::SourceOf(step.afterMedia));
-		if (OBSGetStrongRef(media)) {
-			obs_log(LOG_INFO, "cue : Stop en attente de la fin d'un média");
-			onMediaEnd = [this, step]() {
-				StartPhase(PhasePreWait, step.preWaitMs);
-				Schedule(step.preWaitMs, [this, step]() { RunMediaStep(step); });
-			};
-			StartPhase(PhaseMedia, 0);
-			return;
-		}
+	/* « À la fin de » un média (de la cue, ou d'une scène de la cue) :
+	 * attend la fin de ce média (tout de suite s'il ne joue pas), puis
+	 * le pré-délai. */
+	if (runningStep > 0 && !step.afterMedia.empty() && WatchAfterMedia(step.afterMedia)) {
+		obs_log(LOG_INFO, "cue : élément en attente de la fin d'un média");
+		onMediaEnd = [this]() {
+			RunStepNow();
+		};
+		StartPhase(PhaseMedia, 0);
+		return;
 	}
+	RunStepNow();
+}
+
+/* Suivi du média attendu par « À la fin de ». Faux s'il ne joue pas. */
+bool CueEngine::WatchAfterMedia(const std::string &key)
+{
+	const std::string sceneUuid = CueSceneFromMediaKey(key);
+	if (!sceneUuid.empty()) {
+		OBSSourceAutoRelease scene = obs_get_source_by_uuid(sceneUuid.c_str());
+		if (!scene)
+			return false;
+		WatchMedia(scene);
+	} else {
+		if (!CueMedia::Playing(key))
+			return false;
+		WatchSource(CueMedia::SourceOf(key));
+	}
+	OBSSource src = OBSGetStrongRef(media);
+	if (!src)
+		return false;
+	const obs_media_state state = obs_source_media_get_state(src);
+	if (state == OBS_MEDIA_STATE_PLAYING || state == OBS_MEDIA_STATE_BUFFERING ||
+	    state == OBS_MEDIA_STATE_OPENING || state == OBS_MEDIA_STATE_PAUSED)
+		return true;
+	mediaGeneration++;
+	mediaEnded.Disconnect();
+	mediaHeld = nullptr;
+	media = nullptr;
+	return false;
+}
+
+void CueEngine::RunStepNow()
+{
+	const Cue *cue = Find(runningId);
+	if (!cue || runningStep < 0 || size_t(runningStep) >= cue->steps.size()) {
+		Finish();
+		return;
+	}
+	const CueStep step = cue->steps[size_t(runningStep)];
 	StartPhase(PhasePreWait, step.preWaitMs);
 	if (step.type != CueStepScene) {
 		Schedule(step.preWaitMs, [this, step]() { RunMediaStep(step); });
@@ -260,18 +296,7 @@ void CueEngine::RunStep()
 			});
 			return;
 		}
-		/* « Fin du média » : la scène suivante part quand le média de la
-		 * scène est terminé (suivi dans Tick). */
-		if (step.nextOnMediaEnd && scene) {
-			WatchMedia(scene);
-			if (OBSSource m = OBSGetStrongRef(media)) {
-				obs_log(LOG_INFO, "cue : suivi du média « %s »", obs_source_get_name(m));
-				StartPhase(PhaseMedia, 0);
-				return;
-			}
-			obs_log(LOG_INFO, "cue : aucun média dans « %s », post-délai utilisé",
-				obs_source_get_name(scene));
-		}
+
 		/* L'étape suivante attend au moins la fin de la transition : une
 		 * transition ne peut pas en interrompre une autre. */
 		const int wait = std::max(step.postWaitMs, busyMs > 0 ? busyMs + 60 : 0);
@@ -302,13 +327,7 @@ void CueEngine::RunMediaStep(const CueStep &step)
 		emit stateChanged();
 		return;
 	}
-	if (step.type == CueStepMedia && step.nextOnMediaEnd) {
-		WatchSource(CueMedia::SourceOf(step.media));
-		if (OBSGetStrongRef(media)) {
-			StartPhase(PhaseMedia, 0);
-			return;
-		}
-	}
+
 	StartPhase(PhasePostWait, step.postWaitMs);
 	Schedule(step.postWaitMs, [this]() { Advance(); });
 }
@@ -757,10 +776,38 @@ void CueEngine::Load(obs_data_t *data)
 			s.waitGo = obs_data_get_bool(st, "wait_go");
 			c.steps.push_back(s);
 		}
+		ConvertMediaEnd(c);
 		cues.push_back(c);
 	}
 	emit cuesChanged();
 	emit stateChanged();
+}
+
+/* Shows d'avant : « Ensuite → À la fin du média » devient « À la fin de
+ * [ce média] » sur l'élément suivant (le post-délai, qui ne servait pas,
+ * est remis à zéro). */
+void CueEngine::ConvertMediaEnd(Cue &cue)
+{
+	for (size_t i = 0; i < cue.steps.size(); i++) {
+		CueStep &step = cue.steps[i];
+		if (!step.nextOnMediaEnd)
+			continue;
+		step.nextOnMediaEnd = false;
+		if (i + 1 >= cue.steps.size())
+			continue;
+		CueStep &next = cue.steps[i + 1];
+		if (next.waitGo || !next.afterMedia.empty())
+			continue;
+		if (step.type == CueStepMedia && !step.media.empty())
+			next.afterMedia = step.media;
+		else if (step.type == CueStepScene && !step.scene.empty())
+			next.afterMedia = CueSceneMediaKey(step.scene);
+		else
+			continue;
+		step.postWaitMs = 0;
+		obs_log(LOG_INFO, "cue « %s » : « fin du média » converti en « À la fin de » (élément %zu)",
+			cue.name.c_str(), i + 2);
+	}
 }
 
 void CueEngine::Reset()

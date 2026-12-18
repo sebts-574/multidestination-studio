@@ -54,10 +54,21 @@ struct CueStep {
 	 * de l'opérateur (barre espace, bouton GO). Sans effet sur la première
 	 * scène, que lance le départ de la cue. */
 	bool waitGo = false;
-	/* Stop / Fondu : part à la fin de ce média de la cue (id CueMedia ;
-	 * vide = départ normal). */
+	/* Départ « À la fin de » : l'élément part à la fin de ce média — id
+	 * d'un média de la cue, ou CueSceneMediaKey(scène) pour le média d'une
+	 * scène de la cue ; vide = départ normal. */
 	std::string afterMedia;
 };
+
+/* « Média de la scène » dans afterMedia. */
+inline std::string CueSceneMediaKey(const std::string &sceneUuid)
+{
+	return "scene:" + sceneUuid;
+}
+inline std::string CueSceneFromMediaKey(const std::string &key)
+{
+	return key.rfind("scene:", 0) == 0 ? key.substr(6) : std::string();
+}
 
 struct Cue {
 	std::string id;
@@ -143,6 +154,9 @@ private:
 	void Finish();
 	void Schedule(int ms, std::function<void()> fn);
 	void MediaDone();
+	void RunStepNow();
+	bool WatchAfterMedia(const std::string &key);
+	static void ConvertMediaEnd(Cue &cue);
 	void StartPhase(int phase, int ms);
 	void WatchMedia(obs_source_t *scene);
 	void WatchSource(obs_source_t *source);

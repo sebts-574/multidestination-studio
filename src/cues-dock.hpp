@@ -61,5 +61,6 @@ private:
 	OrganizerTree *tree = nullptr;
 	QLabel *status = nullptr;
 	QPushButton *pauseButton = nullptr;
+	QPushButton *applyButton = nullptr;
 	bool refreshing = false;
 };

@@ -1645,9 +1645,13 @@ bool StudioWindow::eventFilter(QObject *watched, QEvent *event)
 	if (adoptingWindows && event->type() == QEvent::Show) {
 		auto *w = qobject_cast<QWidget *>(watched);
 		QWidget *main = static_cast<QWidget *>(obs_frontend_get_main_window());
-		if (w && w != this && w->isWindow() && w->parentWidget() == main && w->windowHandle() &&
-		    windowHandle() && !w->inherits("QMenu")) {
-			w->windowHandle()->setTransientParent(windowHandle());
+		/* Ouverte depuis l'éditeur de cue : devant l'éditeur. */
+		QWidget *host = TileWidget::propertiesHost && TileWidget::propertiesHost->isVisible()
+					? TileWidget::propertiesHost.data()
+					: this;
+		if (w && w != this && w != host && w->isWindow() && w->parentWidget() == main && w->windowHandle() &&
+		    host->windowHandle() && !w->inherits("QMenu")) {
+			w->windowHandle()->setTransientParent(host->windowHandle());
 			/* Refonte 1.5.0 : la fenêtre d'OBS prend une version réduite
 			 * du style du studio (OBS la garde ensuite telle quelle). */
 			if (qobject_cast<QDialog *>(w))

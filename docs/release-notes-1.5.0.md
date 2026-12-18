@@ -25,8 +25,10 @@ The Cues dock is reworked: besides changing scenes, a cue now plays media (click
 - **Video** plays in an **overlay** above the program of each destination: the scene on air stays underneath and can still be changed by hand, the video keeps playing. By default full screen (aspect ratio kept) in every destination.
 - **Placement per destination**: select a video element in the Cues dock: each Preview shows it over the scene; move and resize it with the handles (or Cmd/Ctrl + wheel). **Right-click → Show in** chooses the destinations.
 - **Audio files** have no picture: sound only.
-- **Stop / fade at the end of a media**: a Stop / fade element can start when a chosen media of the same cue ends (Start: **At end of**).
+- **Start "At end of"**: any element of a cue (scene change, media, stop / fade) can start when a chosen media ends: a media of the cue, or the media of a scene of the cue. It replaces "Then: at media end"; cues of older shows are converted when the show opens.
+- **Media length** shown on each media element (list and settings), to set waits.
 - **Fades**: fade in and fade out per media (picture and sound), 0.5 s by default.
+- **Placing a playing media**: changes made in Preview go on air at the next GO of the cue, or right away with **Apply to Program**.
 - **Media lifetime**: a media plays to its end (or loops) even when the next cue starts. It stops with a **Stop / fade** element or with **Stop all**. GO on a cue whose media is already playing restarts it from the beginning.
 - **Stop** (next to GO, right-click, Companion): stops the running cue (or the last one started) and fades out its media. The scene on air stays: no more fade to black.
 - **Pause / Play** (one button next to GO, right-click, Companion): pauses the running cue (or the last one started): its media and its waits. Play, or GO, resumes where it was.

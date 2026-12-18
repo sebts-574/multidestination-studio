@@ -61,6 +61,11 @@ struct Media {
 	OBSSignal ended;
 	/* Fondu du son (routage audio). */
 	bool ramping = false;
+	/* Fondu de sortie lancé avant la fin du fichier. */
+	bool endFading = false;
+	/* Retouches faites en Aperçu pas encore passées à l'antenne (média en
+	 * lecture) : au prochain GO, ou avec « Appliquer au Programme ». */
+	bool pending = false;
 	float gainFrom = 1.0f;
 	float gainTo = 1.0f;
 	qint64 gainStart = 0;
@@ -83,6 +88,7 @@ std::vector<Overlay> overlays;
 std::vector<std::tuple<Destination *, uint32_t, uint32_t>> overlaySignature;
 std::string editing;
 QTimer *rampTimer = nullptr;
+QTimer *endTimer = nullptr;
 QTimer *editTimer = nullptr;
 std::vector<QMetaObject::Connection> connections;
 
@@ -170,7 +176,8 @@ void Capture()
 		for (auto &[id, itemId] : o.items) {
 			Media *m = FindMedia(id);
 			obs_sceneitem_t *item = ItemIn(o.live, itemId);
-			if (!m || !item)
+			/* Retouches en attente : c'est le réglage qui fait foi. */
+			if (!m || !item || m->pending)
 				continue;
 			Placement &p = PlacementOf(*m, o.dest);
 			obs_sceneitem_get_info2(item, &p.info);
@@ -244,6 +251,35 @@ void RampTick()
 	}
 	if (!any && rampTimer)
 		rampTimer->stop();
+}
+
+/* Fin d'un média qui joue jusqu'au bout : le fondu de sortie démarre quand
+ * il reste sa durée, pour finir en fondu (image et son) au lieu d'une
+ * coupure. Pas pour un média en boucle ni en pause. */
+void EndWatch()
+{
+	for (auto &m : medias) {
+		if (!m->playing || m->endFading || m->fadeOutMs <= 0 || !m->source)
+			continue;
+		if (obs_source_media_get_state(m->source) != OBS_MEDIA_STATE_PLAYING)
+			continue;
+		OBSDataAutoRelease settings = obs_source_get_settings(m->source);
+		if (obs_data_get_bool(settings, "looping"))
+			continue;
+		const int64_t duration = obs_source_media_get_duration(m->source);
+		const int64_t time = obs_source_media_get_time(m->source);
+		if (duration <= 0 || time <= 0)
+			continue;
+		const int64_t left = duration - time;
+		if (left > m->fadeOutMs + 60)
+			continue;
+		const int ms = int(std::max<int64_t>(0, left - 40));
+		m->endFading = true;
+		StartRamp(*m, 1.0f, 0.0f, ms);
+		for (auto &o : overlays)
+			SetItemVisible(LiveItem(o, m->id), false, ms);
+		obs_log(LOG_INFO, "média de cue « %s » : fondu de fin (%d ms)", m->name.c_str(), ms);
+	}
 }
 
 void Preload(obs_source_t *source)
@@ -344,12 +380,22 @@ void FillEdit(Overlay &o)
 	obs_sceneitem_t *item = obs_scene_add(obs_scene_from_source(o.edit), m->source);
 	if (!item)
 		return;
-	if (obs_sceneitem_t *live = LiveItem(o, m->id))
+	const Placement &p = PlacementOf(*m, o.dest);
+	obs_sceneitem_t *live = LiveItem(o, m->id);
+	if (!p.set && live)
 		CopyTransform(live, item);
 	else
-		ApplyPlacement(item, PlacementOf(*m, o.dest), o.dest);
+		ApplyPlacement(item, p, o.dest);
 	obs_sceneitem_set_visible(item, true);
 	o.editItem = obs_sceneitem_get_id(item);
+}
+
+bool SameInfo(const obs_transform_info &a, const obs_transform_info &b)
+{
+	return a.pos.x == b.pos.x && a.pos.y == b.pos.y && a.rot == b.rot && a.scale.x == b.scale.x &&
+	       a.scale.y == b.scale.y && a.alignment == b.alignment && a.bounds_type == b.bounds_type &&
+	       a.bounds_alignment == b.bounds_alignment && a.bounds.x == b.bounds.x && a.bounds.y == b.bounds.y &&
+	       a.crop_to_bounds == b.crop_to_bounds;
 }
 
 /* Changements faits dans les Aperçus → overlay à l'antenne. */
@@ -363,11 +409,31 @@ void CommitEdit()
 		if (!item)
 			continue;
 		Placement &p = PlacementOf(*m, o.dest);
-		obs_sceneitem_get_info2(item, &p.info);
-		obs_sceneitem_get_crop(item, &p.crop);
+		obs_transform_info info = {};
+		obs_sceneitem_get_info2(item, &info);
+		obs_sceneitem_crop crop = {};
+		obs_sceneitem_get_crop(item, &crop);
+		const bool changed = !p.set || !SameInfo(info, p.info) || crop.left != p.crop.left ||
+				     crop.top != p.crop.top || crop.right != p.crop.right ||
+				     crop.bottom != p.crop.bottom;
+		if (!changed)
+			continue;
+		p.info = info;
+		p.crop = crop;
 		p.set = true;
-		if (obs_sceneitem_t *live = LiveItem(o, m->id))
+		/* À l'antenne : la retouche attend le prochain GO (ou « Appliquer
+		 * au Programme »). Pas en lecture : l'overlay (caché) suit. */
+		obs_sceneitem_t *live = LiveItem(o, m->id);
+		if (!live)
+			continue;
+		if (m->playing) {
+			if (!m->pending) {
+				m->pending = true;
+				emit Signals() -> stateChanged();
+			}
+		} else {
 			CopyTransform(item, live);
+		}
 	}
 }
 
@@ -435,6 +501,10 @@ void OnEnded(const std::string &id, int gen)
 		return;
 	obs_log(LOG_INFO, "média de cue « %s » terminé", m->name.c_str());
 	m->playing = false;
+	m->endFading = false;
+	m->pending = false;
+	m->ramping = false;
+	AudioRouting::SetFadeGain(m->source, 1.0f);
 	m->generation++;
 	for (auto &o : overlays)
 		SetItemVisible(LiveItem(o, id), false, 0);
@@ -509,6 +579,12 @@ void Start()
 		rampTimer->setInterval(20);
 		QObject::connect(rampTimer, &QTimer::timeout, []() { RampTick(); });
 	}
+	if (!endTimer) {
+		endTimer = new QTimer();
+		endTimer->setInterval(50);
+		QObject::connect(endTimer, &QTimer::timeout, []() { EndWatch(); });
+		endTimer->start();
+	}
 	if (!editTimer) {
 		editTimer = new QTimer();
 		editTimer->setInterval(150);
@@ -555,6 +631,8 @@ void Stop()
 	ClearOverlays();
 	delete rampTimer;
 	rampTimer = nullptr;
+	delete endTimer;
+	endTimer = nullptr;
 	delete editTimer;
 	editTimer = nullptr;
 }
@@ -568,7 +646,10 @@ std::string Create(const std::string &path)
 	obs_data_set_bool(settings, "is_local_file", true);
 	obs_data_set_string(settings, "local_file", path.c_str());
 	obs_data_set_bool(settings, "looping", false);
-	obs_data_set_bool(settings, "restart_on_activate", false);
+	/* « Redémarrer à l'activation » à la création : la source ne démarre
+	 * pas toute seule (sinon le média joue dès son ajout à la cue). Prepare
+	 * le remet à non, ce qui ne la relance pas. */
+	obs_data_set_bool(settings, "restart_on_activate", true);
 	obs_data_set_bool(settings, "close_when_inactive", false);
 	obs_data_set_bool(settings, "clear_on_media_end", true);
 	const std::string name = file.fileName().toStdString();
@@ -620,6 +701,7 @@ bool Get(const std::string &id, Info &info)
 	info.audioOnly = m->audioOnly;
 	info.fadeInMs = m->fadeInMs;
 	info.fadeOutMs = m->fadeOutMs;
+	info.durationMs = m->source ? std::max<int64_t>(0, obs_source_media_get_duration(m->source)) : 0;
 	return true;
 }
 
@@ -709,6 +791,8 @@ void Play(const std::string &id)
 	const bool wasPlaying = m->playing;
 	m->generation++;
 	m->playing = true;
+	m->endFading = false;
+	m->pending = false;
 	/* Déjà en lecture : il repart du début, sans fondu. */
 	StartRamp(*m, 0.0f, 1.0f, wasPlaying ? 0 : m->fadeInMs);
 	obs_source_media_restart(m->source);
@@ -717,11 +801,44 @@ void Play(const std::string &id)
 		if (!item)
 			continue;
 		obs_sceneitem_set_order(item, OBS_ORDER_MOVE_TOP);
+		/* Retouches faites en Aperçu : elles passent à l'antenne au GO. */
+		ApplyPlacement(item, PlacementOf(*m, o.dest), o.dest);
 		if (!obs_sceneitem_visible(item))
 			SetItemVisible(item, true, m->fadeInMs);
 	}
 	obs_log(LOG_INFO, "média de cue « %s » lancé", m->name.c_str());
 	emit Signals() -> stateChanged();
+}
+
+bool Pending(const std::string &id)
+{
+	Media *m = FindMedia(id);
+	return m && m->pending;
+}
+
+bool AnyPending()
+{
+	for (auto &m : medias)
+		if (m->pending)
+			return true;
+	return false;
+}
+
+void ApplyToProgram(const std::string &id)
+{
+	Media *m = FindMedia(id);
+	if (!m)
+		return;
+	if (editing == id)
+		CommitEdit();
+	for (auto &o : overlays)
+		if (obs_sceneitem_t *live = LiveItem(o, id))
+			ApplyPlacement(live, PlacementOf(*m, o.dest), o.dest);
+	if (m->pending) {
+		m->pending = false;
+		obs_log(LOG_INFO, "média de cue « %s » : retouches appliquées au Programme", m->name.c_str());
+		emit Signals() -> stateChanged();
+	}
 }
 
 void FadeOut(const std::string &id, int ms)
@@ -732,6 +849,8 @@ void FadeOut(const std::string &id, int ms)
 	if (ms < 0)
 		ms = m->fadeOutMs;
 	m->playing = false;
+	m->endFading = false;
+	m->pending = false;
 	const int gen = ++m->generation;
 	StartRamp(*m, 1.0f, 0.0f, ms);
 	for (auto &o : overlays)
@@ -876,6 +995,11 @@ void Load(obs_data_t *data)
 		OBSDataAutoRelease src = obs_data_get_obj(item, "source");
 		if (!src)
 			continue;
+		/* Créé sans démarrer (sinon le média joue dès l'ouverture du
+		 * show) ; Prepare remet ensuite « redémarrer à l'activation » à
+		 * non, sans relancer. */
+		if (OBSDataAutoRelease st = obs_data_get_obj(src, "settings"))
+			obs_data_set_bool(st, "restart_on_activate", true);
 		OBSSourceAutoRelease source = obs_load_private_source(src);
 		if (!source)
 			continue;

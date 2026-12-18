@@ -64,6 +64,8 @@ struct Info {
 	bool audioOnly = false;
 	int fadeInMs = DEFAULT_FADE_MS;
 	int fadeOutMs = DEFAULT_FADE_MS;
+	/* Durée du fichier (0 : pas encore connue). */
+	int64_t durationMs = 0;
 };
 
 /* Fil de l'interface. */
@@ -95,6 +97,13 @@ void FadeOut(const std::string &id, int ms = -1);
  * la durée donnée. */
 void FadeOutAll(int ms = -1);
 bool Playing(const std::string &id);
+/* Retouches faites en Aperçu sur un média en lecture, pas encore à
+ * l'antenne (elles y passent au prochain GO). */
+bool Pending(const std::string &id);
+bool AnyPending();
+/* « Appliquer au Programme » : les retouches passent à l'antenne tout de
+ * suite, d'un coup. */
+void ApplyToProgram(const std::string &id);
 /* Met en pause / reprend un média en lecture (sans fondu). */
 void SetPaused(const std::string &id, bool paused);
 bool AnyPlaying();

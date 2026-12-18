@@ -41,3 +41,7 @@ Interface redesign (validated Dec 17, also in 1.5.0), from the design canvas "Mu
 27. **Media controls dock**: lists every media playing (cue media included), the selected source on top.
 28. **Stop / fade "At end of"**: start when a chosen media of the same cue ends.
 29. **Icons**: line icons instead of emoji / blue-filled icons, everywhere in the plugin.
+30. **Placing a playing media** (Dec 18): Preview edits go on air at the next GO, or at once with "Apply to Program" (instant, no glide).
+31. **Start "At end of"** for every element (Dec 18): list = media of the cue + media of the cue's scenes; "Then → at media end" removed; old cues converted on load (next element gets "At end of [that media]").
+32. **Media length** in the cue editor list and settings (Dec 18).
+33. Fixes (Dec 18): media no longer starts when added to a cue or when a show opens; media properties open in front of the cue editor (editor no longer modal); fade out at the natural end of a media (image and sound).

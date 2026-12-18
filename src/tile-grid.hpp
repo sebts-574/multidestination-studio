@@ -24,6 +24,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #include <obs.hpp>
 
+#include <QPointer>
 #include <QWidget>
 
 #include <atomic>
@@ -53,6 +54,9 @@ public:
 	/* Ouverture des propriétés d'une source (double-clic), fournie par la
 	 * fenêtre du studio pour garder la fenêtre d'OBS derrière elle. */
 	static inline std::function<void(obs_source_t *)> openProperties;
+	/* Fenêtre devant laquelle s'ouvrent les propriétés (éditeur de cue
+	 * ouvert) ; vide : le studio. */
+	static inline QPointer<QWidget> propertiesHost;
 	/* Vrai pendant la sélection faite par un clic droit. */
 	bool ContextClick() const { return contextClick; }
 
