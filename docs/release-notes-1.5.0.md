@@ -34,7 +34,7 @@ The Cues dock is reworked: besides changing scenes, a cue now plays media (click
 - **Pause / Play** (one button next to GO, right-click, Companion): pauses the running cue (or the last one started): its media and its waits. Play, or GO, resumes where it was.
 - **Stop all** (top of the Cues dock and right-click, Companion): stops the running cue and fades out every media, without changing the scene on air.
 - **Properties**: double-click a media element for its OBS properties (loop, etc.).
-- **Media controls dock**: lists every media source (video, audio) playing or paused, without selecting it — scene, cue and graphic media — each with its scene, cue or graphic tag, a large time-left countdown (amber in the last 10 s, red in the last 5 s), play / pause, stop, position and elapsed / total time. Images, web pages and texts are not listed.
+- **Media controls dock**: lists every media source (video, audio) playing or paused, without selecting it — scene, cue and graphic media — each with its scene, cue or graphic tag, a large time-left countdown (amber in the last 10 s, red in the last 5 s, grey when paused), play / pause, stop, position and elapsed / total time. Images, web pages and texts are not listed.
 - **Sound**: media appear in the Audio mixer and use the audio outputs (device, channels, mono, pan) like any source.
 - **Ready to go**: every cue media is opened when the show loads, on its first frame.
 - Existing cues and shows keep working unchanged.

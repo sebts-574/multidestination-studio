@@ -617,8 +617,6 @@ static const DefaultString DEFAULT_STRINGS[] = {
 	{"MDS.CueStartMediaEndTip",
 	 "This element starts when the chosen media ends: a media of the cue, or the media of a scene of the cue (right away if it is not playing)."},
 	{"MDS.MediaSelectedTag", "selected"},
-	{"MDS.MediaPausedNote", "paused"},
-	{"MDS.MediaLoopNote", "looping"},
 	{"MDS.MediaCueTag", "cue"},
 	{"MDS.CueApplyProgram", "Apply to Program"},
 	{"MDS.CueApplyProgramTip",

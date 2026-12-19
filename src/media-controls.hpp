@@ -48,8 +48,6 @@ private:
 	QLabel *timeLabel = nullptr;
 	/* Temps restant, en gros (ambre sous 10 s, gris en pause). */
 	QLabel *remainLabel = nullptr;
-	/* « en pause », « en boucle ». */
-	QLabel *noteLabel = nullptr;
 	QSlider *slider = nullptr;
 	QToolButton *playButton = nullptr;
 	QToolButton *stopButton = nullptr;

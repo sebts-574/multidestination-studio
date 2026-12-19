@@ -122,11 +122,8 @@ MediaRow::MediaRow(obs_source_t *src, const QString &tag_, QWidget *parent)
 	bottom->setContentsMargins(restartButton->sizeHint().width() * 3 + 6, 0, 0, 0);
 	timeLabel = new QLabel(this);
 	timeLabel->setProperty("mdsRole", "muted");
-	noteLabel = new QLabel(this);
-	noteLabel->setProperty("mdsRole", "muted");
 	bottom->addWidget(timeLabel);
 	bottom->addStretch(1);
-	bottom->addWidget(noteLabel);
 	layout->addLayout(bottom);
 
 	connect(restartButton, &QToolButton::clicked, this, [this]() {
@@ -205,11 +202,6 @@ void MediaRow::Poll()
 	const QString style = QString("color: %1;").arg(color.name());
 	if (remainLabel->styleSheet() != style)
 		remainLabel->setStyleSheet(style);
-	OBSDataAutoRelease settings = obs_source_get_settings(s);
-	const bool looping = settings && obs_data_get_bool(settings, "looping");
-	const QString note = paused ? Tr("MDS.MediaPausedNote") : looping ? Tr("MDS.MediaLoopNote") : QString();
-	if (noteLabel->text() != note)
-		noteLabel->setText(note);
 }
 
 MediaControls::MediaControls(QWidget *parent) : QWidget(parent)
