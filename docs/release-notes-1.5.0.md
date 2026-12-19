@@ -52,7 +52,7 @@ Put graphics (image, video, text, Syphon, browser…) on air over the scenes, li
 - Double-click: properties. Right-click: menu (on air, Preview, properties, filters, scenes and destinations, loop, folder, rename, remove).
 
 ## Companion module
-New version `obs-studio-4.0.0-multidestination.6.tgz`:
+New version `obs-studio-4.0.0-multidestination.5.tgz`:
 - **Stop All** (cue action mode and preset) stops the running cue and fades out every cue media.
 - **GO** (cue action mode and preset): like the space bar of the studio.
 - **Pause / Play** (cue action mode and preset, shows PLAY while paused) and **Stop Cue**: same as the studio buttons.
@@ -65,6 +65,6 @@ Unchanged since 1.4.3: see the [1.4.3 guides](https://github.com/sebts-574/multi
 - **Windows 10/11**: `multidestination-studio-1.5.0-windows-x64-installer.exe` (not code-signed: SmartScreen may ask for confirmation).
 - **macOS**: universal `.pkg` (not signed: System Settings → Privacy & Security → Open Anyway).
 - **Ubuntu 24.04**: `multidestination-studio-1.5.0-x86_64-linux-gnu.deb` (`sudo apt install ./multidestination-studio-1.5.0-x86_64-linux-gnu.deb`).
-- **Companion module**: `obs-studio-4.0.0-multidestination.6.tgz`.
+- **Companion module**: `obs-studio-4.0.0-multidestination.5.tgz`.
 
 Close OBS before installing. Requires OBS Studio 31.1 or later.
