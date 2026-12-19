@@ -38,6 +38,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QApplication>
 #include <QKeyEvent>
 #include <QPainter>
+#include <algorithm>
+#include <QLocale>
+#include <QSlider>
+#include <QSpinBox>
+#include <QTime>
+#include <QTimeZone>
 #include <QRadioButton>
 #include <QScreen>
 #include <QSpinBox>
@@ -359,6 +365,103 @@ bool EditAppearanceSetting(QWidget *parent, bool &followObs)
 	return ChooseOption(parent, Tr("MDS.SettingAppearance"), Tr("MDS.SettingAppearanceIntro"),
 			    Tr("MDS.SettingAppearanceObs"), Tr("MDS.SettingAppearanceObsTip"),
 			    Tr("MDS.SettingAppearancePlugin"), Tr("MDS.SettingAppearancePluginTip"), followObs);
+}
+
+void EditClockSetting(QWidget *parent)
+{
+	const ClockSettings original = Manager::Get().Clock();
+
+	QDialog dialog(parent);
+	Theme::Apply(&dialog);
+	dialog.setWindowTitle(Tr("MDS.Clock"));
+	dialog.setMinimumWidth(460);
+	auto *layout = new QVBoxLayout(&dialog);
+
+	auto *show = new QCheckBox(Tr("MDS.ClockShow"), &dialog);
+	show->setChecked(original.visible);
+	layout->addWidget(show);
+	layout->addSpacing(6);
+
+	auto *form = new QFormLayout();
+	form->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+	form->setHorizontalSpacing(24);
+	form->setVerticalSpacing(10);
+
+	/* Exemples à 14:05 pour chaque format. */
+	const QTime sample(14, 5);
+	const QString sample24 = sample.toString(QStringLiteral("HH:mm"));
+	const QString sample12 = QStringLiteral("2:05 PM");
+	const bool system12 =
+		QLocale::system().timeFormat(QLocale::ShortFormat).contains(QLatin1String("ap"), Qt::CaseInsensitive);
+	auto *format = new QComboBox(&dialog);
+	format->addItem(Tr("MDS.ClockFormatSystem").arg(system12 ? sample12 : sample24), (int)ClockFormat::System);
+	format->addItem(Tr("MDS.ClockFormat24").arg(sample24), (int)ClockFormat::Hours24);
+	format->addItem(Tr("MDS.ClockFormat12").arg(sample12), (int)ClockFormat::Hours12);
+	format->setCurrentIndex(std::max(0, format->findData((int)original.format)));
+	form->addRow(Tr("MDS.ClockFormat"), format);
+
+	auto *zone = new QComboBox(&dialog);
+	zone->addItem(Tr("MDS.ClockTimeZoneSystem").arg(QString::fromUtf8(QTimeZone::systemTimeZoneId())), QString());
+	for (const QByteArray &id : QTimeZone::availableTimeZoneIds())
+		zone->addItem(QString::fromUtf8(id), QString::fromUtf8(id));
+	{
+		const int i = zone->findData(QString::fromStdString(original.timeZone));
+		zone->setCurrentIndex(i < 0 ? 0 : i);
+	}
+	zone->setMaxVisibleItems(20);
+	form->addRow(Tr("MDS.ClockTimeZone"), zone);
+
+	auto *seconds = new QCheckBox(Tr("MDS.ClockSecondsShow"), &dialog);
+	seconds->setChecked(original.seconds);
+	form->addRow(Tr("MDS.ClockSeconds"), seconds);
+
+	auto *sizeRow = new QHBoxLayout();
+	auto *size = new QSlider(Qt::Horizontal, &dialog);
+	size->setRange(50, 200);
+	size->setSingleStep(5);
+	size->setPageStep(10);
+	size->setValue(original.scale);
+	auto *sizeBox = new QSpinBox(&dialog);
+	sizeBox->setRange(50, 200);
+	sizeBox->setSingleStep(5);
+	sizeBox->setSuffix(QStringLiteral(" %"));
+	sizeBox->setValue(original.scale);
+	QObject::connect(size, &QSlider::valueChanged, sizeBox, &QSpinBox::setValue);
+	QObject::connect(sizeBox, &QSpinBox::valueChanged, size, &QSlider::setValue);
+	sizeRow->addWidget(size, 1);
+	sizeRow->addWidget(sizeBox);
+	form->addRow(Tr("MDS.ClockSize"), sizeRow);
+	layout->addLayout(form);
+
+	/* Les réglages ne servent à rien quand l'horloge est masquée. */
+	auto apply = [&]() {
+		for (QWidget *w :
+		     {(QWidget *)format, (QWidget *)zone, (QWidget *)seconds, (QWidget *)size, (QWidget *)sizeBox})
+			w->setEnabled(show->isChecked());
+		ClockSettings c;
+		c.visible = show->isChecked();
+		c.format = (ClockFormat)format->currentData().toInt();
+		c.timeZone = zone->currentData().toString().toStdString();
+		c.seconds = seconds->isChecked();
+		c.scale = size->value();
+		Manager::Get().SetClock(c);
+	};
+	QObject::connect(show, &QCheckBox::toggled, &dialog, apply);
+	QObject::connect(format, &QComboBox::currentIndexChanged, &dialog, apply);
+	QObject::connect(zone, &QComboBox::currentIndexChanged, &dialog, apply);
+	QObject::connect(seconds, &QCheckBox::toggled, &dialog, apply);
+	QObject::connect(size, &QSlider::valueChanged, &dialog, apply);
+	for (QWidget *w : {(QWidget *)format, (QWidget *)zone, (QWidget *)seconds, (QWidget *)size, (QWidget *)sizeBox})
+		w->setEnabled(original.visible);
+
+	auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+	QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+	QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+	layout->addSpacing(8);
+	layout->addWidget(buttons);
+
+	if (dialog.exec() != QDialog::Accepted)
+		Manager::Get().SetClock(original);
 }
 
 /* Interrupteur activé / désactivé (pilule, bleu quand activé). */

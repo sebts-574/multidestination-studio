@@ -51,6 +51,11 @@ Put graphics (image, video, text, Syphon, browser…) on air over the scenes, li
 - **Sources dock**: **+ → Graphic** adds a graphic on the current scene and all destinations.
 - Double-click: properties. Right-click: menu (on air, Preview, properties, filters, scenes and destinations, loop, folder, rename, remove).
 
+## New: studio clock
+
+- A clock above **Modify the PGM**, shown by default.
+- **Settings → Clock…**: show or hide it, 24-hour or 12-hour format (default: same as the computer), time zone (default: the computer's), seconds (shown by default), and size (50–200 %). The clock keeps its proportions and its place at any size.
+
 ## Companion module
 New version `obs-studio-4.0.0-multidestination.5.tgz`:
 - **Stop All** (cue action mode and preset) stops the running cue and fades out every cue media.

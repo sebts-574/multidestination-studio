@@ -30,6 +30,23 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 /* Propriétaire des destinations et des opérations sur les scènes communes.
  * Vit sur le thread de l'interface. */
+/* Horloge du studio (Réglages → Horloge…). */
+enum class ClockFormat { System = 0, Hours24 = 1, Hours12 = 2 };
+struct ClockSettings {
+	bool visible = true;
+	ClockFormat format = ClockFormat::System;
+	std::string timeZone; /* vide : celui de l'ordinateur */
+	bool seconds = true;
+	int scale = 100; /* en %, 50 à 200 */
+
+	bool operator==(const ClockSettings &o) const
+	{
+		return visible == o.visible && format == o.format && timeZone == o.timeZone && seconds == o.seconds &&
+		       scale == o.scale;
+	}
+	bool operator!=(const ClockSettings &o) const { return !(*this == o); }
+};
+
 class Manager : public QObject {
 	Q_OBJECT
 
@@ -161,6 +178,9 @@ public:
 	/* Dock Graphismes (fonction optionnelle, désactivée par défaut). */
 	bool GraphicsEnabled() const { return graphicsEnabled; }
 	void SetGraphicsEnabled(bool value);
+	/* Horloge du studio (affichée par défaut). */
+	const ClockSettings &Clock() const { return clock; }
+	void SetClock(const ClockSettings &value);
 	bool Ready() const { return ready; }
 
 signals:
@@ -201,6 +221,7 @@ private:
 	bool openOutputsOnStartup = false;
 	bool cuesEnabled = false;
 	bool graphicsEnabled = false;
+	ClockSettings clock;
 	std::vector<QuickTransition> quickTransitions;
 	bool tbarActive = false;
 	bool tbarMain = false;

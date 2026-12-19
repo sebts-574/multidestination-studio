@@ -22,6 +22,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "cues.hpp"
 #include "text.hpp"
 
+#include <algorithm>
 #include <obs-frontend-api.h>
 #include <plugin-support.h>
 #include <util/config-file.h>
@@ -773,6 +774,18 @@ void Manager::LoadSettings()
 	cuesEnabled = config_get_bool(config, SETTINGS_SECTION, "CuesEnabled");
 	config_set_default_bool(config, SETTINGS_SECTION, "GraphicsEnabled", false);
 	graphicsEnabled = config_get_bool(config, SETTINGS_SECTION, "GraphicsEnabled");
+	config_set_default_bool(config, SETTINGS_SECTION, "ClockVisible", true);
+	config_set_default_int(config, SETTINGS_SECTION, "ClockFormat", 0);
+	config_set_default_string(config, SETTINGS_SECTION, "ClockTimeZone", "");
+	config_set_default_bool(config, SETTINGS_SECTION, "ClockSeconds", true);
+	config_set_default_int(config, SETTINGS_SECTION, "ClockScale", 100);
+	clock.visible = config_get_bool(config, SETTINGS_SECTION, "ClockVisible");
+	const int format = (int)config_get_int(config, SETTINGS_SECTION, "ClockFormat");
+	clock.format = format == 1 ? ClockFormat::Hours24 : format == 2 ? ClockFormat::Hours12 : ClockFormat::System;
+	const char *zone = config_get_string(config, SETTINGS_SECTION, "ClockTimeZone");
+	clock.timeZone = zone ? zone : "";
+	clock.seconds = config_get_bool(config, SETTINGS_SECTION, "ClockSeconds");
+	clock.scale = std::clamp((int)config_get_int(config, SETTINGS_SECTION, "ClockScale"), 50, 200);
 }
 
 void Manager::SaveSettings() const
@@ -787,6 +800,11 @@ void Manager::SaveSettings() const
 	config_set_bool(config, SETTINGS_SECTION, "OpenOutputsOnStartup", openOutputsOnStartup);
 	config_set_bool(config, SETTINGS_SECTION, "CuesEnabled", cuesEnabled);
 	config_set_bool(config, SETTINGS_SECTION, "GraphicsEnabled", graphicsEnabled);
+	config_set_bool(config, SETTINGS_SECTION, "ClockVisible", clock.visible);
+	config_set_int(config, SETTINGS_SECTION, "ClockFormat", (int)clock.format);
+	config_set_string(config, SETTINGS_SECTION, "ClockTimeZone", clock.timeZone.c_str());
+	config_set_bool(config, SETTINGS_SECTION, "ClockSeconds", clock.seconds);
+	config_set_int(config, SETTINGS_SECTION, "ClockScale", clock.scale);
 	config_save_safe(config, "tmp", nullptr);
 }
 
@@ -822,6 +840,17 @@ void Manager::SetLaunchOnStartup(bool value)
 		return;
 	launchOnStartup = value;
 	SaveSettings();
+}
+
+void Manager::SetClock(const ClockSettings &value)
+{
+	ClockSettings v = value;
+	v.scale = std::clamp(v.scale, 50, 200);
+	if (clock == v)
+		return;
+	clock = v;
+	SaveSettings();
+	emit settingsChanged();
 }
 
 void Manager::SetGraphicsEnabled(bool value)

@@ -66,6 +66,9 @@ bool EditAfterTakeSetting(QWidget *parent, bool &swap);
 bool EditDisplaySetting(QWidget *parent, bool &showAll);
 /* Réglage « Apparence » : true = suivre le thème d'OBS. */
 bool EditAppearanceSetting(QWidget *parent, bool &followObs);
+/* Réglages → Horloge… : affichage, format, fuseau, secondes, taille.
+ * Appliqués en direct ; Annuler revient aux réglages d'avant. */
+void EditClockSetting(QWidget *parent);
 
 /* Réglage de démarrage : interrupteur « Launch Multidestination Studio on
  * startup », appliqué immédiatement. */

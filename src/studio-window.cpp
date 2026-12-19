@@ -19,6 +19,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "graphics-dock.hpp"
 #include "graphics.hpp"
 #include "studio-window.hpp"
+#include "clock-widget.hpp"
 #include "audio-mixer.hpp"
 #include "destination.hpp"
 #include "dialogs.hpp"
@@ -374,9 +375,10 @@ void StudioWindow::BuildCentral()
 
 	/* Boutons entre Aperçu et Programme, comme le mode Studio d'OBS. */
 	/* « Modifier le PGM » bien au-dessus de Transition / Cut, pour ne pas
-	 * le confondre avec eux. */
+	 * le confondre avec eux, avec l'horloge juste au-dessus (posée par
+	 * ClockWidget, hors de la mise en page : sa taille ne déplace rien). */
 	auto *controls = new QVBoxLayout();
-	controls->addStretch(2);
+	controls->addStretch(7);
 
 	modifyPgmButton = new QPushButton(Tr("MDS.ModifyProgram"), monitors);
 	modifyPgmButton->setCheckable(true);
@@ -459,8 +461,13 @@ void StudioWindow::BuildCentral()
 		}
 	});
 	controls->addWidget(tbar);
-	controls->addStretch(5);
+	/* Élargit la colonne quand l'horloge est réglée au-delà de 100 %. */
+	auto *clockWidth = new QWidget(monitors);
+	clockWidth->setFixedHeight(0);
+	controls->addWidget(clockWidth);
+	controls->addStretch(10);
 	layout->addLayout(controls);
+	new ClockWidget(monitors, modifyPgmButton, clockWidth);
 
 	layout->addWidget(makeColumn(Tr("MDS.Program"), Theme::Program, pgmGrid), 1);
 	setCentralWidget(monitors);
@@ -1103,6 +1110,8 @@ void StudioWindow::BuildMenus()
 		if (Dialogs::EditAppearanceSetting(this, followObs))
 			Theme::SetFollowObs(followObs);
 	});
+	connect(settingsMenu->addAction(Tr("MDS.ClockMenu")), &QAction::triggered, this,
+		[this]() { Dialogs::EditClockSetting(this); });
 	connect(settingsMenu->addAction(Tr("MDS.AudioGridMenu")), &QAction::triggered, this,
 		[this]() { AudioRouting::ShowGrid(this); });
 	settingsMenu->addSeparator();
