@@ -33,10 +33,10 @@ Updated for 1.4.3, in English, French and Norwegian, plus a Companion Module Gui
 
 | Document | English | Français | Norsk |
 |---|---|---|---|
-| User Guide | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.0-User-Guide.pdf) | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.0-Guide-utilisateur.pdf) | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.0-Brukerveiledning.pdf) |
-| Quick Guide | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.0-Quick-Guide.pdf) | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.0-Guide-rapide.pdf) | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.0-Hurtigguide.pdf) |
-| Tutorial | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.0-Tutorial.pdf) | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.0-Tutoriel.pdf) | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.0-Veiledning.pdf) |
-| Companion Module Guide | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.0-Companion-Module-Guide.pdf) | — | — |
+| User Guide | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.1-User-Guide.pdf) | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.1-Guide-utilisateur.pdf) | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.1-Brukerveiledning.pdf) |
+| Quick Guide | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.1-Quick-Guide.pdf) | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.1-Guide-rapide.pdf) | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.1-Hurtigguide.pdf) |
+| Tutorial | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.1-Tutorial.pdf) | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.1-Tutoriel.pdf) | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.1-Veiledning.pdf) |
+| Companion Module Guide | [PDF](https://github.com/sebts-574/multidestination-studio/blob/main/docs/Multidestination-Studio-1.5.1-Companion-Module-Guide.pdf) | — | — |
 
 ## Installation
 - **Windows 10/11**: `multidestination-studio-1.4.3-windows-x64-installer.exe` (not code-signed: SmartScreen may ask for confirmation).

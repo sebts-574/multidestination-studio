@@ -1254,10 +1254,14 @@ public:
 		blendingBox->setChecked(showBlending);
 		row->addWidget(blendingBox);
 		row->addSpacing(12);
-		auto *hint = new QLabel(Tr("MDS.SimHint"), bar);
-		hint->setWordWrap(true);
-		Theme::Style(hint, "color: #8c92a3;");
-		row->addWidget(hint, 1);
+		/* Aide en infobulle (au lieu d'un texte de plusieurs lignes qui
+		 * imposait une hauteur minimale à la fenêtre). */
+		row->addStretch(1);
+		auto *hint = new QLabel(QString::fromUtf8("\u24D8"), bar);
+		hint->setToolTip(Tr("MDS.SimHint"));
+		hint->setCursor(Qt::WhatsThisCursor);
+		Theme::Style(hint, "color: #8c92a3; font-size: 18px; padding: 0 4px;");
+		row->addWidget(hint);
 		layout->addWidget(bar);
 
 		view = new RoomView(this);
