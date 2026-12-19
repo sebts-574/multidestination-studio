@@ -1,6 +1,10 @@
 # Multidestination Studio 1.5.0
 
-New since **1.4.6**. Windows, macOS and Linux · OBS Studio 31.1 or later.
+**Major release.** New since **1.4.6**. Windows, macOS and Linux · OBS Studio 31.1 or later.
+
+1.5.0 is the biggest update of Multidestination Studio so far: a redesigned interface that follows the OBS theme, a Cues dock that plays media, a new Graphics dock with its own **Overlay transition**, media countdowns, a studio clock, autosave with backups, and a new Companion module.
+
+> **Companion users:** this release comes with a **new version of the Companion module** (`obs-studio-4.0.0-multidestination.5.tgz`). Install it and switch your OBS connection to it — see [Companion module](#companion-module) below.
 
 ## New: redesigned interface
 The studio and every plugin window get a new, modern but light look.
@@ -20,7 +24,7 @@ The studio and every plugin window get a new, modern but light look.
 The Cues dock is reworked: besides changing scenes, a cue now plays media (click track, playback, video) and stops them. One list, one GO.
 
 - **Elements of a cue**: **Scene change** (what cues did until now), **Media** (a video or audio file) and **Stop / fade** (one media or all media). A cue is a group: for example "Post 3" = scene change + click track + video, all on one GO.
-- **Start of each element**: on GO, with the previous one, after a delay, or when the previous media ends (Auto-follow).
+- **Start of each element**: on GO, with the previous one, after a delay, or at the end of a chosen media (see below).
 - **Adding media**: drop files onto a cue in the Cues dock (or onto the empty area for a new cue), **+ Media** in the dock toolbar, or **+ Media…** in the cue editor. Media belong to the cue and are not listed in Sources.
 - **Video** plays in an **overlay** above the program of each destination: the scene on air stays underneath and can still be changed by hand, the video keeps playing. By default full screen (aspect ratio kept) in every destination.
 - **Placement per destination**: select a video element in the Cues dock: each Preview shows it over the scene; move and resize it with the handles (or Cmd/Ctrl + wheel). **Right-click → Show in** chooses the destinations.
@@ -34,7 +38,6 @@ The Cues dock is reworked: besides changing scenes, a cue now plays media (click
 - **Pause / Play** (one button next to GO, right-click, Companion): pauses the running cue (or the last one started): its media and its waits. Play, or GO, resumes where it was.
 - **Stop all** (top of the Cues dock and right-click, Companion): stops the running cue and fades out every media, without changing the scene on air.
 - **Properties**: double-click a media element for its OBS properties (loop, etc.).
-- **Media controls dock**: lists every media source (video, audio) playing or paused, without selecting it — scene, cue and graphic media — each with its scene, cue or graphic tag, a large time-left countdown (amber in the last 10 s, red in the last 5 s, grey when paused), play / pause, stop, position and elapsed / total time. Images, web pages and texts are not listed.
 - **Sound**: media appear in the Audio mixer and use the audio outputs (device, channels, mono, pan) like any source.
 - **Ready to go**: every cue media is opened when the show loads, on its first frame.
 - Existing cues and shows keep working unchanged.
@@ -45,21 +48,20 @@ Put graphics (image, video, text, Syphon, browser…) on air over the scenes, li
 
 - **One graphic, every screen**: a graphic shows on all its destinations (all by default) and on the scenes you choose (all by default). It sits above the scene and under the cue media.
 - **Green / red**: green prepares the graphic in Preview; the new **Overlay transition** button (under **Transition**) puts on air exactly what is green — it adds and removes graphics, fading with the current transition — without touching the scenes. Red puts a graphic on air at once (and keeps it in Preview); turning red off takes it off both. **Transition** now only changes scenes. A scene that is not chosen for a graphic makes it fade out with the transition.
-- **Folders** have green and red too: everything in the folder at once.
-- **Folders**: a graphic takes the scenes and destinations of its folder, unless it has its own (right-click → Scenes and destinations…). Drop files on a folder to add them, ready to go.
+- **Folders**: a graphic takes the scenes and destinations of its folder, unless it has its own (right-click → Scenes and destinations…). Folders have green and red too: everything in the folder at once. Drop files on a folder to add them, ready to go.
 - **Videos** (with transparency): in Preview only, they show their first frame, paused (play them from Media controls); they start from the beginning when they go on air. Loop or not, per graphic. Without loop, a video on air leaves Program by itself at its end: cut by default, or a fade-out that ends with the video (right-click → End of media). They show in Media controls.
-- **Like sources in the Previews**: click a graphic to select it (handles, snapping guides), right-click for its menu (on air, Preview, properties, filters, transform, audio output, scenes and destinations, loop, folder, rename, remove). Click next to it to go back to the scene. Full screen by default on each destination (text: original size, centered). Changes go to Program with the next transition, or with red.
+- **Like sources in the Previews**: click a graphic to select it (handles, snapping guides), right-click for its menu (on air, Preview, properties, filters, transform, audio output, scenes and destinations, loop, folder, rename, remove). Click next to it to go back to the scene. Full screen by default on each destination (text: original size, centered). Changes go to Program with the **Overlay transition**, or with red.
 - Graphics are managed in their own dock only: they never appear in the Sources dock.
+
+## New: Media controls and countdowns
+
+- **Media controls dock**: every media source (video, audio) playing or paused is listed without selecting it — scene, cue and graphic media — with its scene, cue or graphic tag, a large time-left countdown (amber in the last 10 s, red in the last 5 s, grey when paused), play / pause, stop, position and elapsed / total time. Images, web pages and texts are not listed.
+- **Countdowns in the studio**: under the T-bar, one card per media source on air (scenes, cues and graphics): its name, its time left (same colors) and a thin progress bar. Three at most, then “+N”. Cards fade in and out. **Settings → Countdowns…**: show or hide them (shown by default) and size (50–200 %), proportions kept.
 
 ## New: studio clock
 
 - A clock above **Modify the PGM**, shown by default.
 - **Settings → Clock…**: show or hide it, 24-hour or 12-hour format (default: same as the computer), time zone (default: the computer's), seconds (shown by default), and size (50–200 %). The clock keeps its proportions and its place at any size.
-
-## New: countdowns of the media on air
-
-- Under the T-bar, one card per media source on air (video or audio file): its name, its time left (amber in the last 10 s, red in the last 5 s, grey when paused) and a thin progress bar. Three at most, then “+N”. Cards fade in and out.
-- **Settings → Countdowns…**: show or hide them (shown by default) and size (50–200 %), proportions kept.
 
 ## New: default dock layout
 
@@ -72,14 +74,25 @@ Put graphics (image, video, text, Syphon, browser…) on air over the scenes, li
 - **Show → Import…** now groups the three show imports.
 
 ## Companion module
-New version `obs-studio-4.0.0-multidestination.5.tgz`:
-- **Stop All** (cue action mode and preset) stops the running cue and fades out every cue media.
-- **GO** (cue action mode and preset): like the space bar of the studio.
-- **Pause / Play** (cue action mode and preset, shows PLAY while paused) and **Stop Cue**: same as the studio buttons.
-- Buttons in the studio colors, with a short first line (PREVIEW, PROGRAM, STOP…) in the language of the plugin (English, French or Norwegian; English otherwise).
+**New version `obs-studio-4.0.0-multidestination.5.tgz`** (replaces `…multidestination.4`). Required for the new buttons and actions of 1.5.0.
+
+What's new:
+- **Cleaner buttons**: no more title lines — the scene, cue, transition or source name alone. Scene to Preview buttons have green text, Scene to Program buttons red text; full green / red background when in Preview / on air.
+- **Graphics to Preview / Graphics to Program**: one button per graphic and per folder of the Graphics dock (a folder shows its number of graphics); press to turn on, press again to turn off.
+- **Overlay transition** in the Transition section, next to **Transition**.
+- **GO**, **Pause / Play** (shows PLAY while paused), **Stop** and **Stop all**, like the studio buttons.
+- **Running cue status**: the cue name and the time of its media (elapsed / total).
+- **Groups and libraries**: the source shown and its position (2 / 4); new variable `$(obs:mds_group_<group>_position)`.
+
+How to update:
+1. In Companion, **Modules → Import module package**, choose `obs-studio-4.0.0-multidestination.5.tgz`.
+2. In **Connections**, open your OBS connection and set its module version to **4.0.0-multidestination.5**. Importing alone does not change the version a connection uses.
+3. Buttons already on your pages keep working, but keep their old look (Companion copies a preset when you place it). Drag the new presets from **Buttons → Presets → Multidestination Studio** to get the new style and the Graphics buttons.
+
+The full guide: [Companion module](https://github.com/sebts-574/multidestination-studio/blob/main/docs/companion-module.md).
 
 ## Documentation
-Unchanged since 1.4.3: see the [1.4.3 guides](https://github.com/sebts-574/multidestination-studio/tree/main/docs).
+The [Companion guide](https://github.com/sebts-574/multidestination-studio/blob/main/docs/companion-module.md) is updated for the new buttons; the other guides are unchanged since 1.4.3 ([docs](https://github.com/sebts-574/multidestination-studio/tree/main/docs)).
 
 ## Installation
 - **Windows 10/11**: `multidestination-studio-1.5.0-windows-x64-installer.exe` (not code-signed: SmartScreen may ask for confirmation).
