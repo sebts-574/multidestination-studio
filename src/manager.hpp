@@ -47,6 +47,13 @@ struct ClockSettings {
 	bool operator!=(const ClockSettings &o) const { return !(*this == o); }
 };
 
+/* Comptes à rebours des médias à l'antenne (Réglages → Comptes à rebours…). */
+struct CountdownSettings {
+	bool visible = true;
+	int scale = 100; /* en %, 50 à 200 */
+	bool operator==(const CountdownSettings &o) const { return visible == o.visible && scale == o.scale; }
+};
+
 class Manager : public QObject {
 	Q_OBJECT
 
@@ -181,6 +188,8 @@ public:
 	/* Horloge du studio (affichée par défaut). */
 	const ClockSettings &Clock() const { return clock; }
 	void SetClock(const ClockSettings &value);
+	const CountdownSettings &Countdown() const { return countdown; }
+	void SetCountdown(const CountdownSettings &value);
 	/* Copies de secours du show (activées par défaut, toutes les 5 min). */
 	bool AutosaveEnabled() const { return autosaveEnabled; }
 	int AutosaveMinutes() const { return autosaveMinutes; }
@@ -226,6 +235,7 @@ private:
 	bool cuesEnabled = false;
 	bool graphicsEnabled = false;
 	ClockSettings clock;
+	CountdownSettings countdown;
 	bool autosaveEnabled = true;
 	int autosaveMinutes = 5;
 	std::vector<QuickTransition> quickTransitions;

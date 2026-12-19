@@ -786,6 +786,10 @@ void Manager::LoadSettings()
 	clock.timeZone = zone ? zone : "";
 	clock.seconds = config_get_bool(config, SETTINGS_SECTION, "ClockSeconds");
 	clock.scale = std::clamp((int)config_get_int(config, SETTINGS_SECTION, "ClockScale"), 50, 200);
+	config_set_default_bool(config, SETTINGS_SECTION, "CountdownVisible", true);
+	config_set_default_int(config, SETTINGS_SECTION, "CountdownScale", 100);
+	countdown.visible = config_get_bool(config, SETTINGS_SECTION, "CountdownVisible");
+	countdown.scale = std::clamp((int)config_get_int(config, SETTINGS_SECTION, "CountdownScale"), 50, 200);
 	config_set_default_bool(config, SETTINGS_SECTION, "AutosaveEnabled", true);
 	config_set_default_int(config, SETTINGS_SECTION, "AutosaveMinutes", 5);
 	autosaveEnabled = config_get_bool(config, SETTINGS_SECTION, "AutosaveEnabled");
@@ -809,6 +813,8 @@ void Manager::SaveSettings() const
 	config_set_string(config, SETTINGS_SECTION, "ClockTimeZone", clock.timeZone.c_str());
 	config_set_bool(config, SETTINGS_SECTION, "ClockSeconds", clock.seconds);
 	config_set_int(config, SETTINGS_SECTION, "ClockScale", clock.scale);
+	config_set_bool(config, SETTINGS_SECTION, "CountdownVisible", countdown.visible);
+	config_set_int(config, SETTINGS_SECTION, "CountdownScale", countdown.scale);
 	config_set_bool(config, SETTINGS_SECTION, "AutosaveEnabled", autosaveEnabled);
 	config_set_int(config, SETTINGS_SECTION, "AutosaveMinutes", autosaveMinutes);
 	config_save_safe(config, "tmp", nullptr);
@@ -855,6 +861,17 @@ void Manager::SetAutosave(bool enabled, int minutes)
 		return;
 	autosaveEnabled = enabled;
 	autosaveMinutes = minutes;
+	SaveSettings();
+	emit settingsChanged();
+}
+
+void Manager::SetCountdown(const CountdownSettings &value)
+{
+	CountdownSettings v = value;
+	v.scale = std::clamp(v.scale, 50, 200);
+	if (countdown == v)
+		return;
+	countdown = v;
 	SaveSettings();
 	emit settingsChanged();
 }

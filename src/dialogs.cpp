@@ -464,6 +464,65 @@ void EditClockSetting(QWidget *parent)
 		Manager::Get().SetClock(original);
 }
 
+void EditCountdownSetting(QWidget *parent)
+{
+	const CountdownSettings original = Manager::Get().Countdown();
+
+	QDialog dialog(parent);
+	Theme::Apply(&dialog);
+	dialog.setWindowTitle(Tr("MDS.Countdown"));
+	dialog.setMinimumWidth(460);
+	auto *layout = new QVBoxLayout(&dialog);
+	auto *note = new QLabel(Tr("MDS.CountdownNote"), &dialog);
+	note->setWordWrap(true);
+	note->setContentsMargins(0, 0, 0, 8);
+	layout->addWidget(note);
+
+	auto *show = new QCheckBox(Tr("MDS.CountdownShow"), &dialog);
+	show->setChecked(original.visible);
+	layout->addWidget(show);
+
+	auto *row = new QHBoxLayout();
+	auto *label = new QLabel(Tr("MDS.ClockSize"), &dialog);
+	auto *size = new QSlider(Qt::Horizontal, &dialog);
+	size->setRange(50, 200);
+	size->setSingleStep(5);
+	size->setPageStep(10);
+	size->setValue(original.scale);
+	auto *sizeBox = new QSpinBox(&dialog);
+	sizeBox->setRange(50, 200);
+	sizeBox->setSingleStep(5);
+	sizeBox->setSuffix(QStringLiteral(" %"));
+	sizeBox->setValue(original.scale);
+	QObject::connect(size, &QSlider::valueChanged, sizeBox, &QSpinBox::setValue);
+	QObject::connect(sizeBox, &QSpinBox::valueChanged, size, &QSlider::setValue);
+	row->addWidget(label);
+	row->addWidget(size, 1);
+	row->addWidget(sizeBox);
+	layout->addLayout(row);
+
+	auto apply = [&]() {
+		for (QWidget *w : {(QWidget *)label, (QWidget *)size, (QWidget *)sizeBox})
+			w->setEnabled(show->isChecked());
+		CountdownSettings c;
+		c.visible = show->isChecked();
+		c.scale = size->value();
+		Manager::Get().SetCountdown(c);
+	};
+	for (QWidget *w : {(QWidget *)label, (QWidget *)size, (QWidget *)sizeBox})
+		w->setEnabled(original.visible);
+	QObject::connect(show, &QCheckBox::toggled, &dialog, apply);
+	QObject::connect(size, &QSlider::valueChanged, &dialog, apply);
+
+	auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+	QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+	QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+	layout->addSpacing(8);
+	layout->addWidget(buttons);
+	if (dialog.exec() != QDialog::Accepted)
+		Manager::Get().SetCountdown(original);
+}
+
 void EditAutosaveSetting(QWidget *parent)
 {
 	const bool originalOn = Manager::Get().AutosaveEnabled();

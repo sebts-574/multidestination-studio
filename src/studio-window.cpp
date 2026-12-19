@@ -20,6 +20,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "graphics.hpp"
 #include "studio-window.hpp"
 #include "clock-widget.hpp"
+#include "countdown-widget.hpp"
 #include "audio-mixer.hpp"
 #include "destination.hpp"
 #include "dialogs.hpp"
@@ -503,6 +504,8 @@ void StudioWindow::BuildCentral()
 	controls->addStretch(10);
 	layout->addLayout(controls);
 	new ClockWidget(monitors, modifyPgmButton, clockWidth);
+	/* Comptes à rebours des médias à l'antenne, sous la barre T. */
+	new CountdownWidget(monitors, tbar);
 
 	layout->addWidget(makeColumn(Tr("MDS.Program"), Theme::Program, pgmGrid), 1);
 	setCentralWidget(monitors);
@@ -1182,6 +1185,8 @@ void StudioWindow::BuildMenus()
 	});
 	connect(settingsMenu->addAction(Tr("MDS.ClockMenu")), &QAction::triggered, this,
 		[this]() { Dialogs::EditClockSetting(this); });
+	connect(settingsMenu->addAction(Tr("MDS.CountdownMenu")), &QAction::triggered, this,
+		[this]() { Dialogs::EditCountdownSetting(this); });
 	connect(settingsMenu->addAction(Tr("MDS.AudioGridMenu")), &QAction::triggered, this,
 		[this]() { AudioRouting::ShowGrid(this); });
 	settingsMenu->addSeparator();

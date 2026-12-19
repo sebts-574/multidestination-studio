@@ -56,6 +56,15 @@ Put graphics (image, video, text, Syphon, browser…) on air over the scenes, li
 - A clock above **Modify the PGM**, shown by default.
 - **Settings → Clock…**: show or hide it, 24-hour or 12-hour format (default: same as the computer), time zone (default: the computer's), seconds (shown by default), and size (50–200 %). The clock keeps its proportions and its place at any size.
 
+## New: countdowns of the media on air
+
+- Under the T-bar, one card per media source on air (video or audio file): its name, its time left (amber in the last 10 s, red in the last 5 s, grey when paused) and a thin progress bar. Three at most, then “+N”. Cards fade in and out.
+- **Settings → Countdowns…**: show or hide them (shown by default) and size (50–200 %), proportions kept.
+
+## New: default dock layout
+
+- Scenes, Sources, Graphics, Cues (when enabled), Media controls above the Audio mixer, Transitions, Controls. Applied with **Docks → Reset docks**.
+
 ## New: autosave
 
 - Every 5 minutes, if something has changed, a dated backup copy of the show (`.mdsshow`) is written to `Documents/Multidestination Studio/<show>/Autosave`. It does not contain the media: it uses the files in the show's `Media` folder. When the list of media changes, a complete `.mdsshow` (media included) is also written, in the background. The saved show is never touched. The last 10 copies and the last 2 complete copies are kept.

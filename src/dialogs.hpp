@@ -69,6 +69,8 @@ bool EditAppearanceSetting(QWidget *parent, bool &followObs);
 /* Réglages → Horloge… : affichage, format, fuseau, secondes, taille.
  * Appliqués en direct ; Annuler revient aux réglages d'avant. */
 void EditClockSetting(QWidget *parent);
+/* Réglages → Comptes à rebours… : affichés ou non, taille. */
+void EditCountdownSetting(QWidget *parent);
 /* Réglages → Sauvegarde automatique… : activée, intervalle en minutes. */
 void EditAutosaveSetting(QWidget *parent);
 
