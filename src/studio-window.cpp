@@ -288,12 +288,14 @@ public:
 	ColumnTitle(const QString &text, const QColor &dot, QWidget *parent) : QLabel(parent), dotColor(dot)
 	{
 		setTextFormat(Qt::RichText);
-		setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+		setAlignment(Qt::AlignCenter);
 		QFont f = font();
 		f.setPixelSize(18);
 		f.setWeight(QFont::DemiBold);
 		setFont(f);
-		setContentsMargins(2, 6, 0, 8);
+		/* Centré dans la colonne, à mi-hauteur entre la barre de menus et
+		 * les en-têtes des vignettes (même hauteur totale qu'avant). */
+		setContentsMargins(0, 13, 0, 1);
 		SetTitle(text);
 	}
 
@@ -2338,8 +2340,14 @@ void StudioWindow::UpdateTakeButtons()
 	transitionButton->setEnabled(!folder);
 	if (cutButton)
 		cutButton->setEnabled(!folder);
-	for (QPushButton *b : quickButtons)
-		b->setEnabled(!folder);
+	/* Les transitions rapides overlay ne touchent pas aux scènes : un
+	 * dossier ne les bloque pas. */
+	const auto &quick = Manager::Get().QuickTransitions();
+	for (QPushButton *b : quickButtons) {
+		const int index = b->property("quickIndex").toInt();
+		const bool overlay = index >= 0 && size_t(index) < quick.size() && quick[size_t(index)].overlay;
+		b->setEnabled(!folder || overlay);
+	}
 	if (tbar)
 		tbar->setEnabled(!folder || Manager::Get().TBarActive());
 	folderTakeNote->setVisible(folder);
@@ -4112,6 +4120,8 @@ protected:
 static QString QuickTransitionText(const Manager::QuickTransition &q, obs_source_t *tr)
 {
 	QString text = QString::fromUtf8(obs_source_get_name(tr));
+	if (q.overlay)
+		text += QStringLiteral(" (overlay)");
 	if (!obs_transition_fixed(tr))
 		text += QString(" (%1ms)").arg(q.durationMs);
 	return text;
@@ -4176,7 +4186,11 @@ void StudioWindow::RefreshQuickTransitions()
 			if (size_t(index) >= l.size())
 				return;
 			OBSSource t = Manager::ResolveQuickTransition(l[size_t(index)]);
-			if (t)
+			if (!t)
+				return;
+			if (l[size_t(index)].overlay)
+				Manager::Get().TakeOverlays(obs_transition_fixed(t) ? 0 : l[size_t(index)].durationMs);
+			else
 				Manager::Get().Take(obs_transition_fixed(t), t, l[size_t(index)].durationMs);
 		});
 		layout->addWidget(button);
@@ -4203,7 +4217,7 @@ void StudioWindow::AddQuickTransition(QWidget *anchor)
 {
 	QMenu menu(this);
 	QSpinBox *duration = DurationSpin(300, &menu);
-	auto addBuiltIn = [duration](const char *id) {
+	auto addBuiltIn = [duration](const char *id, bool overlay) {
 		struct obs_frontend_source_list list = {};
 		obs_frontend_get_transitions(&list);
 		for (size_t i = 0; i < list.sources.num; i++) {
@@ -4215,15 +4229,24 @@ void StudioWindow::AddQuickTransition(QWidget *anchor)
 			q.transition = obs_source_get_uuid(tr);
 			q.name = obs_source_get_name(tr);
 			q.durationMs = duration->value();
+			q.overlay = overlay;
 			quick.push_back(q);
 			Manager::Get().SetQuickTransitions(quick);
 			break;
 		}
 		obs_frontend_source_list_free(&list);
 	};
+	/* Transition overlay : seulement Kutt et Forløpning (les graphismes
+	 * ne savent faire qu'une coupure ou un fondu). */
+	QMenu *overlayMenu = menu.addMenu(Tr("MDS.TransitionGraphics"));
+	for (const char *builtIn : {"cut_transition", "fade_transition"}) {
+		connect(overlayMenu->addAction(QString::fromUtf8(obs_source_get_display_name(builtIn))),
+			&QAction::triggered, this, [addBuiltIn, builtIn]() { addBuiltIn(builtIn, true); });
+	}
+	menu.addSeparator();
 	for (const char *builtIn : {"cut_transition", "fade_transition"}) {
 		connect(menu.addAction(QString::fromUtf8(obs_source_get_display_name(builtIn))), &QAction::triggered,
-			this, [addBuiltIn, builtIn]() { addBuiltIn(builtIn); });
+			this, [addBuiltIn, builtIn]() { addBuiltIn(builtIn, false); });
 	}
 	size_t idx = 0;
 	const char *id = nullptr;

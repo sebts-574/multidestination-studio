@@ -429,6 +429,10 @@ def content():
         "menu, then choose a transition type (Cut, Fade, Swipe, Slide, Stinger, Fade to Color, Luma Wipe, "
         "and the other types installed in OBS). Cut and Fade use the OBS built-in transitions; the other types open the OBS name and "
         "properties windows. The new quick transition is added under the others.",
+        "<b>Overlay</b>: the first entry of the + menu, <b>Overlay transition ▸</b>, opens <b>Cut</b> and "
+        "<b>Fade</b>. They make a quick transition marked “(overlay)”, such as “Fade (overlay) (500ms)”: it "
+        "works like <b>Overlay transition</b> (graphics and cue media to Program, scenes untouched), with its "
+        "own duration. It stays available when a scene folder is selected.",
         "<b>Use</b>: click the quick transition.",
         "<b>Edit or remove</b>: click its arrow for <b>Properties…</b>, the duration, or <b>Remove</b>.",
     ])

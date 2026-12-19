@@ -410,6 +410,11 @@ void Manager::TakeOverlays()
 {
 	OBSSourceAutoRelease current = obs_frontend_get_current_transition();
 	const int ms = (current && obs_transition_fixed(current)) ? 0 : int(obs_frontend_get_transition_duration());
+	TakeOverlays(ms);
+}
+
+void Manager::TakeOverlays(int ms)
+{
 	Graphics::TakePreview(ms);
 	CueMedia::ApplyPendingOnTake(ms);
 }
@@ -651,6 +656,7 @@ void Manager::Save(obs_data_t *data) const
 		obs_data_set_string(item, "transition", q.transition.c_str());
 		obs_data_set_string(item, "transition_name", q.name.c_str());
 		obs_data_set_int(item, "duration", q.durationMs);
+		obs_data_set_bool(item, "overlay", q.overlay);
 		obs_data_array_push_back(quick, item);
 	}
 	obs_data_set_array(data, "quick_transitions", quick);
@@ -715,6 +721,7 @@ void Manager::ApplyLoad()
 			if (q.name.empty())
 				continue;
 			q.durationMs = int(obs_data_get_int(item, "duration"));
+			q.overlay = obs_data_get_bool(item, "overlay");
 			quickTransitions.push_back(q);
 		}
 		CueEngine::Get().Load(data);

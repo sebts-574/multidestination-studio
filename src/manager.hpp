@@ -113,6 +113,9 @@ public:
 	 * médias de cue à l'antenne, sans toucher aux scènes (fondu de la
 	 * transition en cours d'OBS ; coupure si elle est fixe). */
 	void TakeOverlays();
+	/* Même chose avec une coupure (ms = 0) ou un fondu de ms (transition
+	 * rapide overlay). */
+	void TakeOverlays(int ms);
 	/* Passe une scène donnée à l'antenne sans toucher à l'Aperçu.
 	 * skipMain : la destination par défaut y est déjà (changement fait dans
 	 * OBS, par exemple depuis Companion). */
@@ -131,6 +134,9 @@ public:
 		std::string transition; /* uuid de la transition d'OBS (change à chaque lancement) */
 		std::string name;       /* son nom : c'est lui qui sert après un redémarrage */
 		int durationMs = 300;
+		/* Transition rapide overlay : graphismes et médias de cue seulement
+		 * (Kutt ou Forløpning), comme Transition overlay. */
+		bool overlay = false;
 	};
 	/* Transition d'OBS d'une transition rapide, ou nullptr si elle n'existe plus. */
 	static OBSSource ResolveQuickTransition(const QuickTransition &q);

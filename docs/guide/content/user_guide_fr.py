@@ -458,6 +458,11 @@ def content():
         "une couleur, Luma Wipe, et les autres types installés dans OBS). Coupure et Fondu utilisent les "
         "transitions intégrées d'OBS ; les autres types ouvrent les fenêtres de nom et de propriétés d'OBS. La "
         "nouvelle transition rapide s'ajoute sous les autres.",
+        "<b>Overlay</b> : la première entrée du menu +, <b>Transition overlay ▸</b>, propose <b>Coupure</b> et "
+        "<b>Fondu</b>. Elles créent une transition rapide marquée « (overlay) », par exemple « Fondu (overlay) "
+        "(500ms) » : elle fait comme <b>Transition overlay</b> (graphismes et médias de cue à l'antenne, sans "
+        "toucher aux scènes), avec sa propre durée. Elle reste utilisable quand un dossier de scènes est "
+        "sélectionné.",
         "<b>Utiliser</b> : cliquez sur la transition rapide.",
         "<b>Modifier ou supprimer</b> : cliquez sur sa flèche pour <b>Propriétés</b>, la durée ou "
         "<b>Supprimer</b>.",

@@ -425,9 +425,13 @@ def content():
             "endre overgangen i Sceneoverganger-dokken. Listen er tom til å begynne med.")]
     s += bullets([
         "<b>Legg til</b>: klikk <b>+</b> ved <b>Hurtigoverganger</b>, sett varigheten nederst i menyen, og velg en "
-        "overgangstype (Kutt, Fade, Swipe, Slide, Stinger, Fade til farge, Luma Wipe og de andre typene som er "
-        "installert i OBS). Kutt og Fade bruker de innebygde overgangene i OBS; de andre typene åpner navne- og "
+        "overgangstype (Kutt, Forløpning, Sveip, Skyv, Stinger, Forløpning til farge, Luminansfjerning "
+        "og de andre typene som er installert i OBS). Kutt og Forløpning bruker de innebygde overgangene i OBS; de andre typene åpner navne- og "
         "egenskapsvinduene i OBS. Den nye hurtigovergangen legges under de andre.",
+        "<b>Overlay</b>: det første valget i +-menyen, <b>Overgang overlay ▸</b>, gir <b>Kutt</b> og "
+        "<b>Forløpning</b>. De lager en hurtigovergang merket «(overlay)», for eksempel «Forløpning (overlay) "
+        "(500ms)»: den virker som <b>Overgang overlay</b> (grafikk og cue-medier på lufta, scenene røres ikke), "
+        "med sin egen varighet. Den kan brukes også når en scenemappe er valgt.",
         "<b>Bruk</b>: klikk på hurtigovergangen.",
         "<b>Endre eller fjerne</b>: klikk på pilen for <b>Egenskaper</b>, varigheten eller <b>Fjern</b>.",
     ])
