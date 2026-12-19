@@ -421,6 +421,11 @@ void CleanUnused()
 
 void WriteSnapshot(const QString &collectionFile)
 {
+	WriteSnapshotTo(collectionFile, CurrentDir() + "/show.json");
+}
+
+void WriteSnapshotTo(const QString &collectionFile, const QString &outFile)
+{
 	QFile in(collectionFile);
 	if (collectionFile.isEmpty() || !in.open(QIODevice::ReadOnly))
 		return;
@@ -438,7 +443,7 @@ void WriteSnapshot(const QString &collectionFile)
 	root["name"] = Show::CurrentName();
 	root["collection"] = QJsonDocument::fromJson(json).object();
 
-	QSaveFile out(dir + "/show.json");
+	QSaveFile out(outFile);
 	if (out.open(QIODevice::WriteOnly)) {
 		out.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
 		out.commit();

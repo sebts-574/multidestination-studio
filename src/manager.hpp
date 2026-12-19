@@ -181,6 +181,10 @@ public:
 	/* Horloge du studio (affichée par défaut). */
 	const ClockSettings &Clock() const { return clock; }
 	void SetClock(const ClockSettings &value);
+	/* Copies de secours du show (activées par défaut, toutes les 5 min). */
+	bool AutosaveEnabled() const { return autosaveEnabled; }
+	int AutosaveMinutes() const { return autosaveMinutes; }
+	void SetAutosave(bool enabled, int minutes);
 	bool Ready() const { return ready; }
 
 signals:
@@ -222,6 +226,8 @@ private:
 	bool cuesEnabled = false;
 	bool graphicsEnabled = false;
 	ClockSettings clock;
+	bool autosaveEnabled = true;
+	int autosaveMinutes = 5;
 	std::vector<QuickTransition> quickTransitions;
 	bool tbarActive = false;
 	bool tbarMain = false;

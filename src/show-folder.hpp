@@ -47,6 +47,8 @@ void AdoptAll();
 void CleanUnused();
 /* Écrit show.json (et le layout du simulateur) dans le dossier du show. */
 void WriteSnapshot(const QString &collectionFile);
+/* Même copie du show, écrite dans outFile (copies de secours). */
+void WriteSnapshotTo(const QString &collectionFile, const QString &outFile);
 
 void OnFrontendEvent(enum obs_frontend_event event);
 void Shutdown();

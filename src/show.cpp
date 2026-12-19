@@ -37,6 +37,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QInputDialog>
 #include <QMetaObject>
 #include <QMainWindow>
+#include <QDateTime>
 #include <QMessageBox>
 #include <QPointer>
 #include <QPushButton>
@@ -178,6 +179,60 @@ std::string Fingerprint()
 	return json ? json : "";
 }
 
+/* --- Copies de secours (Autosave) ---
+ * Toutes les N minutes, s'il y a eu des changements depuis la dernière
+ * copie (ou depuis le chargement / l'enregistrement), une copie datée du
+ * show est écrite dans <dossier du show>/Autosave, au format de show.json.
+ * Le show enregistré n'est jamais touché ; on garde les 20 dernières. */
+constexpr int AutosaveKeep = 20;
+QPointer<QTimer> autosaveTimer;
+std::string autosaveFingerprint;
+int autosaveInterval = -1;
+
+void Autosave()
+{
+	if (!haveBaseline || showName != Show::CurrentName() || !Manager::Get().AutosaveEnabled())
+		return;
+	const std::string fingerprint = Fingerprint();
+	if (fingerprint == autosaveFingerprint)
+		return;
+	/* La collection sur le disque, à jour, sert de base à la copie. */
+	SaveNow();
+	if (showPath.isEmpty())
+		showPath = CollectionFile(showName);
+	if (showPath.isEmpty())
+		return;
+	const QString dir = ShowFolder::CurrentDir() + "/Autosave";
+	QDir().mkpath(dir);
+	const QString file =
+		dir + "/" + QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH-mm-ss")) + ".json";
+	ShowFolder::WriteSnapshotTo(showPath, file);
+	autosaveFingerprint = fingerprint;
+	obs_log(LOG_INFO, "show: autosave %s", file.toUtf8().constData());
+
+	const QFileInfoList copies = QDir(dir).entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Name);
+	for (int i = 0; i < copies.size() - AutosaveKeep; i++)
+		QFile::remove(copies[i].absoluteFilePath());
+}
+
+/* Démarre, arrête ou change l'intervalle selon les réglages. */
+void UpdateAutosaveTimer()
+{
+	if (!autosaveTimer) {
+		autosaveTimer = new QTimer(qApp);
+		QObject::connect(autosaveTimer, &QTimer::timeout, qApp, []() { Autosave(); });
+	}
+	const Manager &m = Manager::Get();
+	const int interval = m.AutosaveEnabled() ? m.AutosaveMinutes() * 60 * 1000 : 0;
+	if (interval == autosaveInterval)
+		return;
+	autosaveInterval = interval;
+	if (interval > 0)
+		autosaveTimer->start(interval);
+	else
+		autosaveTimer->stop();
+}
+
 /* Le show chargé devient la référence : enregistré tel quel. */
 void TakeBaseline()
 {
@@ -186,6 +241,7 @@ void TakeBaseline()
 	showPath = CollectionFile(showName);
 	savedFile = ReadFile(showPath);
 	savedFingerprint = Fingerprint();
+	autosaveFingerprint = savedFingerprint;
 	haveBaseline = true;
 	if (showPath.isEmpty())
 		obs_log(LOG_WARNING, "show: file of scene collection '%s' not found", showName.toUtf8().constData());
@@ -262,7 +318,10 @@ void OnFrontendEvent(enum obs_frontend_event event)
 		if (!exitFilter && MainWindow()) {
 			exitFilter = new ExitFilter(MainWindow());
 			MainWindow()->installEventFilter(exitFilter);
+			QObject::connect(&Manager::Get(), &Manager::settingsChanged, exitFilter,
+					 []() { UpdateAutosaveTimer(); });
 		}
+		UpdateAutosaveTimer();
 		ScheduleBaseline();
 		break;
 	case OBS_FRONTEND_EVENT_SCENE_COLLECTION_CHANGED:
@@ -274,6 +333,9 @@ void OnFrontendEvent(enum obs_frontend_event event)
 		showPath = CollectionFile(showName);
 		break;
 	case OBS_FRONTEND_EVENT_EXIT:
+		if (autosaveTimer)
+			autosaveTimer->stop();
+
 		/* OBS a déjà enregistré l'état courant et n'enregistre plus. */
 		if (revertOnExit)
 			WriteFile(showPath, savedFile);

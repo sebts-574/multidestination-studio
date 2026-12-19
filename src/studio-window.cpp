@@ -1096,6 +1096,8 @@ void StudioWindow::BuildMenus()
 	settingsMenu->addSeparator();
 	connect(settingsMenu->addAction(Tr("MDS.SettingStartupMenu")), &QAction::triggered, this,
 		[this]() { Dialogs::EditStartupSetting(this); });
+	connect(settingsMenu->addAction(Tr("MDS.AutosaveMenu")), &QAction::triggered, this,
+		[this]() { Dialogs::EditAutosaveSetting(this); });
 	connect(settingsMenu->addAction(Tr("MDS.DestDefaultMenu")), &QAction::triggered, this,
 		[this]() { DestinationConfig::EditDefault(this); });
 	connect(settingsMenu->addAction(Tr("MDS.SettingLanguageMenu")), &QAction::triggered, this, [this]() {

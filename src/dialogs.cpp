@@ -464,6 +464,57 @@ void EditClockSetting(QWidget *parent)
 		Manager::Get().SetClock(original);
 }
 
+void EditAutosaveSetting(QWidget *parent)
+{
+	const bool originalOn = Manager::Get().AutosaveEnabled();
+	const int originalMinutes = Manager::Get().AutosaveMinutes();
+
+	QDialog dialog(parent);
+	Theme::Apply(&dialog);
+	dialog.setWindowTitle(Tr("MDS.Autosave"));
+	dialog.setMinimumWidth(460);
+	auto *layout = new QVBoxLayout(&dialog);
+
+	auto *note = new QLabel(Tr("MDS.AutosaveNote"), &dialog);
+	note->setWordWrap(true);
+	note->setContentsMargins(0, 0, 0, 8);
+	layout->addWidget(note);
+
+	auto *on = new QCheckBox(Tr("MDS.AutosaveEnable"), &dialog);
+	on->setChecked(originalOn);
+	layout->addWidget(on);
+
+	auto *row = new QHBoxLayout();
+	auto *label = new QLabel(Tr("MDS.AutosaveEvery"), &dialog);
+	auto *minutes = new QSpinBox(&dialog);
+	minutes->setRange(1, 60);
+	minutes->setSuffix(Tr("MDS.AutosaveMinutesSuffix"));
+	minutes->setValue(originalMinutes);
+	row->addWidget(label);
+	row->addWidget(minutes);
+	row->addStretch(1);
+	layout->addLayout(row);
+
+	auto apply = [&]() {
+		label->setEnabled(on->isChecked());
+		minutes->setEnabled(on->isChecked());
+		Manager::Get().SetAutosave(on->isChecked(), minutes->value());
+	};
+	label->setEnabled(originalOn);
+	minutes->setEnabled(originalOn);
+	QObject::connect(on, &QCheckBox::toggled, &dialog, apply);
+	QObject::connect(minutes, &QSpinBox::valueChanged, &dialog, apply);
+
+	auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+	QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+	QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+	layout->addSpacing(8);
+	layout->addWidget(buttons);
+
+	if (dialog.exec() != QDialog::Accepted)
+		Manager::Get().SetAutosave(originalOn, originalMinutes);
+}
+
 /* Interrupteur activé / désactivé (pilule, bleu quand activé). */
 class ToggleSwitch : public QAbstractButton {
 public:

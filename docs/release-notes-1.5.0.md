@@ -56,6 +56,11 @@ Put graphics (image, video, text, Syphon, browser…) on air over the scenes, li
 - A clock above **Modify the PGM**, shown by default.
 - **Settings → Clock…**: show or hide it, 24-hour or 12-hour format (default: same as the computer), time zone (default: the computer's), seconds (shown by default), and size (50–200 %). The clock keeps its proportions and its place at any size.
 
+## New: autosave
+
+- Every 5 minutes, if something has changed, a dated backup copy of the show is written to `Documents/Multidestination Studio/<show>/Autosave`, in the same format as `show.json`. The saved show is never touched. The last 20 copies are kept.
+- **Settings → Autosave…**: turn it off or change the interval (1–60 min). On by default.
+
 ## Companion module
 New version `obs-studio-4.0.0-multidestination.5.tgz`:
 - **Stop All** (cue action mode and preset) stops the running cue and fades out every cue media.
