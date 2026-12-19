@@ -460,12 +460,24 @@ bool ReplaceCurrent(QJsonObject collection)
 
 } // namespace
 
+static void ImportPackagePath(QWidget *parent, const QString &path, const QString &forcedName);
+
 void ImportFile(QWidget *parent)
 {
 	const QString path = QFileDialog::getOpenFileName(parent, Tr("MDS.ShowImportTitle"), ShowFolder::BaseDir(),
 							  Tr("MDS.ShowPackageFilter"));
 	if (path.isEmpty())
 		return;
+	ImportPackagePath(parent, path, QString());
+}
+
+void ImportBackup(QWidget *parent, const QString &path, const QString &name)
+{
+	ImportPackagePath(parent, path, name);
+}
+
+static void ImportPackagePath(QWidget *parent, const QString &path, const QString &forcedName)
+{
 	if (!SaveCurrentFirst(parent, Tr("MDS.ShowImportTitle")))
 		return;
 
@@ -482,7 +494,7 @@ void ImportFile(QWidget *parent)
 				wanted = QJsonDocument::fromJson(in.read(qint64(length))).object()["name"].toString();
 		}
 	}
-	const QString name = UniqueShowName(wanted);
+	const QString name = UniqueShowName(forcedName.isEmpty() ? wanted : forcedName);
 	const QString media = ShowFolder::BaseDir() + "/" + ShowFolder::SafeName(name) + "/Media";
 
 	QApplication::setOverrideCursor(Qt::WaitCursor);

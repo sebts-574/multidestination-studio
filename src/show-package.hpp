@@ -23,6 +23,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <string>
 
 class QWidget;
+class QString;
 
 /* Export et import d'un show complet : la collection de scènes (avec ses
  * destinations, cues et le layout du MDS Simulator) et ses médias.
@@ -33,6 +34,9 @@ namespace ShowPackage {
 
 void ExportFile(QWidget *parent);
 void ImportFile(QWidget *parent);
+/* Copie de secours (Autosave) importée comme un nouveau show nommé name
+ * (le show ouvert n'est pas touché). */
+void ImportBackup(QWidget *parent, const QString &path, const QString &name);
 void ImportFolder(QWidget *parent);
 /* Remplace le contenu du show chargé par celui d'un autre show (de cet
  * ordinateur, d'un fichier .mdsshow ou d'un dossier de show), en gardant

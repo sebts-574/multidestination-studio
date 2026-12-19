@@ -81,6 +81,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QSpinBox>
 #include <QCursor>
 #include <QStyle>
+#include <QDesktopServices>
+#include <QDateTime>
+#include <QDir>
 #include <QTimer>
 #include <QTreeWidgetItemIterator>
 #include <QMouseEvent>
@@ -1140,17 +1143,55 @@ void StudioWindow::BuildMenus()
 	showMenu->addSeparator();
 	connect(showMenu->addAction(Tr("MDS.ShowExportPackage")), &QAction::triggered, this,
 		[this]() { ShowPackage::ExportFile(this); });
-	connect(showMenu->addAction(Tr("MDS.ShowImportPackage")), &QAction::triggered, this,
+	/* Les trois imports de show dans un seul sous-menu. */
+	QMenu *importMenu = showMenu->addMenu(Tr("MDS.ShowImportMenu"));
+	connect(importMenu->addAction(Tr("MDS.ShowImportPackage")), &QAction::triggered, this,
 		[this]() { ShowPackage::ImportFile(this); });
-	connect(showMenu->addAction(Tr("MDS.ShowImportFolder")), &QAction::triggered, this,
+	connect(importMenu->addAction(Tr("MDS.ShowImportFolder")), &QAction::triggered, this,
 		[this]() { ShowPackage::ImportFolder(this); });
-	connect(showMenu->addAction(Tr("MDS.ShowImportInto")), &QAction::triggered, this,
+	connect(importMenu->addAction(Tr("MDS.ShowImportInto")), &QAction::triggered, this,
 		[this]() { ShowPackage::ImportInto(this); });
 	showMenu->addSeparator();
 	connect(showMenu->addAction(Tr("MDS.SceneExport")), &QAction::triggered, this,
 		[this]() { ShowPackage::ExportScene(this, SelectedScene()); });
 	connect(showMenu->addAction(Tr("MDS.SceneImport")), &QAction::triggered, this,
 		[this]() { ShowPackage::ImportScene(this); });
+	showMenu->addSeparator();
+	/* Copies de secours du show (dossier Autosave), de la plus récente à
+	 * la plus ancienne : importées comme un nouveau show. */
+	QMenu *backups = showMenu->addMenu(Tr("MDS.ShowBackupsMenu"));
+	connect(backups, &QMenu::aboutToShow, this, [this, backups]() {
+		backups->clear();
+		const QString dir = ShowFolder::CurrentDir() + "/Autosave";
+		QFileInfoList files = QDir(dir).entryInfoList({QStringLiteral("*.mdsshow")}, QDir::Files, QDir::Name);
+		std::reverse(files.begin(), files.end());
+		for (const QFileInfo &f : files) {
+			QString base = f.completeBaseName();
+			const bool full = base.endsWith(QStringLiteral(" full"));
+			if (full)
+				base.chop(5);
+			const QDateTime when = QDateTime::fromString(base, QStringLiteral("yyyy-MM-dd HH-mm-ss"));
+			if (!when.isValid())
+				continue;
+			const QString stamp = when.toString(QStringLiteral("dd.MM HH:mm"));
+			const QString label = full ? Tr("MDS.ShowBackupFull").arg(stamp) : stamp;
+			const QString path = f.absoluteFilePath();
+			connect(backups->addAction(label), &QAction::triggered, this, [this, path, stamp]() {
+				ShowPackage::ImportBackup(this, path,
+							  QString("%1 (%2)").arg(Show::CurrentName(), stamp));
+				FillShowMenu();
+			});
+		}
+		if (backups->isEmpty())
+			backups->addAction(Tr("MDS.ShowBackupsNone"))->setEnabled(false);
+		backups->addSeparator();
+		connect(backups->addAction(Tr("MDS.AutosaveMenu")), &QAction::triggered, this,
+			[this]() { Dialogs::EditAutosaveSetting(this); });
+		connect(backups->addAction(Tr("MDS.ShowBackupsOpen")), &QAction::triggered, this, [dir]() {
+			QDir().mkpath(dir);
+			QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
+		});
+	});
 	showMenu->addSeparator();
 	connect(showMenu->addAction(Tr("MDS.ShowOpenFolder")), &QAction::triggered, this,
 		[]() { ShowPackage::OpenFolder(); });
@@ -1178,8 +1219,7 @@ void StudioWindow::BuildMenus()
 	settingsMenu->addSeparator();
 	connect(settingsMenu->addAction(Tr("MDS.SettingStartupMenu")), &QAction::triggered, this,
 		[this]() { Dialogs::EditStartupSetting(this); });
-	connect(settingsMenu->addAction(Tr("MDS.AutosaveMenu")), &QAction::triggered, this,
-		[this]() { Dialogs::EditAutosaveSetting(this); });
+
 	connect(settingsMenu->addAction(Tr("MDS.DestDefaultMenu")), &QAction::triggered, this,
 		[this]() { DestinationConfig::EditDefault(this); });
 	connect(settingsMenu->addAction(Tr("MDS.SettingLanguageMenu")), &QAction::triggered, this, [this]() {
