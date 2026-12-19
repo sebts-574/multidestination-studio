@@ -910,15 +910,17 @@ void StudioWindow::BuildDocks()
  * avec ces proportions (d'après la maquette de sebts, en 1920×1080). */
 void StudioWindow::ResetDocks()
 {
-	/* Cues (si la fonction est activée) entre Sources et Contrôles média. */
+	/* Disposition par défaut : Scènes, Sources, Graphismes, Cues (si ces
+	 * fonctions sont activées), Contrôles média au-dessus du Mixeur audio,
+	 * Transitions, Commandes. */
 	const bool cues = Manager::Get().CuesEnabled();
-	std::vector<const char *> names = {"mdsScenesDock", "mdsSourcesDock"};
-	if (cues)
-		names.push_back("mdsCuesDock");
 	const bool graphics = Manager::Get().GraphicsEnabled();
+	std::vector<const char *> names = {"mdsScenesDock", "mdsSourcesDock"};
 	if (graphics)
 		names.push_back("mdsGraphicsDock");
-	for (const char *n : {"mdsMediaDock", "mdsMixerDock", "mdsTransitionsDock", "mdsControlsDock"})
+	if (cues)
+		names.push_back("mdsCuesDock");
+	for (const char *n : {"mdsMediaDock", "mdsTransitionsDock", "mdsControlsDock"})
 		names.push_back(n);
 	QList<QDockWidget *> docks;
 	for (const char *name : names) {
@@ -940,7 +942,12 @@ void StudioWindow::ResetDocks()
 	if (docks.isEmpty())
 		return;
 
-	for (QDockWidget *dock : docks) {
+	QDockWidget *media = findChild<QDockWidget *>("mdsMediaDock");
+	QDockWidget *mixer = findChild<QDockWidget *>("mdsMixerDock");
+	QList<QDockWidget *> all = docks;
+	if (mixer)
+		all << mixer;
+	for (QDockWidget *dock : all) {
 		dock->setFloating(false);
 		if (dockWidgetArea(dock) != Qt::NoDockWidgetArea)
 			removeDockWidget(dock);
@@ -951,6 +958,10 @@ void StudioWindow::ResetDocks()
 		splitDockWidget(docks[i - 1], docks[i], Qt::Horizontal);
 		docks[i]->show();
 	}
+	if (media && mixer) {
+		splitDockWidget(media, mixer, Qt::Vertical);
+		mixer->show();
+	}
 	defaultDocksPending = true;
 	ApplyDefaultDockSizes();
 }
@@ -958,15 +969,14 @@ void StudioWindow::ResetDocks()
 void StudioWindow::ApplyDefaultDockSizes()
 {
 	const bool cues = Manager::Get().CuesEnabled() && cuesDock && !cuesDock->isHidden();
-	std::vector<std::pair<const char *, int>> parts = {{"mdsScenesDock", 298}, {"mdsSourcesDock", 327}};
-	if (cues)
-		parts.push_back({"mdsCuesDock", 330});
+	std::vector<std::pair<const char *, int>> parts = {{"mdsScenesDock", 225}, {"mdsSourcesDock", 222}};
 	if (Manager::Get().GraphicsEnabled() && graphicsDock && !graphicsDock->isHidden())
-		parts.push_back({"mdsGraphicsDock", 300});
-	for (auto p : std::vector<std::pair<const char *, int>>{{"mdsMediaDock", 420},
-								{"mdsMixerDock", 285},
-								{"mdsTransitionsDock", 295},
-								{"mdsControlsDock", 268}})
+		parts.push_back({"mdsGraphicsDock", 222});
+	if (cues)
+		parts.push_back({"mdsCuesDock", 385});
+	for (auto p : std::vector<std::pair<const char *, int>>{{"mdsMediaDock", 415},
+								{"mdsTransitionsDock", 215},
+								{"mdsControlsDock", 230}})
 		parts.push_back(p);
 	QList<QDockWidget *> docks;
 	int total = 0;
@@ -983,7 +993,12 @@ void StudioWindow::ApplyDefaultDockSizes()
 	for (auto &p : parts)
 		widths << W * p.second / total;
 	resizeDocks(docks, widths, Qt::Horizontal);
-	resizeDocks({docks.front()}, {H * 242 / 1080}, Qt::Vertical);
+	resizeDocks({docks.front()}, {H * 336 / 1080}, Qt::Vertical);
+	/* Contrôles média au-dessus du mixeur. */
+	QDockWidget *media = findChild<QDockWidget *>("mdsMediaDock");
+	QDockWidget *mixer = findChild<QDockWidget *>("mdsMixerDock");
+	if (media && mixer)
+		resizeDocks({media, mixer}, {H * 135 / 1080, H * 200 / 1080}, Qt::Vertical);
 }
 
 QAction *StudioWindow::MakeEditAction(const QString &text, const QList<QKeySequence> &keys, void (StudioWindow::*fn)())
@@ -1449,15 +1464,19 @@ void StudioWindow::ApplyCuesFeature()
 	}
 	if (!cuesDock->isHidden() && dockWidgetArea(cuesDock) != Qt::NoDockWidgetArea)
 		return;
-	auto *sources = findChild<QDockWidget *>("mdsSourcesDock");
+	/* À droite des Graphismes (s'ils sont affichés), sinon des Sources. */
+	QDockWidget *sources =
+		(graphicsDock && !graphicsDock->isHidden() && dockWidgetArea(graphicsDock) != Qt::NoDockWidgetArea)
+			? graphicsDock
+			: findChild<QDockWidget *>("mdsSourcesDock");
 	cuesDock->setFloating(false);
 	if (sources && dockWidgetArea(sources) != Qt::NoDockWidgetArea && !sources->isFloating())
 		splitDockWidget(sources, cuesDock, Qt::Horizontal);
 	else
 		addDockWidget(Qt::BottomDockWidgetArea, cuesDock);
 	cuesDock->show();
-	if (auto *s = findChild<QDockWidget *>("mdsSourcesDock"))
-		resizeDocks({s, cuesDock}, {s->width() / 2 + 1, s->width() / 2 + 1}, Qt::Horizontal);
+	if (sources)
+		resizeDocks({sources, cuesDock}, {sources->width() / 2 + 1, sources->width() / 2 + 1}, Qt::Horizontal);
 }
 
 void StudioWindow::EditCuesSetting()
@@ -1474,7 +1493,7 @@ void StudioWindow::EditCuesSetting()
 }
 
 /* Dock Graphismes : affiché seulement si la fonction est activée ; il
- * prend place à côté des Sources (ou des Cues). */
+ * prend place à droite des Sources (avant les Cues). */
 void StudioWindow::ApplyGraphicsFeature()
 {
 	if (!graphicsDock)
@@ -1488,8 +1507,7 @@ void StudioWindow::ApplyGraphicsFeature()
 	}
 	if (!graphicsDock->isHidden() && dockWidgetArea(graphicsDock) != Qt::NoDockWidgetArea)
 		return;
-	QDockWidget *beside = (cuesDock && !cuesDock->isHidden()) ? cuesDock
-								  : findChild<QDockWidget *>("mdsSourcesDock");
+	QDockWidget *beside = findChild<QDockWidget *>("mdsSourcesDock");
 	graphicsDock->setFloating(false);
 	if (beside && dockWidgetArea(beside) != Qt::NoDockWidgetArea && !beside->isFloating())
 		splitDockWidget(beside, graphicsDock, Qt::Horizontal);
