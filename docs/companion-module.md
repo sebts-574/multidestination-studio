@@ -79,8 +79,8 @@ The connection turns **green** when Companion reaches OBS.
 
 | Preset | What it does | Button colour |
 | --- | --- | --- |
-| **Scene to Preview** (one per scene) | Shows the scene in the studio Preview | Green in Preview, red in Program |
-| **Scene to Program** (one per scene) | Puts the scene on air on every unlocked destination it covers | Green in Preview, red in Program |
+| **Scene to Preview** (one per scene) | Shows the scene in the studio Preview. The button shows the scene name only, in green | Green background in Preview |
+| **Scene to Program** (one per scene) | Puts the scene on air on every unlocked destination it covers. The button shows the scene name only, in red | Red background on air |
 | **Transition** | Takes the studio Preview to Program with the current transition | — |
 | **Transition With** (one per OBS transition) | Takes the Preview to Program with that transition | — |
 | **After a Transition** | Toggles “the previous Program returns to Preview” | Lit when on |
@@ -97,7 +97,7 @@ The group buttons only change the **Preview**: the scene on air keeps its source
 
 Groups with the same name are switched together: the same group used in several scenes, or the same group recreated in another destination, has one button. Their sources are matched by name.
 
-Variables (for your own buttons): `$(obs:mds_preview_scene)`, `$(obs:mds_program_scene)`, `$(obs:mds_preview_cue)`, `$(obs:mds_running_cue)`, `$(obs:mds_cue_step)`, `$(obs:mds_cue_remaining)`, `$(obs:mds_cue_media)`, `$(obs:mds_cue_status)`, `$(obs:mds_cue_button)`, and `$(obs:mds_group_<group name>)` (spaces and special characters become `_`). Replace `obs` with your connection label if you renamed it.
+Variables (for your own buttons): `$(obs:mds_preview_scene)`, `$(obs:mds_program_scene)`, `$(obs:mds_preview_cue)`, `$(obs:mds_running_cue)`, `$(obs:mds_cue_step)`, `$(obs:mds_cue_remaining)`, `$(obs:mds_cue_media)`, `$(obs:mds_cue_status)`, `$(obs:mds_cue_button)`, `$(obs:mds_group_<group name>)` (source shown) and `$(obs:mds_group_<group name>_position)` (its position, e.g. `2 / 4`) (spaces and special characters become `_`). Replace `obs` with your connection label if you renamed it.
 
 The buttons follow the studio live: when you change a scene, a setting or a cue in Multidestination Studio, their colours update. New scenes, transitions and cues appear in the presets automatically.
 
