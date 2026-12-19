@@ -565,7 +565,10 @@ def content():
                         "images."],
         ["Corner pin", "Moves each corner of the output, in output pixels, to correct keystone. Reset corners "
                        "restores them."],
-        ["Test pattern", "Replaces the picture with a grid and centre cross to align the projectors."],
+        ["Test pattern", "Replaces the picture on the outputs, through the blends: <b>Grid</b> (100 px grid and "
+                         "centre cross), <b>Outline</b> (red edge of the destination, diagonals, circle, 100 px "
+                         "ticks), <b>Colour per output</b> (one colour per projector), <b>White</b>, <b>Grey 50 %</b>, "
+                         "<b>Black</b>, <b>Ramp and steps</b>, <b>Colour bars</b>."],
     ], [42, 123])
     s += [P("Adjusting live and saving", h2)]
     s += [P("For an existing blended destination, open <b>Output blending…</b> from its submenu or from its "
@@ -574,8 +577,10 @@ def content():
             "saved). If you <b>Close</b> with unsaved changes, you are asked whether to <b>Save changes</b> or "
             "<b>Discard changes</b>; discarding returns the projectors to the saved settings.")]
     s += shot("Two projectors showing the test pattern, aligned and blended.", 70, "shot13.jpg")
-    s += callout("Start with the test pattern: align the projectors with the grid and corner pin, adjust the "
-                 "overlap, then the gamma, and finally the black level on a dark image.")
+    s += callout("Start with <b>Outline</b>: bring every edge of the destination onto the screen with the corner "
+                 "pin, and keep the circle round. <b>Colour per output</b> shows what each projector covers; set "
+                 "the overlap. Then even out the blends on <b>White</b> and <b>Grey 50 %</b> (gamma, curve), set "
+                 "the black level on <b>Black</b>, and compare the projectors on the ramp and the colour bars.")
 
     # 11 ------------------------------------------------------------
     s += [PageBreak(), P("11. Audio and media", h1)]

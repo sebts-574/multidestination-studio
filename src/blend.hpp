@@ -66,7 +66,9 @@ struct BlendConfig {
 	uint32_t width = 0; /* taille du layout = taille de la destination */
 	uint32_t height = 0;
 	std::vector<BlendOutput> outputs;
-	bool testPattern = false;
+	/* Mire sur les sorties : 0 aucune, 1 grille, 2 contour, 3 couleur par
+	 * sortie, 4 blanc, 5 gris 50 %, 6 noir, 7 dégradé et paliers, 8 barres. */
+	int testPattern = 0;
 
 	bool HasLayout() const { return width > 0 && height > 0; }
 	bool Active() const;

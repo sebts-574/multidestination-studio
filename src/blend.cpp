@@ -127,7 +127,8 @@ void BlendConfig::Save(obs_data_t *data) const
 {
 	obs_data_set_int(data, "width", width);
 	obs_data_set_int(data, "height", height);
-	obs_data_set_bool(data, "test_pattern", testPattern);
+	obs_data_set_int(data, "test_pattern_kind", testPattern);
+	obs_data_set_bool(data, "test_pattern", testPattern != 0);
 
 	OBSDataArrayAutoRelease array = obs_data_array_create();
 	for (const auto &o : outputs) {
@@ -167,7 +168,10 @@ void BlendConfig::Load(obs_data_t *data)
 		return;
 	width = uint32_t(obs_data_get_int(data, "width"));
 	height = uint32_t(obs_data_get_int(data, "height"));
-	testPattern = obs_data_get_bool(data, "test_pattern");
+	/* Avant 1.5.1 : une case (la grille). */
+	testPattern = obs_data_has_user_value(data, "test_pattern_kind")
+			      ? std::clamp(int(obs_data_get_int(data, "test_pattern_kind")), 0, 8)
+			      : (obs_data_get_bool(data, "test_pattern") ? 1 : 0);
 
 	OBSDataArrayAutoRelease array = obs_data_get_array(data, "outputs");
 	const size_t count = obs_data_array_count(array);

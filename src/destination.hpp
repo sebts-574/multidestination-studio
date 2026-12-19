@@ -147,7 +147,7 @@ public:
 	void SetBlendPreview(const BlendConfig *config);
 	/* Thread graphique : réglages d'une sortie à afficher. */
 	bool GetRenderOutput(size_t index, BlendOutput &out, uint32_t &layoutW, uint32_t &layoutH,
-			     bool &testPattern) const;
+			     int &testPattern) const;
 
 	/* --- Overlay des cues --- */
 	/* Nouvelle scène vide de la taille de la destination (privée pour la

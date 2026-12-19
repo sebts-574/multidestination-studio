@@ -156,7 +156,7 @@ private:
 	BlendLayoutView *view = nullptr;
 	QSpinBox *layoutW = nullptr;
 	QSpinBox *layoutH = nullptr;
-	QCheckBox *testPattern = nullptr;
+	QComboBox *testPattern = nullptr;
 	QLabel *hint = nullptr;
 
 	QGroupBox *params = nullptr;

@@ -11,7 +11,9 @@ uniform float4 edges;       // fondus gauche, droite, haut, bas (fraction de la 
 uniform float blend_gamma;  // gamma du projecteur
 uniform float curve;        // forme de la rampe (1 = linéaire)
 uniform float black_level;  // relevé du noir hors recouvrement
-uniform float test_pattern; // 1 = mire
+uniform float test_pattern; // mire : 0 aucune, 1 grille, 2 contour, 3 couleur par sortie,
+                            // 4 blanc, 5 gris 50 %, 6 noir, 7 dégradé et paliers, 8 barres
+uniform float output_index; // numéro de la sortie (couleur par sortie)
 uniform float2 layout_size; // taille du layout en pixels
 
 sampler_state def_sampler {
@@ -51,15 +53,91 @@ float EdgeFactor(float dist, float width)
 	return Ramp(dist / width);
 }
 
+float GridLines(float2 p, float step, float width)
+{
+	float2 d = abs(frac(p / step + 0.5) - 0.5) * step;
+	return (min(d.x, d.y) < width) ? 1.0 : 0.0;
+}
+
+float3 OutputColor(float i)
+{
+	float k = fmod(i, 6.0);
+	if (k < 0.5)
+		return float3(0.0, 0.55, 1.0);
+	if (k < 1.5)
+		return float3(1.0, 0.45, 0.0);
+	if (k < 2.5)
+		return float3(0.1, 0.8, 0.2);
+	if (k < 3.5)
+		return float3(0.9, 0.1, 0.8);
+	if (k < 4.5)
+		return float3(1.0, 0.9, 0.0);
+	return float3(0.0, 0.9, 0.9);
+}
+
 float3 Pattern(float2 uv)
 {
 	float2 p = uv * layout_size;
-	float2 d = abs(frac(p / 100.0 + 0.5) - 0.5) * 100.0;
-	float grid = (min(d.x, d.y) < 1.5) ? 1.0 : 0.0;
-	float2 c = abs(p - layout_size * 0.5);
-	float centre = (min(c.x, c.y) < 3.0) ? 1.0 : 0.0;
-	float3 base = float3(0.3, 0.3, 0.3);
-	return lerp(base, float3(1.0, 1.0, 1.0), max(grid, centre));
+	float kind = test_pattern;
+
+	// 1. Grille : lignes tous les 100 px et croix centrale.
+	if (kind < 1.5) {
+		float2 c = abs(p - layout_size * 0.5);
+		float centre = (min(c.x, c.y) < 3.0) ? 1.0 : 0.0;
+		return lerp(float3(0.3, 0.3, 0.3), float3(1.0, 1.0, 1.0), max(GridLines(p, 100.0, 1.5), centre));
+	}
+	// 2. Contour : bord rouge sur tout le pourtour, diagonales, cercle,
+	// croix centrale et graduations tous les 100 px le long des bords.
+	if (kind < 2.5) {
+		float2 q = layout_size - p;
+		if (min(min(p.x, p.y), min(q.x, q.y)) < 8.0)
+			return float3(1.0, 0.15, 0.1);
+		float k = layout_size.y / layout_size.x;
+		float diag = min(abs(p.y - p.x * k), abs(p.y - (layout_size.y - p.x * k))) * 0.9;
+		float2 c = p - layout_size * 0.5;
+		float circle = abs(length(c) - layout_size.y * 0.42);
+		float axes = min(abs(c.x), abs(c.y));
+		float2 t = abs(frac(p / 100.0 + 0.5) - 0.5) * 100.0;
+		float tick = ((t.x < 2.0 && min(p.y, q.y) < 40.0) || (t.y < 2.0 && min(p.x, q.x) < 40.0)) ? 1.0 : 0.0;
+		float hit = (min(min(diag, circle), axes) < 3.0) ? 1.0 : tick;
+		return lerp(float3(0.08, 0.08, 0.08), float3(0.92, 0.92, 0.92), hit);
+	}
+	// 3. Couleur par sortie, avec la grille par-dessus.
+	if (kind < 3.5)
+		return lerp(OutputColor(output_index), float3(1.0, 1.0, 1.0), GridLines(p, 100.0, 1.5) * 0.5);
+	// 4 à 6. Uni : blanc, gris 50 %, noir.
+	if (kind < 4.5)
+		return float3(1.0, 1.0, 1.0);
+	if (kind < 5.5)
+		return float3(0.5, 0.5, 0.5);
+	if (kind < 6.5)
+		return float3(0.0, 0.0, 0.0);
+	// 7. Dégradé (moitié haute) et 11 paliers (moitié basse).
+	float x = saturate(uv.x);
+	if (kind < 7.5) {
+		float v = (uv.y < 0.5) ? x : floor(min(x, 0.9999) * 11.0) / 10.0;
+		return float3(v, v, v);
+	}
+	// 8. Barres de couleur, et 8 paliers de gris en bas.
+	if (uv.y > 0.75) {
+		float g = floor(min(x, 0.9999) * 8.0) / 7.0;
+		return float3(g, g, g);
+	}
+	float b = floor(min(x, 0.9999) * 7.0);
+	float3 rgb = float3(1.0, 1.0, 1.0);
+	if (b > 0.5 && b < 1.5)
+		rgb = float3(1.0, 1.0, 0.0);
+	else if (b < 2.5 && b > 1.5)
+		rgb = float3(0.0, 1.0, 1.0);
+	else if (b < 3.5 && b > 2.5)
+		rgb = float3(0.0, 1.0, 0.0);
+	else if (b < 4.5 && b > 3.5)
+		rgb = float3(1.0, 0.0, 1.0);
+	else if (b < 5.5 && b > 4.5)
+		rgb = float3(1.0, 0.0, 0.0);
+	else if (b > 5.5)
+		rgb = float3(0.0, 0.0, 1.0);
+	return rgb * 0.75;
 }
 
 float4 PSBlend(VertInOut vert_in) : TARGET
@@ -67,7 +145,7 @@ float4 PSBlend(VertInOut vert_in) : TARGET
 	float2 local = (vert_in.uv - region.xy) / region.zw;
 
 	float3 rgb;
-	if (test_pattern > 0.5)
+		if (test_pattern > 0.5)
 		rgb = Pattern(vert_in.uv);
 	else
 		rgb = image.Sample(def_sampler, vert_in.uv).rgb;

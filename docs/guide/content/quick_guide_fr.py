@@ -67,7 +67,7 @@ def content():
 
     s += [P("Projecteurs", h2)]
     s += [P("<b>Destinations → Blending des sorties</b> : une sortie par projecteur, faites-les glisser sur le "
-            "layout pour qu'elles se chevauchent, réglez la taille du layout. Alignez avec la <b>Mire</b>, puis "
+            "layout pour qu'elles se chevauchent, réglez la taille du layout. Alignez avec la <b>Mire</b> (Contour, Couleur par sortie…), puis "
             "réglez le gamma et le niveau de noir.")]
 
     s += [P("Shows et fichiers", h2)]

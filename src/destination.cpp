@@ -949,7 +949,7 @@ void Destination::SetBlendPreview(const BlendConfig *config)
 }
 
 bool Destination::GetRenderOutput(size_t index, BlendOutput &out, uint32_t &layoutW, uint32_t &layoutH,
-				  bool &testPattern) const
+				  int &testPattern) const
 {
 	std::lock_guard<std::mutex> lock(mutex);
 	const BlendConfig &config = previewingBlend ? blendPreview : blend;

@@ -100,7 +100,7 @@ void BlendRenderer::Draw(Destination *dest, size_t index, uint32_t cx, uint32_t 
 	BlendOutput o;
 	uint32_t layoutW = 0;
 	uint32_t layoutH = 0;
-	bool pattern = false;
+	int pattern = 0;
 	if (!dest || !dest->GetRenderOutput(index, o, layoutW, layoutH, pattern) || o.w < 1.0 || o.h < 1.0)
 		return;
 
@@ -151,7 +151,8 @@ void BlendRenderer::Draw(Destination *dest, size_t index, uint32_t cx, uint32_t 
 	gs_effect_set_float(gs_effect_get_param_by_name(fx, "blend_gamma"), float(std::max(0.1, o.gamma)));
 	gs_effect_set_float(gs_effect_get_param_by_name(fx, "curve"), float(std::max(0.1, o.curve)));
 	gs_effect_set_float(gs_effect_get_param_by_name(fx, "black_level"), float(o.blackLevel));
-	gs_effect_set_float(gs_effect_get_param_by_name(fx, "test_pattern"), pattern ? 1.0f : 0.0f);
+	gs_effect_set_float(gs_effect_get_param_by_name(fx, "test_pattern"), float(pattern));
+	gs_effect_set_float(gs_effect_get_param_by_name(fx, "output_index"), float(index));
 	gs_effect_set_vec2(gs_effect_get_param_by_name(fx, "layout_size"), &size);
 
 	const float w = float(outW);

@@ -552,7 +552,13 @@ void BlendEditor::BuildUi()
 	sizeRow->addWidget(new QLabel("×", center));
 	sizeRow->addWidget(layoutH);
 	sizeRow->addStretch(1);
-	testPattern = new QCheckBox(Tr("MDS.BlendTestPattern"), center);
+	sizeRow->addWidget(new QLabel(Tr("MDS.BlendTestPattern"), center));
+	testPattern = new QComboBox(center);
+	for (const char *key : {"MDS.BlendPatternNone", "MDS.BlendPatternGrid", "MDS.BlendPatternOutline",
+				"MDS.BlendPatternPerOutput", "MDS.BlendPatternWhite", "MDS.BlendPatternGrey",
+				"MDS.BlendPatternBlack", "MDS.BlendPatternRamp", "MDS.BlendPatternBars"})
+		testPattern->addItem(Tr(key));
+	testPattern->setToolTip(Tr("MDS.BlendPatternTip"));
 	sizeRow->addWidget(testPattern);
 	centerLayout->addLayout(sizeRow);
 	view = new BlendLayoutView(center);
@@ -567,11 +573,11 @@ void BlendEditor::BuildUi()
 		[this]() { SetLayoutSize(uint32_t(layoutW->value()), config.height); });
 	connect(layoutH, &QSpinBox::editingFinished, this,
 		[this]() { SetLayoutSize(config.width, uint32_t(layoutH->value())); });
-	connect(testPattern, &QCheckBox::toggled, this, [this](bool on) {
-		if (updating)
+	connect(testPattern, &QComboBox::currentIndexChanged, this, [this](int kind) {
+		if (updating || kind < 0)
 			return;
 		PushUndo();
-		config.testPattern = on;
+		config.testPattern = kind;
 		Changed();
 	});
 
@@ -889,7 +895,7 @@ void BlendEditor::RefreshParams()
 	layoutH->setEnabled(hasLayout);
 	layoutW->setValue(int(config.width));
 	layoutH->setValue(int(config.height));
-	testPattern->setChecked(config.testPattern);
+	testPattern->setCurrentIndex(std::clamp(config.testPattern, 0, testPattern->count() - 1));
 	hint->setVisible(!config.outputs.empty() && !config.Active());
 
 	if (o) {

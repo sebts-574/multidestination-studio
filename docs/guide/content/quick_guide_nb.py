@@ -63,7 +63,7 @@ def content():
 
     s += [P("Projektorer", h2)]
     s += [P("<b>Destinasjoner → Utgangsblending</b>: én utgang per projektor, dra dem til layouten så de "
-            "overlapper, og sett layoutstørrelsen. Juster med <b>Testbilde</b>, deretter gamma og svartnivå.")]
+            "overlapper, og sett layoutstørrelsen. Juster med <b>Testbilde</b> (Omriss, Farge per utgang …), deretter gamma og svartnivå.")]
 
     s += [P("Show og filer", h2)]
     s += bullets([

@@ -563,7 +563,10 @@ def content():
         ["Svartnivå", "Løfter svart utenfor overlappene, så overlappen ikke ser lysere ut på mørke bilder."],
         ["Hjørnekorrigering", "Flytter hvert hjørne av utgangen, i utgangspiksler, for å rette keystone. "
                               "Tilbakestill hjørner setter dem tilbake."],
-        ["Testbilde", "Erstatter bildet med et rutenett og et midtkors for å justere projektorene."],
+        ["Testbilde", "Erstatter bildet på utgangene, gjennom blendingen: <b>Rutenett</b> (rutenett på 100 px "
+                      "og midtkors), <b>Omriss</b> (rød kant rundt destinasjonen, diagonaler, sirkel, merker hver "
+                      "100. px), <b>Farge per utgang</b> (én farge per projektor), <b>Hvit</b>, <b>Grå 50 %</b>, "
+                      "<b>Svart</b>, <b>Gradient og trinn</b>, <b>Fargestriper</b>."],
     ], [42, 123])
     s += [P("Justere direkte og lagre", h2)]
     s += [P("For en eksisterende blendet destinasjon åpner du <b>Utgangsblending</b> fra undermenyen eller fra "
@@ -572,8 +575,10 @@ def content():
             "lagret). Klikker du <b>Lukk</b> med ulagrede endringer, får du velge <b>Lagre endringer</b> eller "
             "<b>Forkast endringer</b>; å forkaste setter projektorene tilbake til de lagrede innstillingene.")]
     s += shot("To projektorer som viser testbildet, justert og blendet.", 70, "shot13.jpg")
-    s += callout("Begynn med testbildet: juster projektorene med rutenettet og hjørnekorrigeringen, juster "
-                 "overlappen, så gamma, og til slutt svartnivået på et mørkt bilde.")
+    s += callout("Begynn med <b>Omriss</b>: få hver kant av destinasjonen inn på lerretet med "
+                 "hjørnekorrigeringen, og hold sirkelen rund. <b>Farge per utgang</b> viser hva hver projektor "
+                 "dekker: juster overlappen. Jevn så ut blendingen på <b>Hvit</b> og <b>Grå 50 %</b> (gamma, kurve), "
+                 "still svartnivået på <b>Svart</b>, og sammenlign projektorene på gradienten og fargestripene.")
 
     # 11 ------------------------------------------------------------
     s += [PageBreak(), P("11. Lyd og media", h1)]

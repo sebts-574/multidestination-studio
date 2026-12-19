@@ -607,7 +607,10 @@ def content():
                            "clair sur les images sombres."],
         ["Correction des coins", "Déplace chaque coin de la sortie, en pixels de sortie, pour corriger le "
                                  "trapèze. Réinitialiser les coins les remet en place."],
-        ["Mire", "Remplace l'image par une grille et une croix centrale pour aligner les projecteurs."],
+        ["Mire", "Remplace l'image sur les sorties, à travers les fondus : <b>Grille</b> (grille de 100 px et "
+                 "croix centrale), <b>Contour</b> (bord rouge de la destination, diagonales, cercle, graduations "
+                 "tous les 100 px), <b>Couleur par sortie</b> (une couleur par projecteur), <b>Blanc</b>, "
+                 "<b>Gris 50 %</b>, <b>Noir</b>, <b>Dégradé et paliers</b>, <b>Barres de couleur</b>."],
     ], [42, 123])
     s += [P("Régler en direct et enregistrer", h2)]
     s += [P("Pour une destination blendée existante, ouvrez <b>Blending des sorties</b> depuis son sous-menu ou ses "
@@ -617,8 +620,11 @@ def content():
             "enregistrés, le choix est proposé entre <b>Enregistrer les modifications</b> et <b>Abandonner les "
             "modifications</b> ; abandonner remet les projecteurs aux réglages enregistrés.")]
     s += shot("Deux projecteurs affichant la mire, alignés et blendés.", 70, "shot13.jpg")
-    s += callout("Commencez par la mire : alignez les projecteurs avec la grille et la correction des coins, "
-                 "ajustez le recouvrement, puis le gamma, et enfin le niveau de noir sur une image sombre.")
+    s += callout("Commencez par <b>Contour</b> : amenez chaque bord de la destination sur l'écran avec la "
+                 "correction des coins, en gardant le cercle rond. <b>Couleur par sortie</b> montre ce que couvre "
+                 "chaque projecteur : réglez le recouvrement. Égalisez ensuite les fondus sur <b>Blanc</b> et "
+                 "<b>Gris 50 %</b> (gamma, courbe), réglez le niveau de noir sur <b>Noir</b>, et comparez les "
+                 "projecteurs sur le dégradé et les barres de couleur.")
 
     # 11 ------------------------------------------------------------
     s += [PageBreak(), P("11. Audio et médias", h1)]
