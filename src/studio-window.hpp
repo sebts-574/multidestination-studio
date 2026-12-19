@@ -236,8 +236,10 @@ private:
 	/* Fonction Cues : dock affiché ou non. */
 	CuesPanel *cuesPanel = nullptr;
 	GraphicsPanel *graphicsPanel = nullptr;
+	QDockWidget *graphicsDock = nullptr;
 	QDockWidget *cuesDock = nullptr;
 	void ApplyCuesFeature();
+	void ApplyGraphicsFeature();
 	void EditCuesSetting();
 	AudioMixer *mixer = nullptr;
 	MediaControls *mediaControls = nullptr;

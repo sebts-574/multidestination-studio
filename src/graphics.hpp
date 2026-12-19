@@ -126,6 +126,8 @@ void MoveNear(const std::string &id, const std::string &anchor, bool after);
 void SetPreview(const std::string &id, bool on);
 /* Rouge : à l'antenne tout de suite (et en Aperçu) ; éteint : retiré des deux. */
 void SetProgram(const std::string &id, bool on);
+/* Tous éteints (dock désactivé). */
+void AllOff();
 
 /* Placement : pendant le placement d'un graphisme, les Aperçus montrent sa
  * scène d'édition ; les changements vont en Aperçu tout de suite et au

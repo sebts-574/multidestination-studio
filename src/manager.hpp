@@ -158,6 +158,9 @@ public:
 	/* Fonction Cues (désactivée par défaut). */
 	bool CuesEnabled() const { return cuesEnabled; }
 	void SetCuesEnabled(bool value);
+	/* Dock Graphismes (fonction optionnelle, désactivée par défaut). */
+	bool GraphicsEnabled() const { return graphicsEnabled; }
+	void SetGraphicsEnabled(bool value);
 	bool Ready() const { return ready; }
 
 signals:
@@ -197,6 +200,7 @@ private:
 	bool launchOnStartup = false;
 	bool openOutputsOnStartup = false;
 	bool cuesEnabled = false;
+	bool graphicsEnabled = false;
 	std::vector<QuickTransition> quickTransitions;
 	bool tbarActive = false;
 	bool tbarMain = false;

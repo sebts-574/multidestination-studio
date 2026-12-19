@@ -428,6 +428,14 @@ void EditSwitchSetting(QWidget *parent, const QString &title, const QString &not
 		row->addWidget(state);
 		row->addWidget(toggle);
 		layout->addLayout(row);
+		if (!option.description.isEmpty()) {
+			auto *desc = new QLabel(option.description, &dialog);
+			desc->setWordWrap(true);
+			desc->setTextFormat(Qt::RichText);
+			desc->setProperty("mdsRole", "muted");
+			desc->setContentsMargins(0, 0, 0, 12);
+			layout->addWidget(desc);
+		}
 	}
 
 	auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);

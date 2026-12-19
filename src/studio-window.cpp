@@ -203,6 +203,7 @@ StudioWindow::StudioWindow(QWidget *parent) : QMainWindow(parent, Qt::Window)
 	BuildMenus();
 	BuildWindowControls();
 	ApplyCuesFeature();
+	ApplyGraphicsFeature();
 
 	Manager &m = Manager::Get();
 	connect(&m, &Manager::previewChanged, this, &StudioWindow::RebuildGrids);
@@ -222,6 +223,7 @@ StudioWindow::StudioWindow(QWidget *parent) : QMainWindow(parent, Qt::Window)
 	connect(&m, &Manager::programChanged, this, &StudioWindow::RefreshTally);
 	connect(&m, &Manager::quickTransitionsChanged, this, &StudioWindow::RefreshQuickTransitions);
 	connect(&m, &Manager::settingsChanged, this, &StudioWindow::ApplyCuesFeature);
+	connect(&m, &Manager::settingsChanged, this, &StudioWindow::ApplyGraphicsFeature);
 	connect(&m, &Manager::aboutToReset, this, &StudioWindow::OnReset);
 	connect(&m, &Manager::loaded, this, [this]() {
 		RefreshScenes();
@@ -736,7 +738,7 @@ void StudioWindow::BuildDocks()
 
 	/* --- Graphismes (posés en direct au-dessus des scènes) --- */
 	graphicsPanel = new GraphicsPanel(this);
-	Dock(Tr("MDS.Graphics"), "mdsGraphicsDock", graphicsPanel, this);
+	graphicsDock = Dock(Tr("MDS.Graphics"), "mdsGraphicsDock", graphicsPanel, this);
 
 	/* --- Mixeur audio --- */
 	mixer = new AudioMixer(this, false);
@@ -854,6 +856,9 @@ void StudioWindow::ResetDocks()
 	std::vector<const char *> names = {"mdsScenesDock", "mdsSourcesDock"};
 	if (cues)
 		names.push_back("mdsCuesDock");
+	const bool graphics = Manager::Get().GraphicsEnabled();
+	if (graphics)
+		names.push_back("mdsGraphicsDock");
 	for (const char *n : {"mdsMediaDock", "mdsMixerDock", "mdsTransitionsDock", "mdsControlsDock"})
 		names.push_back(n);
 	QList<QDockWidget *> docks;
@@ -866,6 +871,12 @@ void StudioWindow::ResetDocks()
 		if (dockWidgetArea(cuesDock) != Qt::NoDockWidgetArea)
 			removeDockWidget(cuesDock);
 		cuesDock->hide();
+	}
+	if (graphicsDock && !graphics) {
+		graphicsDock->setFloating(false);
+		if (dockWidgetArea(graphicsDock) != Qt::NoDockWidgetArea)
+			removeDockWidget(graphicsDock);
+		graphicsDock->hide();
 	}
 	if (docks.isEmpty())
 		return;
@@ -891,6 +902,8 @@ void StudioWindow::ApplyDefaultDockSizes()
 	std::vector<std::pair<const char *, int>> parts = {{"mdsScenesDock", 298}, {"mdsSourcesDock", 327}};
 	if (cues)
 		parts.push_back({"mdsCuesDock", 330});
+	if (Manager::Get().GraphicsEnabled() && graphicsDock && !graphicsDock->isHidden())
+		parts.push_back({"mdsGraphicsDock", 300});
 	for (auto p : std::vector<std::pair<const char *, int>>{{"mdsMediaDock", 420},
 								{"mdsMixerDock", 285},
 								{"mdsTransitionsDock", 295},
@@ -1354,6 +1367,7 @@ void StudioWindow::RestoreLayout(const QByteArray &state)
 	if (!state.isEmpty() && restoreState(state))
 		defaultDocksPending = false;
 	ApplyCuesFeature();
+	ApplyGraphicsFeature();
 }
 
 /* Dock Cues affiché seulement si la fonction est activée ; à l'activation,
@@ -1384,10 +1398,40 @@ void StudioWindow::ApplyCuesFeature()
 
 void StudioWindow::EditCuesSetting()
 {
-	Dialogs::EditSwitchSetting(this, Tr("MDS.SettingCues"), Tr("MDS.SettingCuesNote"),
-				   {{Tr("MDS.SettingCuesActivate"), Manager::Get().CuesEnabled(), [](bool on) {
-					     Manager::Get().SetCuesEnabled(on);
-				     }}});
+	/* Cues et Graphismes : deux fonctions optionnelles, chacune avec son
+	 * interrupteur et sa description (désactivées par défaut ; ce qu'elles
+	 * contiennent reste enregistré avec le show). */
+	Dialogs::EditSwitchSetting(this, Tr("MDS.SettingFeatures"), Tr("MDS.SettingFeaturesNote"),
+				   {{Tr("MDS.SettingCuesActivate"), Manager::Get().CuesEnabled(),
+				     [](bool on) { Manager::Get().SetCuesEnabled(on); }, Tr("MDS.SettingCuesNote")},
+				    {Tr("MDS.SettingGraphicsActivate"), Manager::Get().GraphicsEnabled(),
+				     [](bool on) { Manager::Get().SetGraphicsEnabled(on); },
+				     Tr("MDS.SettingGraphicsNote")}});
+}
+
+/* Dock Graphismes : affiché seulement si la fonction est activée ; il
+ * prend place à côté des Sources (ou des Cues). */
+void StudioWindow::ApplyGraphicsFeature()
+{
+	if (!graphicsDock)
+		return;
+	const bool enabled = Manager::Get().GraphicsEnabled();
+	graphicsDock->toggleViewAction()->setVisible(enabled);
+	if (!enabled) {
+		graphicsDock->hide();
+		Graphics::EndEdit();
+		return;
+	}
+	if (!graphicsDock->isHidden() && dockWidgetArea(graphicsDock) != Qt::NoDockWidgetArea)
+		return;
+	QDockWidget *beside = (cuesDock && !cuesDock->isHidden()) ? cuesDock
+								  : findChild<QDockWidget *>("mdsSourcesDock");
+	graphicsDock->setFloating(false);
+	if (beside && dockWidgetArea(beside) != Qt::NoDockWidgetArea && !beside->isFloating())
+		splitDockWidget(beside, graphicsDock, Qt::Horizontal);
+	else
+		addDockWidget(Qt::BottomDockWidgetArea, graphicsDock);
+	graphicsDock->show();
 }
 
 void StudioWindow::UpdateControls()
@@ -3035,8 +3079,9 @@ void StudioWindow::FillAddSourceMenu(QMenu *menu)
 	connect(menu->addAction(Tr("MDS.AddFrame")), &QAction::triggered, this, &StudioWindow::AddFrame);
 
 	/* Graphisme : posé dans l'overlay (pas dans la scène), sur la scène en
-	 * cours et toutes les destinations ; piloté dans le dock Graphismes. */
-	{
+	 * cours et toutes les destinations ; piloté dans le dock Graphismes
+	 * (si la fonction est activée). */
+	if (Manager::Get().GraphicsEnabled()) {
 		QMenu *graphic = menu->addMenu(Tr("MDS.AddGraphic"));
 		Graphics::Targets own;
 		own.allScenes = false;

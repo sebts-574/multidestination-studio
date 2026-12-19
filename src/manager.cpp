@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License along
 with this program. If not, see <https://www.gnu.org/licenses/>
 */
 
+#include "graphics.hpp"
 #include "manager.hpp"
 #include "simulator.hpp"
 #include "cues.hpp"
@@ -770,6 +771,8 @@ void Manager::LoadSettings()
 	showAllDestinations = config_get_bool(config, SETTINGS_SECTION, "ShowAllDestinations");
 	config_set_default_bool(config, SETTINGS_SECTION, "CuesEnabled", false);
 	cuesEnabled = config_get_bool(config, SETTINGS_SECTION, "CuesEnabled");
+	config_set_default_bool(config, SETTINGS_SECTION, "GraphicsEnabled", false);
+	graphicsEnabled = config_get_bool(config, SETTINGS_SECTION, "GraphicsEnabled");
 }
 
 void Manager::SaveSettings() const
@@ -783,6 +786,7 @@ void Manager::SaveSettings() const
 	config_set_bool(config, SETTINGS_SECTION, "LaunchOnStartup", launchOnStartup);
 	config_set_bool(config, SETTINGS_SECTION, "OpenOutputsOnStartup", openOutputsOnStartup);
 	config_set_bool(config, SETTINGS_SECTION, "CuesEnabled", cuesEnabled);
+	config_set_bool(config, SETTINGS_SECTION, "GraphicsEnabled", graphicsEnabled);
 	config_save_safe(config, "tmp", nullptr);
 }
 
@@ -818,6 +822,19 @@ void Manager::SetLaunchOnStartup(bool value)
 		return;
 	launchOnStartup = value;
 	SaveSettings();
+}
+
+void Manager::SetGraphicsEnabled(bool value)
+{
+	if (graphicsEnabled == value)
+		return;
+	graphicsEnabled = value;
+	/* Graphismes gardés (avec le show), mais retirés de l'antenne et de
+	 * l'Aperçu : plus de dock pour les piloter. */
+	if (!value)
+		Graphics::AllOff();
+	SaveSettings();
+	emit settingsChanged();
 }
 
 void Manager::SetCuesEnabled(bool value)

@@ -77,6 +77,8 @@ struct SwitchOption {
 	QString text;
 	bool value = false;
 	std::function<void(bool)> apply;
+	/* Description sous le libellé (texte riche, facultative). */
+	QString description = QString();
 };
 void EditSwitchSetting(QWidget *parent, const QString &title, const QString &note,
 		       const std::vector<SwitchOption> &options);

@@ -1092,6 +1092,22 @@ void SetProgram(const std::string &id, bool on)
 		emit notifier->stateChanged();
 }
 
+void AllOff()
+{
+	EndEdit();
+	bool any = false;
+	for (auto &i : items) {
+		any = any || i->preview || i->program;
+		i->preview = false;
+		i->program = false;
+	}
+	if (!any)
+		return;
+	UpdateAll(int(obs_frontend_get_transition_duration()));
+	if (notifier)
+		emit notifier->stateChanged();
+}
+
 void BeginEdit(const std::string &id)
 {
 	if (editing == id)

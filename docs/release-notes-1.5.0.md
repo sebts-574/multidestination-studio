@@ -41,7 +41,7 @@ The Cues dock is reworked: besides changing scenes, a cue now plays media (click
 
 ## New: Graphics dock
 
-Put graphics (image, video, text, Syphon, browser…) on air over the scenes, live, without adding them scene by scene.
+Put graphics (image, video, text, Syphon, browser…) on air over the scenes, live, without adding them scene by scene. Optional, off by default: **Settings → Cues and graphics…** (one switch for the Cues dock, one for the Graphics dock; what a disabled dock holds stays saved with the show).
 
 - **One graphic, every screen**: a graphic shows on all its destinations (all by default) and on the scenes you choose (all by default). It sits above the scene and under the cue media.
 - **Green / red**: green prepares the graphic in Preview; it goes on air with the next transition, fading with it. Red puts it on air at once (and keeps it in Preview); turning red off takes it off both. A scene that is not chosen for a graphic makes it fade out with the transition.
