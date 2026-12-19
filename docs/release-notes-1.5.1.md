@@ -7,5 +7,8 @@ New since **1.5.0**. Windows, macOS and Linux · OBS Studio 31.1 or later.
 - **MDS Simulator — live view**: the layout keeps its proportions, centered on a plain neutral grey background (no more dark borders or grid lines).
 - **Quick transitions**: they light up under the mouse like the other buttons, and react when pressed like **Transition**: lighter and one pixel lower while held, then a brief intermediate shade when released.
 
+## Fixed
+- **Program tiles during a fade to black**: the studio Program tiles faded to grey, then jumped to black at the end (with a few dark specks). They now fade cleanly to black. The real outputs were not affected.
+
 ## Installation
 Same files and steps as 1.5.0, with 1.5.1 in their names: see the [README](https://github.com/sebts-574/multidestination-studio#installation). The Companion module is unchanged (4.0.0-multidestination.5).

@@ -616,6 +616,11 @@ void TileWidget::DrawCb(void *data, uint32_t cx, uint32_t cy)
 		OBSSource scene;
 
 		if (tile->program) {
+			/* Fond noir opaque, comme l'Aperçu : pendant un fondu vers une
+			 * scène vide (fondu au noir), le canvas devient transparent ;
+			 * sans ce fond, on voyait le gris de l'affichage, puis un saut
+			 * au noir à la fin (et des taches aux alphas très faibles). */
+			DrawSolidRect(0.0f, 0.0f, float(w), float(h), 0xFF000000);
 			d->RenderProgram();
 			if (canEdit)
 				scene = d->LiveScene();
