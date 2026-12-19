@@ -18,6 +18,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #include "countdown-widget.hpp"
 #include "manager.hpp"
+#include "cue-media.hpp"
+#include "graphics.hpp"
 #include "theme.hpp"
 
 #include <QDateTime>
@@ -102,7 +104,8 @@ void CountdownWidget::Tick()
 	const double step = lastTick ? double(now - lastTick) / FadeMs : 1.0;
 	lastTick = now;
 
-	/* Médias à l'antenne. */
+	/* Médias à l'antenne : ceux des scènes, puis ceux des cues et des
+	 * graphismes (sources privées, absentes de la liste d'OBS). */
 	std::vector<OBSSource> live;
 	obs_enum_sources(
 		[](void *param, obs_source_t *src) {
@@ -111,6 +114,22 @@ void CountdownWidget::Tick()
 			return true;
 		},
 		&live);
+	auto add = [&live](const OBSSource &src) {
+		if (!src || !IsMediaSource(src) ||
+		    std::any_of(live.begin(), live.end(), [&](const OBSSource &l) { return l.Get() == src.Get(); }))
+			return;
+		const obs_media_state state = obs_source_media_get_state(src);
+		if (state == OBS_MEDIA_STATE_PLAYING || state == OBS_MEDIA_STATE_PAUSED ||
+		    state == OBS_MEDIA_STATE_BUFFERING)
+			live.push_back(src);
+	};
+	for (const OBSSource &s : CueMedia::Sources()) {
+		const std::string id = CueMedia::IdOf(s);
+		if (!id.empty() && CueMedia::Playing(id))
+			add(s);
+	}
+	for (const OBSSource &s : Graphics::OnAirMedia())
+		add(s);
 
 	/* Cartes existantes : à jour, ou qui s'en vont. */
 	for (Card &c : cards) {

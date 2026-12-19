@@ -1217,6 +1217,15 @@ std::vector<OBSSource> ShownMedia()
 	return list;
 }
 
+std::vector<OBSSource> OnAirMedia()
+{
+	std::vector<OBSSource> list;
+	for (auto &i : items)
+		if (i->media && i->source && i->onAir)
+			list.push_back(i->source);
+	return list;
+}
+
 bool IsGraphic(obs_source_t *source)
 {
 	for (auto &i : items)

@@ -149,6 +149,8 @@ std::string IdOfPreviewItem(Destination *d, int64_t itemId);
  * des médias. */
 std::vector<OBSSource> ShownMedia();
 bool IsGraphic(obs_source_t *source);
+/* Médias des graphismes à l'antenne (comptes à rebours du studio). */
+std::vector<OBSSource> OnAirMedia();
 /* Dossier : vert / rouge de tous ses graphismes. */
 void SetFolderPreview(const std::string &folder, bool on);
 void SetFolderProgram(const std::string &folder, bool on);
