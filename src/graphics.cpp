@@ -514,17 +514,14 @@ void OnTaking(obs_source_t *scene, int ms)
 	if (!scene)
 		return;
 	const std::string uuid = Uuid(scene);
-	/* La Transition ajoute à l'antenne ce qui est en Aperçu et garde ce
-	 * qui y était déjà ; l'Aperçu reste coché. */
-	for (auto &i : items)
-		i->program = i->program || i->preview;
+	/* Transition de scène : les graphismes ne changent pas (c'est le
+	 * rôle de « Transition graphismes ») ; seuls ceux liés à des scènes
+	 * suivent la scène qui part à l'antenne. */
 	const std::string preview = PreviewUuid();
 	for (auto &l : layers) {
 		if (l.dest->Locked() || !l.dest->LinkedScene(scene))
 			continue;
 		l.programScene = uuid;
-		for (auto &i : items)
-			ApplyPlacement(Find(l.program, l.programItems, i->id), *i, l.dest);
 		UpdateLayer(l, ms, preview);
 	}
 	UpdateShown(ms);
@@ -1272,6 +1269,29 @@ void FolderState(const std::string &folder, bool &preview, bool &program)
 	}
 	if (!any)
 		preview = program = false;
+}
+
+void TakePreview(int ms)
+{
+	CommitEdit();
+	bool changed = false;
+	for (auto &i : items) {
+		changed = changed || i->program != i->preview;
+		i->program = i->preview;
+	}
+	const std::string preview = PreviewUuid();
+	for (auto &l : layers) {
+		if (l.dest->Locked())
+			continue;
+		for (auto &i : items)
+			ApplyPlacement(Find(l.program, l.programItems, i->id), *i, l.dest);
+		UpdateLayer(l, ms, preview);
+	}
+	UpdateShown(ms);
+	if (changed)
+		obs_log(LOG_INFO, "graphismes : Aperçu passé au Programme (%d ms)", ms);
+	if (notifier)
+		emit notifier->stateChanged();
 }
 
 } // namespace Graphics

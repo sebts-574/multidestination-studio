@@ -18,6 +18,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #include "graphics.hpp"
 #include "manager.hpp"
+#include "cue-media.hpp"
 #include "simulator.hpp"
 #include "cues.hpp"
 #include "text.hpp"
@@ -403,6 +404,14 @@ void Manager::Take(bool cut, obs_source_t *transition, int durationMs)
 	/* Comme OBS : l'ancien Program revient en Preview (réglable). */
 	if (swapAfterTake && oldProgram && oldProgram.Get() != preview.Get())
 		SetPreviewScene(oldProgram);
+}
+
+void Manager::TakeOverlays()
+{
+	OBSSourceAutoRelease current = obs_frontend_get_current_transition();
+	const int ms = (current && obs_transition_fixed(current)) ? 0 : int(obs_frontend_get_transition_duration());
+	Graphics::TakePreview(ms);
+	CueMedia::ApplyPendingOnTake(ms);
 }
 
 void Manager::OnObsProgramChanged()

@@ -126,6 +126,10 @@ void MoveNear(const std::string &id, const std::string &anchor, bool after);
 void SetPreview(const std::string &id, bool on);
 /* Rouge : à l'antenne tout de suite (et en Aperçu) ; éteint : retiré des deux. */
 void SetProgram(const std::string &id, bool on);
+/* Transition graphismes : le Programme devient ce qui est en Aperçu
+ * (ajoute et retire), en fondu de ms, sans toucher aux scènes ; les
+ * destinations verrouillées ne changent pas. */
+void TakePreview(int ms);
 /* Tous éteints (dock désactivé). */
 void AllOff();
 

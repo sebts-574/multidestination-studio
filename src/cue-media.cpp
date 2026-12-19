@@ -661,10 +661,7 @@ void Start()
 	connections.push_back(
 		QObject::connect(&mgr, &Manager::destinationsChanged, notifier, []() { SyncOverlays(); }));
 	connections.push_back(QObject::connect(&mgr, &Manager::loaded, notifier, []() { BuildOverlays(); }));
-	/* Retouches faites en Aperçu : elles passent à l'antenne avec la
-	 * Transition (fondu enchaîné de la durée de la transition). */
-	connections.push_back(QObject::connect(&mgr, &Manager::programTaking, notifier,
-					       [](OBSSource, int durationMs) { ApplyPendingOnTake(durationMs); }));
+
 	connections.push_back(QObject::connect(&mgr, &Manager::aboutToRemove, notifier, [](Destination *d) {
 		for (auto it = overlays.begin(); it != overlays.end(); ++it) {
 			if (it->dest != d)
@@ -872,7 +869,8 @@ void Play(const std::string &id)
 		if (!item)
 			continue;
 		obs_sceneitem_set_order(item, OBS_ORDER_MOVE_TOP);
-		/* Retouches faites en Aperçu : elles passent à l'antenne au GO. */
+		/* Retouches faites en Aperçu : elles passent à l'antenne au GO
+		 * (ou avec la Transition graphismes). */
 		ApplyPlacement(item, PlacementOf(*m, o.dest), o.dest);
 		if (!obs_sceneitem_visible(item))
 			SetItemVisible(item, true, m->fadeInMs);

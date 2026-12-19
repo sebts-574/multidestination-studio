@@ -109,6 +109,10 @@ public:
 	/* transition / durationMs : transition d'OBS et durée à utiliser à la
 	 * place des réglages courants (transitions rapides, cues). */
 	void Take(bool cut, obs_source_t *transition = nullptr, int durationMs = -1);
+	/* Transition graphismes : graphismes de l'Aperçu et retouches des
+	 * médias de cue à l'antenne, sans toucher aux scènes (fondu de la
+	 * transition en cours d'OBS ; coupure si elle est fixe). */
+	void TakeOverlays();
 	/* Passe une scène donnée à l'antenne sans toucher à l'Aperçu.
 	 * skipMain : la destination par défaut y est déjà (changement fait dans
 	 * OBS, par exemple depuis Companion). */

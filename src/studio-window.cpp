@@ -456,6 +456,14 @@ void StudioWindow::BuildCentral()
 	});
 	transitionRow->addWidget(options);
 	controls->addLayout(transitionRow);
+	/* Transition graphismes : graphismes et médias de cue, sans toucher à
+	 * la scène. */
+	auto *overlayTake = new QPushButton(Tr("MDS.TransitionGraphics"), monitors);
+	overlayTake->setToolTip(Tr("MDS.TransitionGraphicsTip"));
+	overlayTake->setMinimumHeight(30);
+	connect(overlayTake, &QPushButton::clicked, this, []() { Manager::Get().TakeOverlays(); });
+	controls->addSpacing(4);
+	controls->addWidget(overlayTake);
 	transitionButton = transition;
 	cutButton = nullptr;
 	/* Dossier de scènes sélectionné : rien à prendre, on l'explique. */
