@@ -18,6 +18,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #include "graphics-dock.hpp"
 #include "audio-routing.hpp"
+#include "cue-media.hpp"
 #include "destination.hpp"
 #include "dock-style.hpp"
 #include "graphics.hpp"
@@ -460,6 +461,9 @@ void GraphicsPanel::UpdateStates()
 
 void GraphicsPanel::UpdateEdit()
 {
+	/* Travail sur les graphismes : le média de cue sélectionné quitte
+	 * l'Aperçu. */
+	CueMedia::EndEdit();
 	Graphics::BeginEdit(SelectedId());
 }
 

@@ -527,6 +527,9 @@ void StudioWindow::BuildDocks()
 	connect(sceneList, &QTreeWidget::itemSelectionChanged, this, [this]() {
 		if (refreshingScenes)
 			return;
+		/* Autre scène choisie : fin du placement d'un graphisme ou d'un
+		 * média de cue. */
+		EndOverlayEdit();
 		UpdateTakeButtons();
 		/* Bouton encore enfoncé : l'Aperçu change au relâchement (sinon la
 		 * liste est reconstruite sous la souris et le glisser échoue). */

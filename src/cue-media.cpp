@@ -32,6 +32,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QUuid>
 
 #include <algorithm>
+#include <cstring>
 #include <atomic>
 #include <memory>
 
@@ -581,6 +582,16 @@ static void CrossfadeTo(Overlay &o, const std::string &id, const Placement &p, i
 	obs_sceneitem_t *old = LiveItem(o, id);
 	if (!old)
 		return;
+	/* Même place sur cette destination : rien à faire (pas de fondu
+	 * inutile). */
+	if (p.set) {
+		obs_transform_info info = {};
+		obs_sceneitem_get_info2(old, &info);
+		obs_sceneitem_crop crop = {};
+		obs_sceneitem_get_crop(old, &crop);
+		if (memcmp(&info, &p.info, sizeof(info)) == 0 && memcmp(&crop, &p.crop, sizeof(crop)) == 0)
+			return;
+	}
 	if (ms <= 0 || !obs_sceneitem_visible(old)) {
 		ApplyPlacement(old, p, o.dest);
 		return;
@@ -599,10 +610,12 @@ static void CrossfadeTo(Overlay &o, const std::string &id, const Placement &p, i
 	obs_sceneitem_set_order_position(fresh, oldIndex + 1);
 	const int64_t oldId = obs_sceneitem_get_id(old);
 	o.items[id] = obs_sceneitem_get_id(fresh);
+	/* La nouvelle place apparaît par-dessus l'ancienne, qui reste pleine
+	 * jusqu'à la fin : jamais de fond visible à travers le média (deux
+	 * fondus croisés laissaient voir la scène à mi-chemin). */
 	SetItemVisible(fresh, true, ms);
-	SetItemVisible(old, false, ms);
 	OBSWeakSource weakScene = OBSGetWeakRef(o.live);
-	QTimer::singleShot(ms + 300, qApp, [weakScene, oldId]() {
+	QTimer::singleShot(ms + 200, qApp, [weakScene, oldId]() {
 		OBSSource s = OBSGetStrongRef(weakScene);
 		if (obs_sceneitem_t *it = ItemIn(s, oldId))
 			obs_sceneitem_remove(it);
