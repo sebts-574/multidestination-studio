@@ -32,6 +32,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #include <obs-frontend-api.h>
 
+#include <QPointer>
 #include <QAbstractButton>
 #include <QCheckBox>
 #include <QTreeView>
@@ -1268,15 +1269,24 @@ bool EditCueDialog(QWidget *parent, Cue &cue)
 	 * Cues attend la fin de l'édition. */
 	editor.setWindowModality(Qt::NonModal);
 	TileWidget::propertiesHost = &editor;
-	QWidget *dock = parent;
-	if (dock)
-		dock->setEnabled(false);
+	/* Le contenu du dock est grisé pendant l'édition, mais pas le dock
+	 * lui-même : l'éditeur est sa fenêtre enfant et serait grisé avec lui. */
+	QList<QPointer<QWidget>> disabled;
+	if (parent) {
+		for (QWidget *w : parent->findChildren<QWidget *>(Qt::FindDirectChildrenOnly)) {
+			if (w == &editor || w->isWindow() || !w->isEnabled())
+				continue;
+			w->setEnabled(false);
+			disabled << w;
+		}
+	}
 	QEventLoop loop;
 	QObject::connect(&editor, &QDialog::finished, &loop, &QEventLoop::quit);
 	editor.show();
 	loop.exec();
-	if (dock)
-		dock->setEnabled(true);
+	for (const QPointer<QWidget> &w : disabled)
+		if (w)
+			w->setEnabled(true);
 	TileWidget::propertiesHost = nullptr;
 	if (editor.result() != QDialog::Accepted) {
 		/* Médias ajoutés puis abandonnés. */
