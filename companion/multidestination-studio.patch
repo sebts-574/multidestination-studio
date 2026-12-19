@@ -1,12 +1,14 @@
 diff --git a/companion/CHANGELOG.md b/companion/CHANGELOG.md
-index e578272..6483f1f 100644
+index e578272..a644a29 100644
 --- a/companion/CHANGELOG.md
 +++ b/companion/CHANGELOG.md
-@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
+@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
  
  ## [Unreleased]
  
 +### Added
++
++- Multidestination Studio: Graphics to Preview / Graphics to Program sections (one button per graphic and per folder of the Graphics dock) and an Overlay Transition button (graphics and cue media, scenes untouched)
 +
 +- Multidestination Studio: buttons without title lines (scene, cue, transition or source name alone); Scene to Preview / Program buttons told apart by their text colour (green / red) at rest; group buttons show the source shown and its position (2 / 4)
 +
@@ -500,10 +502,10 @@ index a18a179..ef094fa 100644
  }
 diff --git a/src/actions/multidestination.ts b/src/actions/multidestination.ts
 new file mode 100644
-index 0000000..5e27b0c
+index 0000000..cc87134
 --- /dev/null
 +++ b/src/actions/multidestination.ts
-@@ -0,0 +1,219 @@
+@@ -0,0 +1,286 @@
 +import { CompanionActionDefinitions, type CompanionInputFieldDropdown, type JsonObject } from '@companion-module/base'
 +import type OBSInstance from '../main.js'
 +import { multidestinationRequest } from '../multidestination.js'
@@ -515,7 +517,22 @@ index 0000000..5e27b0c
 +	mdsAfterTransition: { options: { mode: 'toggle' | 'on' | 'off' } }
 +	mdsDestinationsShown: { options: { mode: 'toggle' | 'on' | 'off' } }
 +	mdsCue: { options: { mode: 'preview' | 'go' | 'gonext' | 'pause' | 'stop' | 'stopall'; cue: string } }
-+	mdsGroup: { options: { mode: 'next' | 'previous' | 'select'; group: string; source: string; fade: string } }
++		mdsGroup: { options: { mode: 'next' | 'previous' | 'select'; group: string; source: string; fade: string } }
++	mdsTransitionOverlay: { options: Record<string, never> }
++	mdsGraphic: { options: { target: 'preview' | 'program'; graphic: string; mode: 'toggle' | 'on' | 'off' } }
++	mdsGraphicsFolder: { options: { target: 'preview' | 'program'; folder: string; mode: 'toggle' | 'on' | 'off' } }
++}
++
++const GRAPHIC_TARGET: CompanionInputFieldDropdown<'target'> = {
++	type: 'dropdown',
++	id: 'target',
++	label: 'Target',
++	default: 'preview',
++	choices: [
++		{ id: 'preview', label: 'Preview (green)' },
++		{ id: 'program', label: 'Program (red)' },
++	],
++	disableAutoExpression: true,
 +}
 +
 +/** Choice list from the plugin state; custom values allow names set by expressions. */
@@ -607,6 +624,58 @@ index 0000000..5e27b0c
 +				if (action.options.transition) data.transitionName = action.options.transition
 +				if (action.options.customDuration) data.duration = action.options.duration
 +				await multidestinationRequest(self, 'Transition', data)
++			},
++		},
++
++				mdsTransitionOverlay: {
++			name: 'Multidestination Studio - Overlay Transition',
++			description:
++				'Puts on air exactly the graphics in Preview (adds and removes) and the changes made to cue media in Preview, with the current transition. The scenes do not change',
++			options: [],
++			callback: async () => {
++				await multidestinationRequest(self, 'TransitionOverlay', {})
++			},
++		},
++
++		mdsGraphic: {
++			name: 'Multidestination Studio - Graphic to Preview / Program',
++			description: 'Green (Preview: goes on air with the Overlay transition) or red (on air now) of a graphic',
++			options: [
++				GRAPHIC_TARGET,
++				mdsDropdown(
++					'graphic',
++					'Graphic',
++					state.graphics.map((g) => g.name),
++				),
++				TOGGLE_MODE,
++			],
++			callback: async (action) => {
++				await multidestinationRequest(self, 'SetGraphic', {
++					graphicName: action.options.graphic,
++					target: action.options.target,
++					...toggleData(action.options.mode),
++				})
++			},
++		},
++
++		mdsGraphicsFolder: {
++			name: 'Multidestination Studio - Graphics Folder to Preview / Program',
++			description: 'Green or red of every graphic in a folder of the Graphics dock',
++			options: [
++				GRAPHIC_TARGET,
++				mdsDropdown(
++					'folder',
++					'Folder',
++					state.graphicFolders.map((f) => f.name),
++				),
++				TOGGLE_MODE,
++			],
++			callback: async (action) => {
++				await multidestinationRequest(self, 'SetGraphicsFolder', {
++					folderName: action.options.folder,
++					target: action.options.target,
++					...toggleData(action.options.mode),
++				})
 +			},
 +		},
 +
@@ -776,10 +845,10 @@ index bdd7a0e..b9a65e7 100644
  }
 diff --git a/src/feedbacks/multidestination.ts b/src/feedbacks/multidestination.ts
 new file mode 100644
-index 0000000..9370216
+index 0000000..5411eab
 --- /dev/null
 +++ b/src/feedbacks/multidestination.ts
-@@ -0,0 +1,129 @@
+@@ -0,0 +1,183 @@
 +import { CompanionFeedbackDefinitions } from '@companion-module/base'
 +import type OBSInstance from '../main.js'
 +import { styleActive, stylePreview, styleProgram } from '../presets/style.js'
@@ -792,14 +861,68 @@ index 0000000..9370216
 +	mdsCue: { type: 'boolean'; options: { cue: string; state: 'running' | 'preview' } }
 +	mdsCueRunning: { type: 'boolean'; options: Record<string, never> }
 +	mdsCuePaused: { type: 'boolean'; options: Record<string, never> }
-+	mdsGroupSource: { type: 'boolean'; options: { group: string; source: string } }
++		mdsGroupSource: { type: 'boolean'; options: { group: string; source: string } }
++	mdsGraphic: { type: 'boolean'; options: { graphic: string; state: 'program' | 'preview' } }
++	mdsGraphicsFolder: { type: 'boolean'; options: { folder: string; state: 'program' | 'preview' } }
++}
++
++const GRAPHIC_STATE = {
++	type: 'dropdown' as const,
++	id: 'state' as const,
++	label: 'State',
++	default: 'program' as const,
++	choices: [
++		{ id: 'program', label: 'Program (red)' },
++		{ id: 'preview', label: 'Preview (green)' },
++	],
++	disableAutoExpression: true,
 +}
 +
 +export function getMultidestinationFeedbacks(
 +	self: OBSInstance,
 +): CompanionFeedbackDefinitions<MultidestinationFeedbackSchemas> {
-+	const state = self.multidestination
++		const state = self.multidestination
 +	return {
++		mdsGraphic: {
++			type: 'boolean',
++			name: 'Multidestination Studio - Graphic in Preview / Program',
++			description: 'If a graphic is green (Preview) or red (on air), change the style of the button',
++			defaultStyle: styleProgram(),
++			options: [
++				mdsDropdown(
++					'graphic',
++					'Graphic',
++					state.graphics.map((g) => g.name),
++				),
++				GRAPHIC_STATE,
++			],
++			callback: (feedback) => {
++				const g = self.multidestination.graphics.find((x) => x.name === feedback.options.graphic)
++				if (!self.multidestination.available || !g) return false
++				return feedback.options.state === 'preview' ? g.preview : g.program
++			},
++		},
++
++		mdsGraphicsFolder: {
++			type: 'boolean',
++			name: 'Multidestination Studio - Graphics Folder in Preview / Program',
++			description: 'If every graphic of a folder is green (Preview) or red (on air), change the style of the button',
++			defaultStyle: styleProgram(),
++			options: [
++				mdsDropdown(
++					'folder',
++					'Folder',
++					state.graphicFolders.map((f) => f.name),
++				),
++				GRAPHIC_STATE,
++			],
++			callback: (feedback) => {
++				const f = self.multidestination.graphicFolders.find((x) => x.name === feedback.options.folder)
++				if (!self.multidestination.available || !f) return false
++				return feedback.options.state === 'preview' ? f.preview : f.program
++			},
++		},
++
 +		mdsScene: {
 +			type: 'boolean',
 +			name: 'Multidestination Studio - Scene in Preview / Program',
@@ -968,10 +1091,10 @@ index 6658168..8484ede 100644
  
 diff --git a/src/multidestination.ts b/src/multidestination.ts
 new file mode 100644
-index 0000000..357ad5f
+index 0000000..df89305
 --- /dev/null
 +++ b/src/multidestination.ts
-@@ -0,0 +1,329 @@
+@@ -0,0 +1,395 @@
 +import { createModuleLogger, type JsonObject } from '@companion-module/base'
 +import type OBSInstance from './main.js'
 +import { validName } from './utils.js'
@@ -1006,8 +1129,26 @@ index 0000000..357ad5f
 +	cueRemaining: number
 +	cueMediaTime: number
 +	cueMediaDuration: number
-+	/** Source groups (one entry per group name), sources listed top to bottom. */
++		/** Source groups (one entry per group name), sources listed top to bottom. */
 +	groups: MultidestinationGroup[]
++	/** Graphics dock (when enabled): graphics and their folders, with green (Preview) / red (Program). */
++	graphicsEnabled: boolean
++	graphics: MultidestinationGraphic[]
++	graphicFolders: MultidestinationGraphicFolder[]
++}
++
++export interface MultidestinationGraphic {
++	name: string
++	folder: string
++	preview: boolean
++	program: boolean
++}
++
++export interface MultidestinationGraphicFolder {
++	name: string
++	count: number
++	preview: boolean
++	program: boolean
 +}
 +
 +export interface MultidestinationGroup {
@@ -1038,7 +1179,10 @@ index 0000000..357ad5f
 +		cueRemaining: 0,
 +		cueMediaTime: 0,
 +		cueMediaDuration: 0,
-+		groups: [],
++				groups: [],
++		graphicsEnabled: false,
++		graphics: [],
++		graphicFolders: [],
 +	}
 +}
 +
@@ -1061,8 +1205,10 @@ index 0000000..357ad5f
 +	pause: { en: 'PAUSE', fr: 'PAUSE', nb: 'PAUSE' },
 +	play: { en: 'PLAY', fr: 'LECTURE', nb: 'SPILL' },
 +	paused: { en: 'PAUSED', fr: 'EN PAUSE', nb: 'PAUSE' },
-+	stopAll: { en: 'All cue + media', fr: 'Tout cue + médias', nb: 'Alt cue + medier' },
-+	stopAllShort: { en: 'STOP ALL', fr: 'STOP TOUT', nb: 'STOPP ALT' },
++		stopAll: { en: 'All cue + media', fr: 'Tout cue + médias', nb: 'Alt cue + medier' },
++		stopAllShort: { en: 'STOP ALL', fr: 'STOP TOUT', nb: 'STOPP ALT' },
++	transitionOverlay: { en: 'Overlay transition', fr: 'Transition overlay', nb: 'Overgang overlay' },
++	graphicsCount: { en: 'graphics', fr: 'graphismes', nb: 'grafikk' },
 +	status: { en: 'STATUS', fr: 'STATUT', nb: 'STATUS' },
 +	running: { en: 'RUNNING', fr: 'EN COURS', nb: 'KJØRER' },
 +	noCue: { en: 'No cue running', fr: 'Aucune cue', nb: 'Ingen cue kjører' },
@@ -1086,6 +1232,35 @@ index 0000000..357ad5f
 +
 +function num(value: unknown): number {
 +	return typeof value === 'number' && Number.isFinite(value) ? value : 0
++}
++
++function parseGraphics(list: unknown): MultidestinationGraphic[] {
++	if (!Array.isArray(list)) return []
++	const out: MultidestinationGraphic[] = []
++	for (const item of list) {
++		if (!item || typeof item !== 'object') continue
++		const g = item as Record<string, unknown>
++		if (typeof g.graphicName !== 'string') continue
++		out.push({
++			name: g.graphicName,
++			folder: typeof g.folderName === 'string' ? g.folderName : '',
++			preview: g.preview === true,
++			program: g.program === true,
++		})
++	}
++	return out
++}
++
++function parseGraphicFolders(list: unknown): MultidestinationGraphicFolder[] {
++	if (!Array.isArray(list)) return []
++	const out: MultidestinationGraphicFolder[] = []
++	for (const item of list) {
++		if (!item || typeof item !== 'object') continue
++		const f = item as Record<string, unknown>
++		if (typeof f.folderName !== 'string') continue
++		out.push({ name: f.folderName, count: num(f.count), preview: f.preview === true, program: f.program === true })
++	}
++	return out
 +}
 +
 +function parseGroups(list: unknown): MultidestinationGroup[] {
@@ -1200,7 +1375,7 @@ index 0000000..357ad5f
 +		},
 +	)
 +	for (const group of state.groups) {
-+		entries.push({
++				entries.push({
 +			id: groupVariableId(group.name),
 +			name: `Multidestination Studio - Source shown in group ${group.name}`,
 +			value: group.current,
@@ -1254,7 +1429,10 @@ index 0000000..357ad5f
 +		cueRemaining: num(data.cueRemaining),
 +		cueMediaTime: num(data.cueMediaTime),
 +		cueMediaDuration: num(data.cueMediaDuration),
-+		groups: parseGroups(data.groups),
++				groups: parseGroups(data.groups),
++		graphicsEnabled: data.graphicsEnabled === true,
++		graphics: parseGraphics(data.graphics),
++		graphicFolders: parseGraphicFolders(data.graphicFolders),
 +	}
 +}
 +
@@ -1265,8 +1443,17 @@ index 0000000..357ad5f
 +	'mdsCue',
 +	'mdsCueRunning',
 +	'mdsCuePaused',
-+	'mdsGroupSource',
++		'mdsGroupSource',
++	'mdsGraphic',
++	'mdsGraphicsFolder',
 +] as const
++
++function graphicsKey(state: MultidestinationState): string {
++	return [
++		...state.graphics.map((g) => `g\t${g.name}\t${g.folder}`),
++		...state.graphicFolders.map((f) => `f\t${f.name}\t${f.count}`),
++	].join('\n')
++}
 +
 +function groupsKey(groups: MultidestinationGroup[]): string {
 +	return groups.map((g) => `${g.name}\t${g.sources.join('\t')}`).join('\n')
@@ -1294,7 +1481,9 @@ index 0000000..357ad5f
 +		next.scenes.join('\n') !== previous.scenes.join('\n') ||
 +		next.transitions.join('\n') !== previous.transitions.join('\n') ||
 +		next.cues.join('\n') !== previous.cues.join('\n') ||
-+		groupsKey(next.groups) !== groupsKey(previous.groups)
++				groupsKey(next.groups) !== groupsKey(previous.groups) ||
++		next.graphicsEnabled !== previous.graphicsEnabled ||
++		graphicsKey(next) !== graphicsKey(previous)
 +	if (listsChanged) self.updateActionsFeedbacksVariables()
 +	const values: Record<string, string | number> = {}
 +	for (const entry of multidestinationVariableEntries(next)) values[entry.id] = entry.value
@@ -1323,23 +1512,29 @@ index 3a8274b..68b35a9 100644
  	const presets: CompanionPresetDefinitions<OBSInstanceTypes> = Object.assign({}, ...parts.map((p) => p.presets))
 diff --git a/src/presets/multidestination.ts b/src/presets/multidestination.ts
 new file mode 100644
-index 0000000..bed8ed4
+index 0000000..cbb9717
 --- /dev/null
 +++ b/src/presets/multidestination.ts
-@@ -0,0 +1,345 @@
+@@ -0,0 +1,420 @@
 +import { CompanionPresetDefinitions, CompanionPresetSection } from '@companion-module/base'
 +import type OBSInstance from '../main.js'
 +import type { OBSInstanceTypes } from '../main.js'
 +import type { CompanionButtonStyleProps } from '@companion-module/base'
 +import { baseStyle, Style } from './style.js'
-+import { groupPositionVariableId, groupVariableId, labelVariableId, type MdsLabel } from '../multidestination.js'
++import {
++	groupPositionVariableId,
++	groupVariableId,
++	labelVariableId,
++	mdsLabel as mdsLabelText,
++	type MdsLabel,
++} from '../multidestination.js'
 +import { validName } from '../utils.js'
 +
 +/* Colors of the studio (same palette as the plugin windows). */
 +const MDS = {
 +	base: Style.mdsBase,
 +	text: Style.mdsText,
-+	preview: Style.mdsPreview,
++		preview: Style.mdsPreview,
 +	previewText: Style.mdsPreviewText,
 +	previewRest: Style.mdsPreviewRest,
 +	programRest: Style.mdsProgramRest,
@@ -1396,7 +1591,7 @@ index 0000000..bed8ed4
 +		type: 'simple',
 +		name: 'Scene to Preview',
 +		localVariables: [{ variableType: 'simple', variableName: 'scene', startupValue: '', headline: 'Scene name' }],
-+		/* No title: the scene name alone; green text = Preview button, green background = in Preview. */
++				/* No title: the scene name alone; green text = Preview button, green background = in Preview. */
 +		style: mdsStyle({ text: '$(local:scene)', color: MDS.previewRest }),
 +		steps: [
 +			{
@@ -1411,7 +1606,7 @@ index 0000000..bed8ed4
 +		type: 'simple',
 +		name: 'Scene to Program',
 +		localVariables: [{ variableType: 'simple', variableName: 'scene', startupValue: '', headline: 'Scene name' }],
-+		/* Red text = Program button, red background = on air. */
++				/* Red text = Program button, red background = on air. */
 +		style: mdsStyle({ text: '$(local:scene)', color: MDS.programRest }),
 +		steps: [
 +			{
@@ -1437,13 +1632,23 @@ index 0000000..bed8ed4
 +		feedbacks: [],
 +	}
 +
++		presets['mdsTransitionOverlay'] = {
++		type: 'simple',
++		keywords: ['overlay', 'graphics', 'take'],
++		name: 'Overlay Transition (graphics and cue media, scenes untouched)',
++		previewStyle: mdsStyle({ text: 'Overlay\ntransition', bgcolor: MDS.primary, color: MDS.primaryText }),
++		style: mdsStyle({ text: label('transitionOverlay'), bgcolor: MDS.primary, color: MDS.primaryText }),
++		steps: [{ down: [{ actionId: 'mdsTransitionOverlay', options: {} }], up: [] }],
++		feedbacks: [],
++	}
++
 +	presets['tmp_mdsQuickTransition'] = {
 +		type: 'simple',
 +		name: 'Transition With',
 +		localVariables: [
 +			{ variableType: 'simple', variableName: 'transition', startupValue: '', headline: 'Transition name' },
 +		],
-+		style: mdsStyle({ text: '$(local:transition)' }),
++				style: mdsStyle({ text: '$(local:transition)' }),
 +		steps: [
 +			{
 +				down: [
@@ -1467,7 +1672,7 @@ index 0000000..bed8ed4
 +		keywords: ['swap', 'after transition'],
 +		name: 'After a Transition (toggle)',
 +		previewStyle: mdsStyle({ text: 'Swap\nPGM→PVW' }),
-+		style: mdsStyle({ text: label('swap') }),
++				style: mdsStyle({ text: label('swap') }),
 +		steps: [{ down: [{ actionId: 'mdsAfterTransition', options: { mode: 'toggle' } }], up: [] }],
 +		feedbacks: [{ feedbackId: 'mdsAfterTransition', options: {}, style: mdsOn() }],
 +	}
@@ -1477,7 +1682,7 @@ index 0000000..bed8ed4
 +		keywords: ['destinations shown', 'show all'],
 +		name: 'Destinations Shown (toggle)',
 +		previewStyle: mdsStyle({ text: 'All\nDestinations' }),
-+		style: mdsStyle({ text: label('allDestinations') }),
++				style: mdsStyle({ text: label('allDestinations') }),
 +		steps: [{ down: [{ actionId: 'mdsDestinationsShown', options: { mode: 'toggle' } }], up: [] }],
 +		feedbacks: [{ feedbackId: 'mdsDestinationsShown', options: {}, style: mdsOn() }],
 +	}
@@ -1502,7 +1707,7 @@ index 0000000..bed8ed4
 +			templateVariableName: 'scene',
 +			templateValues: sceneValues,
 +		},
-+		{ id: 'mds-transition', name: 'Transition', type: 'simple', presets: ['mdsTransition'] },
++				{ id: 'mds-transition', name: 'Transition', type: 'simple', presets: ['mdsTransition', 'mdsTransitionOverlay'] },
 +		{
 +			id: 'mds-transitions',
 +			name: 'Transition With',
@@ -1524,7 +1729,7 @@ index 0000000..bed8ed4
 +			type: 'simple',
 +			name: 'Cue to Preview',
 +			localVariables: [{ variableType: 'simple', variableName: 'cue', startupValue: '', headline: 'Cue name' }],
-+			style: mdsStyle({ text: '$(local:cue)' }),
++						style: mdsStyle({ text: '$(local:cue)' }),
 +			steps: [
 +				{
 +					down: [
@@ -1553,7 +1758,7 @@ index 0000000..bed8ed4
 +			type: 'simple',
 +			name: 'Stop Cue (its media fade out)',
 +			previewStyle: mdsStyle({ text: 'Stop\nCue' }),
-+			style: mdsStyle({ text: label('stop'), bgcolor: MDS.program }),
++						style: mdsStyle({ text: label('stop'), bgcolor: MDS.program }),
 +			steps: [{ down: [{ actionId: 'mdsCue', options: { mode: 'stop', cue: '' } }], up: [] }],
 +			feedbacks: [],
 +		}
@@ -1585,7 +1790,7 @@ index 0000000..bed8ed4
 +			type: 'simple',
 +			name: 'Stop All (cue and media fade out)',
 +			previewStyle: mdsStyle({ text: 'Stop\nAll', bgcolor: MDS.stopAll }),
-+			style: mdsStyle({ text: label('stopAllShort'), bgcolor: MDS.stopAll }),
++						style: mdsStyle({ text: label('stopAllShort'), bgcolor: MDS.stopAll }),
 +			steps: [{ down: [{ actionId: 'mdsCue', options: { mode: 'stopall', cue: '' } }], up: [] }],
 +			feedbacks: [],
 +		}
@@ -1626,7 +1831,7 @@ index 0000000..bed8ed4
 +				type: 'simple',
 +				keywords: ['group', 'source', 'cycle', group.name],
 +				name: `Group ${group.name} (next source)`,
-+				/* The source shown, then its position in the group. */
++								/* The source shown, then its position in the group. */
 +				style: mdsStyle({
 +					text: `$(obs:${groupVariableId(group.name)})\n$(obs:${groupPositionVariableId(group.name)})`,
 +				}),
@@ -1646,7 +1851,7 @@ index 0000000..bed8ed4
 +					type: 'simple',
 +					keywords: ['group', 'source', group.name, source],
 +					name: `Group ${group.name}: show ${source}`,
-+					style: mdsStyle({ text: source }),
++										style: mdsStyle({ text: source }),
 +					steps: [
 +						{
 +							down: [{ actionId: 'mdsGroup', options: { mode: 'select', group: group.name, source, fade: '' } }],
@@ -1661,6 +1866,65 @@ index 0000000..bed8ed4
 +		definitions.push({ id: 'mds-groups', name: 'Group Source Selector', type: 'simple', presets: groupPresets })
 +	}
 +
++		/* Graphics dock: one button per graphic and per folder, to Preview (green text, green when in Preview)
++	 * and to Program (red text, red when on air), like the scenes. */
++	if (state.graphicsEnabled && (state.graphics.length > 0 || state.graphicFolders.length > 0)) {
++		const previewIds: string[] = []
++		const programIds: string[] = []
++		const addPair = (
++			key: string,
++			text: string,
++			actionId: 'mdsGraphic' | 'mdsGraphicsFolder',
++			option: { graphic: string } | { folder: string },
++			name: string,
++			small: boolean,
++		) => {
++			for (const target of ['preview', 'program'] as const) {
++				const id = `mdsGraphic_${target}_${key}`
++				const feedbackStyle = target === 'preview' ? mdsPreview() : mdsProgram()
++				presets[id] = {
++					type: 'simple',
++					keywords: ['graphic', 'overlay', target, name],
++					name: `${target === 'preview' ? 'Preview' : 'Program'}: ${name}`,
++					style: mdsStyle({
++						text,
++						color: target === 'preview' ? MDS.previewRest : MDS.programRest,
++						...(small ? { size: 14 as const } : {}),
++					}),
++					steps: [
++						{
++							down: [{ actionId, options: { target, ...option, mode: 'toggle' } as never }],
++							up: [],
++						},
++					],
++					feedbacks: [
++						{
++							feedbackId: actionId,
++							options: { ...option, state: target } as never,
++							style: feedbackStyle,
++						},
++					],
++				}
++				;(target === 'preview' ? previewIds : programIds).push(id)
++			}
++		}
++		for (const g of state.graphics) addPair(`g_${validName(g.name)}`, g.name, 'mdsGraphic', { graphic: g.name }, g.name, false)
++		for (const f of state.graphicFolders) {
++			addPair(
++				`f_${validName(f.name)}`,
++				`${f.name}\n${f.count} ${mdsLabelText(state, 'graphicsCount')}`,
++				'mdsGraphicsFolder',
++				{ folder: f.name },
++				f.name,
++				true,
++			)
++		}
++		definitions.push(
++			{ id: 'mds-graphics-preview', name: 'Graphics to Preview', type: 'simple', presets: previewIds },
++			{ id: 'mds-graphics-program', name: 'Graphics to Program', type: 'simple', presets: programIds },
++		)
++	}
++
 +	const sections: CompanionPresetSection<OBSInstanceTypes>[] = [
 +		{
 +			id: 'multidestination',
@@ -1673,7 +1937,7 @@ index 0000000..bed8ed4
 +	return { presets, sections }
 +}
 diff --git a/src/presets/style.ts b/src/presets/style.ts
-index 96a1cd2..b1b691c 100644
+index 96a1cd2..eacf854 100644
 --- a/src/presets/style.ts
 +++ b/src/presets/style.ts
 @@ -28,6 +28,21 @@ export const Style = {
@@ -1683,7 +1947,7 @@ index 96a1cd2..b1b691c 100644
 +	// Multidestination Studio presets: the colors of the plugin's studio window.
 +	mdsBase: 0x1b1f29, // At rest
 +	mdsText: 0xffffff,
-+	mdsPreview: 0x17a866, // In Preview (with dark text)
++		mdsPreview: 0x17a866, // In Preview (with dark text)
 +	mdsPreviewRest: 0x5be0a0, // Text of a Preview button at rest
 +	mdsProgramRest: 0xff8a82, // Text of a Program button at rest
 +	mdsPreviewText: 0x04140c,

@@ -83,6 +83,8 @@ The connection turns **green** when Companion reaches OBS.
 | **Scene to Program** (one per scene) | Puts the scene on air on every unlocked destination it covers. The button shows the scene name only, in red | Red background on air |
 | **Transition** | Takes the studio Preview to Program with the current transition | — |
 | **Transition With** (one per OBS transition) | Takes the Preview to Program with that transition | — |
+| **Overlay Transition** | Puts on air exactly the graphics in Preview (adds and removes) and the cue media changes, with the current transition; the scenes do not change | — |
+| **Graphics to Preview / Program** (one per graphic and per folder) | Green (Preview) or red (on air) of a graphic, or of every graphic in a folder; press again to turn it off | Green background in Preview / red background on air |
 | **After a Transition** | Toggles “the previous Program returns to Preview” | Lit when on |
 | **Destinations Shown** | Toggles “all destinations” / “only the destinations of the selected scene” | Lit when on |
 | **Cue to Preview** (one per cue) | Puts the cue in Preview; **Transition** or a **Transition With** button then runs it (its first scene uses that transition) | Green in Preview, red while running |
