@@ -21,6 +21,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "cue-media.hpp"
 #include "icons.hpp"
 #include "text.hpp"
+#include "theme.hpp"
+
+#include <obs-frontend-api.h>
 
 #include <QHBoxLayout>
 #include <QLabel>
@@ -31,12 +34,34 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <cstring>
 
 namespace {
 
+/* Seulement les sources média (fichier vidéo / audio, liste VLC) : pas
+ * les images, pages web ni textes, même s'ils se pilotent. */
 bool IsMedia(obs_source_t *src)
 {
-	return src && (obs_source_get_output_flags(src) & OBS_SOURCE_CONTROLLABLE_MEDIA);
+	if (!src || !(obs_source_get_output_flags(src) & OBS_SOURCE_CONTROLLABLE_MEDIA))
+		return false;
+	const char *id = obs_source_get_unversioned_id(src);
+	return id && (strcmp(id, "ffmpeg_source") == 0 || strcmp(id, "vlc_source") == 0);
+}
+
+/* Scène (de la liste d'OBS) qui contient la source, pour la nommer. */
+QString SceneOf(obs_source_t *src)
+{
+	QString found;
+	struct obs_frontend_source_list scenes = {};
+	obs_frontend_get_scenes(&scenes);
+	const char *name = obs_source_get_name(src);
+	for (size_t i = 0; i < scenes.sources.num && found.isEmpty() && name; i++) {
+		obs_scene_t *scene = obs_scene_from_source(scenes.sources.array[i]);
+		if (scene && obs_scene_find_source_recursive(scene, name))
+			found = QString::fromUtf8(obs_source_get_name(scenes.sources.array[i]));
+	}
+	obs_frontend_source_list_free(&scenes);
+	return found;
 }
 
 bool Active(obs_source_t *src)
@@ -67,8 +92,19 @@ MediaRow::MediaRow(obs_source_t *src, const QString &tag_, QWidget *parent)
 	auto *layout = new QVBoxLayout(this);
 	layout->setContentsMargins(0, 2, 0, 4);
 	layout->setSpacing(2);
+	auto *top = new QHBoxLayout();
+	top->setSpacing(6);
 	nameLabel = new QLabel(this);
-	layout->addWidget(nameLabel);
+	nameLabel->setTextFormat(Qt::RichText);
+	top->addWidget(nameLabel, 1, Qt::AlignTop);
+	remainLabel = new QLabel(this);
+	remainLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+	QFont big = remainLabel->font();
+	big.setPixelSize(26);
+	big.setWeight(QFont::DemiBold);
+	remainLabel->setFont(big);
+	top->addWidget(remainLabel);
+	layout->addLayout(top);
 
 	auto *row = new QHBoxLayout();
 	row->setSpacing(2);
@@ -81,9 +117,17 @@ MediaRow::MediaRow(obs_source_t *src, const QString &tag_, QWidget *parent)
 	slider = new QSlider(Qt::Horizontal, this);
 	slider->setRange(0, 1000);
 	row->addWidget(slider, 1);
-	timeLabel = new QLabel(this);
-	row->addWidget(timeLabel);
 	layout->addLayout(row);
+	auto *bottom = new QHBoxLayout();
+	bottom->setContentsMargins(restartButton->sizeHint().width() * 3 + 6, 0, 0, 0);
+	timeLabel = new QLabel(this);
+	timeLabel->setProperty("mdsRole", "muted");
+	noteLabel = new QLabel(this);
+	noteLabel->setProperty("mdsRole", "muted");
+	bottom->addWidget(timeLabel);
+	bottom->addStretch(1);
+	bottom->addWidget(noteLabel);
+	layout->addLayout(bottom);
 
 	connect(restartButton, &QToolButton::clicked, this, [this]() {
 		if (OBSSource s = OBSGetStrongRef(source))
@@ -133,17 +177,39 @@ void MediaRow::Poll()
 	OBSSource s = OBSGetStrongRef(source);
 	if (!s)
 		return;
-	const QString name = QString::fromUtf8(obs_source_get_name(s));
-	const QString text = tag.isEmpty() ? name : QString("%1  ·  %2").arg(name, tag);
+	const QString name = QString::fromUtf8(obs_source_get_name(s)).toHtmlEscaped();
+	const QString text = tag.isEmpty() ? QString("<b>%1</b>").arg(name)
+					   : QString("<b>%1</b>&nbsp;&nbsp;<span style=\"color:%2\">· %3</span>")
+						     .arg(name, Theme::TextMuted.name(), tag.toHtmlEscaped());
 	if (nameLabel->text() != text)
 		nameLabel->setText(text);
 	const obs_media_state state = obs_source_media_get_state(s);
+	const bool paused = state == OBS_MEDIA_STATE_PAUSED;
 	Icons::Set(playButton, state == OBS_MEDIA_STATE_PLAYING ? Icons::Pause : Icons::Play);
 	const int64_t duration = obs_source_media_get_duration(s);
 	const int64_t time = obs_source_media_get_time(s);
 	timeLabel->setText(MediaControls::FormatTime(time) + " / " + MediaControls::FormatTime(duration));
 	if (!seeking && duration > 0)
 		slider->setValue(int(time * 1000 / duration));
+
+	/* Temps restant : ambre dans les 10 dernières secondes, rouge dans les
+	 * 5 dernières, gris en pause. */
+	const int64_t left = duration > 0 ? std::max<int64_t>(0, duration - time) : 0;
+	const QString remain = duration > 0 ? QString::fromUtf8("\u2212") + MediaControls::FormatTime(left) : QString();
+	if (remainLabel->text() != remain)
+		remainLabel->setText(remain);
+	const QColor color = paused                           ? Theme::TextMuted
+			     : (duration > 0 && left < 5000)  ? Theme::ProgramText
+			     : (duration > 0 && left < 10000) ? Theme::WarningText
+							      : Theme::Text;
+	const QString style = QString("color: %1;").arg(color.name());
+	if (remainLabel->styleSheet() != style)
+		remainLabel->setStyleSheet(style);
+	OBSDataAutoRelease settings = obs_source_get_settings(s);
+	const bool looping = settings && obs_data_get_bool(settings, "looping");
+	const QString note = paused ? Tr("MDS.MediaPausedNote") : looping ? Tr("MDS.MediaLoopNote") : QString();
+	if (noteLabel->text() != note)
+		noteLabel->setText(note);
 }
 
 MediaControls::MediaControls(QWidget *parent) : QWidget(parent)
@@ -258,10 +324,11 @@ void MediaControls::Poll()
 		rows.clear();
 		for (auto &s : found) {
 			const bool cue = !CueMedia::IdOf(s).empty();
-			const QString tag = s.Get() == sel.Get()     ? Tr("MDS.MediaSelectedTag")
-					    : cue                    ? Tr("MDS.MediaCueTag")
+			const QString tag = cue                      ? Tr("MDS.MediaCueTag")
 					    : Graphics::IsGraphic(s) ? Tr("MDS.MediaGraphicTag")
-								     : QString();
+					    : s.Get() == sel.Get()
+						    ? SceneOf(s).isEmpty() ? Tr("MDS.MediaSelectedTag") : SceneOf(s)
+						    : SceneOf(s);
 			auto *row = new MediaRow(s, tag, this);
 			rowsLayout->addWidget(row);
 			rows.push_back(row);

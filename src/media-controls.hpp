@@ -29,8 +29,9 @@ class QSlider;
 class QToolButton;
 class QVBoxLayout;
 
-/* Une ligne de lecteur : nom, redémarrer, lecture/pause, arrêt, position,
- * temps. */
+/* Une ligne de lecteur : nom (et sa scène, cue ou graphisme), temps
+ * restant en gros, redémarrer, lecture/pause, arrêt, position, temps écoulé
+ * / durée. */
 class MediaRow : public QWidget {
 	Q_OBJECT
 
@@ -45,6 +46,10 @@ private:
 	obs_source_t *raw = nullptr;
 	QLabel *nameLabel = nullptr;
 	QLabel *timeLabel = nullptr;
+	/* Temps restant, en gros (ambre sous 10 s, gris en pause). */
+	QLabel *remainLabel = nullptr;
+	/* « en pause », « en boucle ». */
+	QLabel *noteLabel = nullptr;
 	QSlider *slider = nullptr;
 	QToolButton *playButton = nullptr;
 	QToolButton *stopButton = nullptr;
