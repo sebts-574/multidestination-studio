@@ -312,6 +312,12 @@ void TileWidget::SetOverlayEdit(obs_source_t *scene)
 	drag = Drag::None;
 }
 
+void TileWidget::SetGraphicsPreview(obs_source_t *scene)
+{
+	std::lock_guard<std::mutex> lock(mutex);
+	graphicsPreview = scene ? OBSGetWeakRef(scene) : OBSWeakSource();
+}
+
 bool TileWidget::OverlayEditing() const
 {
 	std::lock_guard<std::mutex> lock(mutex);
@@ -623,12 +629,20 @@ void TileWidget::DrawCb(void *data, uint32_t cx, uint32_t cy)
 				obs_source_video_render(scene);
 				gs_set_linear_srgb(previous);
 			}
-			/* Réglage d'un média de cue : l'overlay par-dessus, et c'est
-			 * lui qu'on édite. */
+			/* Graphismes en Aperçu, puis, pendant un placement (média de
+			 * cue ou graphisme), sa scène d'édition : c'est elle qu'on
+			 * édite. */
 			OBSSource overlay;
+			OBSSource graphics;
 			{
 				std::lock_guard<std::mutex> lock(tile->mutex);
 				overlay = OBSGetStrongRef(tile->overlayEdit);
+				graphics = OBSGetStrongRef(tile->graphicsPreview);
+			}
+			if (graphics) {
+				const bool previous = gs_set_linear_srgb(true);
+				obs_source_video_render(graphics);
+				gs_set_linear_srgb(previous);
 			}
 			if (overlay) {
 				const bool previous = gs_set_linear_srgb(true);

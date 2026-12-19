@@ -16,6 +16,8 @@ You should have received a copy of the GNU General Public License along
 with this program. If not, see <https://www.gnu.org/licenses/>
 */
 
+#include "graphics-dock.hpp"
+#include "graphics.hpp"
 #include "studio-window.hpp"
 #include "audio-mixer.hpp"
 #include "destination.hpp"
@@ -354,10 +356,18 @@ void StudioWindow::BuildCentral()
 		connect(&Manager::Get(), &Manager::settingsChanged, title, update);
 	}
 
-	/* Réglage d'un média de cue : les Aperçus montrent l'overlay. */
-	connect(CueMedia::Signals(), &CueMedia::Notifier::editingChanged, this, [this]() {
+	/* Placement d'un média de cue ou d'un graphisme : les Aperçus
+	 * montrent sa scène d'édition. Graphismes en Aperçu : dessinés sur
+	 * les Aperçus. */
+	auto updateEdit = [this]() {
 		for (TileWidget *t : pvwGrid->Tiles())
-			t->SetOverlayEdit(CueMedia::EditScene(t->Dest()));
+			t->SetOverlayEdit(OverlayEditScene(t->Dest()));
+	};
+	connect(CueMedia::Signals(), &CueMedia::Notifier::editingChanged, this, updateEdit);
+	connect(Graphics::Signals(), &Graphics::Notifier::editingChanged, this, updateEdit);
+	connect(Graphics::Signals(), &Graphics::Notifier::layersChanged, this, [this]() {
+		for (TileWidget *t : pvwGrid->Tiles())
+			t->SetGraphicsPreview(Graphics::PreviewScene(t->Dest()));
 	});
 
 	/* Boutons entre Aperçu et Programme, comme le mode Studio d'OBS. */
@@ -723,6 +733,10 @@ void StudioWindow::BuildDocks()
 		return uuids;
 	};
 	cuesDock = Dock(Tr("MDS.Cues"), "mdsCuesDock", cuesPanel, this);
+
+	/* --- Graphismes (posés en direct au-dessus des scènes) --- */
+	graphicsPanel = new GraphicsPanel(this);
+	Dock(Tr("MDS.Graphics"), "mdsGraphicsDock", graphicsPanel, this);
 
 	/* --- Mixeur audio --- */
 	mixer = new AudioMixer(this, false);
@@ -1460,7 +1474,8 @@ void StudioWindow::UpdateGrids(bool force)
 		ConnectTile(t);
 	for (size_t i = 0; i < covered.size(); i++) {
 		pvwGrid->Tiles()[i]->SetLinkedScene(linked[i]);
-		pvwGrid->Tiles()[i]->SetOverlayEdit(CueMedia::EditScene(covered[i]));
+		pvwGrid->Tiles()[i]->SetOverlayEdit(OverlayEditScene(covered[i]));
+		pvwGrid->Tiles()[i]->SetGraphicsPreview(Graphics::PreviewScene(covered[i]));
 		pvwGrid->Tiles()[i]->SetFocused(focusDest != nullptr);
 		pgmGrid->Tiles()[i]->SetFocused(focusDest != nullptr);
 		pgmGrid->Tiles()[i]->SetEditable(modifyProgram);
@@ -2367,6 +2382,13 @@ void StudioWindow::ApplySourceOrderFromList()
 	AfterEdit();
 }
 
+OBSSource StudioWindow::OverlayEditScene(Destination *d)
+{
+	if (OBSSource scene = CueMedia::EditScene(d))
+		return scene;
+	return Graphics::EditScene(d);
+}
+
 OBSSource StudioWindow::SelectedScene() const
 {
 	QTreeWidgetItem *row = sceneList->currentItem();
@@ -3011,6 +3033,31 @@ void StudioWindow::FillAddSourceMenu(QMenu *menu)
 
 	/* Cadre vide où déposer des fichiers. */
 	connect(menu->addAction(Tr("MDS.AddFrame")), &QAction::triggered, this, &StudioWindow::AddFrame);
+
+	/* Graphisme : posé dans l'overlay (pas dans la scène), sur la scène en
+	 * cours et toutes les destinations ; piloté dans le dock Graphismes. */
+	{
+		QMenu *graphic = menu->addMenu(Tr("MDS.AddGraphic"));
+		Graphics::Targets own;
+		own.allScenes = false;
+		if (OBSSource common = SelectedScene())
+			own.scenes.push_back(obs_source_get_uuid(common));
+		else
+			own.allScenes = true;
+		GraphicsMenu::Fill(
+			graphic, this,
+			[own](const char *type) {
+				const std::string id = Graphics::AddType(type, std::string(), &own);
+				if (obs_source_t *src = Graphics::SourceOf(id)) {
+					if (TileWidget::openProperties)
+						TileWidget::openProperties(src);
+				}
+			},
+			[own](const std::string &path) {
+				const std::string id = Graphics::AddFile(path, std::string());
+				Graphics::SetTargets(id, &own);
+			});
+	}
 
 	/* Bibliothèques de la destination : ajoutées directement à la scène
 	 * (sans passer par la fenêtre des bibliothèques). */

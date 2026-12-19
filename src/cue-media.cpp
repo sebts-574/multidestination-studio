@@ -20,6 +20,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "audio-cover.hpp"
 #include "audio-routing.hpp"
 #include "destination.hpp"
+#include "graphics.hpp"
 #include "manager.hpp"
 
 #include <plugin-support.h>
@@ -906,6 +907,9 @@ void BeginEdit(const std::string &id)
 	if (editing == id)
 		return;
 	EndEdit();
+	/* Un seul placement à la fois (médias de cue ou graphismes). */
+	if (!id.empty())
+		Graphics::EndEdit();
 	Media *m = FindMedia(id);
 	if (!m || m->audioOnly)
 		return;

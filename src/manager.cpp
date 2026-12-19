@@ -105,7 +105,8 @@ void Manager::AdoptOrphanCanvases()
 				OBSDataAutoRelease priv = obs_source_get_private_settings(scene);
 				const char *link = obs_data_get_string(priv, Destination::LINK_KEY);
 				if ((link && *link) || obs_data_get_bool(priv, Destination::LIVE_KEY) ||
-				    obs_data_get_bool(priv, Destination::OVERLAY_KEY)) {
+				    (obs_data_get_bool(priv, Destination::OVERLAY_KEY) ||
+				     obs_data_get_bool(priv, Destination::GRAPHICS_KEY))) {
 					*static_cast<bool *>(param) = true;
 					return false;
 				}
@@ -367,6 +368,9 @@ void Manager::TakeScene(obs_source_t *mainScene, bool cut, obs_source_t *transit
 	OBSSourceAutoRelease current = obs_frontend_get_current_transition();
 	obs_source_t *templ = transition ? transition : current.Get();
 	const int duration = durationMs >= 0 ? durationMs : obs_frontend_get_transition_duration();
+	const bool fixed = templ && obs_transition_fixed(templ);
+	/* Graphismes : ils suivent la prise, en fondu avec elle. */
+	emit programTaking(OBSSource(mainScene), (cut || fixed) ? 0 : duration);
 
 	taking = true;
 	for (auto &d : destinations) {

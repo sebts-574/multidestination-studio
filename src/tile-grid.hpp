@@ -70,6 +70,8 @@ public:
 	/* Aperçu : scène d'édition de l'overlay des cues, dessinée par-dessus
 	 * la scène (nullptr : pas de réglage en cours). */
 	void SetOverlayEdit(obs_source_t *scene);
+	/* Graphismes en Aperçu, dessinés sur la scène (tuiles d'Aperçu). */
+	void SetGraphicsPreview(obs_source_t *scene);
 	bool OverlayEditing() const;
 
 	void SetEditable(bool value);
@@ -146,6 +148,7 @@ private:
 	mutable std::mutex mutex;
 	OBSWeakSource linkedScene;
 	OBSWeakSource overlayEdit;
+	OBSWeakSource graphicsPreview;
 	std::atomic<int64_t> selectedId{-1};
 	std::atomic<bool> editable{false};
 	std::atomic<bool> active{false};

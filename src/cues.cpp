@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License along
 with this program. If not, see <https://www.gnu.org/licenses/>
 */
 
+#include "graphics.hpp"
 #include "cues.hpp"
 #include "text.hpp"
 #include "manager.hpp"
@@ -740,6 +741,7 @@ void CueEngine::Save(obs_data_t *data) const
 	}
 	obs_data_set_array(data, "cues", list);
 	CueMedia::Save(data);
+	Graphics::Save(data);
 }
 
 void CueEngine::Load(obs_data_t *data)
@@ -748,6 +750,7 @@ void CueEngine::Load(obs_data_t *data)
 	cues.clear();
 	armedId.clear();
 	CueMedia::Load(data);
+	Graphics::Load(data);
 	OBSDataArrayAutoRelease list = obs_data_get_array(data, "cues");
 	for (size_t i = 0; i < obs_data_array_count(list); i++) {
 		OBSDataAutoRelease item = obs_data_array_item(list, i);
@@ -814,6 +817,7 @@ void CueEngine::Reset()
 {
 	Stop();
 	CueMedia::Reset();
+	Graphics::Reset();
 	cues.clear();
 	armedId.clear();
 	emit cuesChanged();

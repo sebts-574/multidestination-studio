@@ -189,6 +189,7 @@ void Destination::Detach()
 	if (old) {
 		obs_canvas_set_channel(old, 0, nullptr);
 		obs_canvas_set_channel(old, OVERLAY_CHANNEL, nullptr);
+		obs_canvas_set_channel(old, GRAPHICS_CHANNEL, nullptr);
 		obs_canvas_release(old);
 	}
 	transition = nullptr;
@@ -692,7 +693,7 @@ void Destination::PurgeRetiredCopies()
 /* Overlay des cues                                                     */
 /* ------------------------------------------------------------------ */
 
-OBSSource Destination::CreateOverlayScene(const std::string &sceneName)
+OBSSource Destination::CreateOverlayScene(const std::string &sceneName, const char *key)
 {
 	obs_scene_t *scene = nullptr;
 	if (isMain) {
@@ -713,14 +714,14 @@ OBSSource Destination::CreateOverlayScene(const std::string &sceneName)
 	OBSSource source = obs_scene_get_source(scene);
 	obs_scene_release(scene);
 	OBSDataAutoRelease priv = obs_source_get_private_settings(source);
-	obs_data_set_bool(priv, OVERLAY_KEY, true);
+	obs_data_set_bool(priv, key, true);
 	return source;
 }
 
-void Destination::SetOverlay(obs_source_t *scene)
+void Destination::SetOverlay(obs_source_t *scene, uint32_t channel)
 {
 	if (isMain) {
-		obs_set_output_source(OVERLAY_CHANNEL, scene);
+		obs_set_output_source(channel, scene);
 		return;
 	}
 	obs_canvas_t *c = nullptr;
@@ -730,24 +731,29 @@ void Destination::SetOverlay(obs_source_t *scene)
 	}
 	if (!c)
 		return;
-	obs_canvas_set_channel(c, OVERLAY_CHANNEL, scene);
+	obs_canvas_set_channel(c, channel, scene);
 	obs_canvas_release(c);
 }
 
-void Destination::RemoveOverlayScenes()
+void Destination::RemoveOverlayScenes(const char *key)
 {
 	if (isMain || !canvas)
 		return;
-	std::vector<OBSSource> stale;
+	struct Search {
+		const char *key;
+		std::vector<OBSSource> stale;
+	} search{key, {}};
 	obs_canvas_enum_scenes(
 		canvas,
 		[](void *param, obs_source_t *source) {
+			auto *s = static_cast<Search *>(param);
 			OBSDataAutoRelease priv = obs_source_get_private_settings(source);
-			if (obs_data_get_bool(priv, OVERLAY_KEY))
-				static_cast<std::vector<OBSSource> *>(param)->emplace_back(source);
+			if (obs_data_get_bool(priv, s->key))
+				s->stale.emplace_back(source);
 			return true;
 		},
-		&stale);
+		&search);
+	std::vector<OBSSource> &stale = search.stale;
 	for (auto &s : stale)
 		obs_source_remove(s);
 }

@@ -39,6 +39,18 @@ The Cues dock is reworked: besides changing scenes, a cue now plays media (click
 - **Ready to go**: every cue media is opened when the show loads, on its first frame.
 - Existing cues and shows keep working unchanged.
 
+## New: Graphics dock
+
+Put graphics (image, video, text, Syphon, browser…) on air over the scenes, live, without adding them scene by scene.
+
+- **One graphic, every screen**: a graphic shows on all its destinations (all by default) and on the scenes you choose (all by default). It sits above the scene and under the cue media.
+- **Green / red**: green prepares the graphic in Preview; it goes on air with the next transition, fading with it. Red puts it on air at once (and keeps it in Preview); turning red off takes it off both. A scene that is not chosen for a graphic makes it fade out with the transition.
+- **Folders**: a graphic takes the scenes and destinations of its folder, unless it has its own (right-click → Scenes and destinations…). Drop files on a folder to add them, ready to go.
+- **Animated graphics** (videos, with transparency) start from the beginning each time they appear; loop or not, per graphic.
+- **Placement**: full screen by default on each destination (text: original size, centered); select a graphic to place it in the Previews. Changes go to Program with the next transition, or with red.
+- **Sources dock**: **+ → Graphic** adds a graphic on the current scene and all destinations.
+- Double-click: properties. Right-click: menu (on air, Preview, properties, filters, scenes and destinations, loop, folder, rename, remove).
+
 ## Companion module
 New version `obs-studio-4.0.0-multidestination.6.tgz`:
 - **Stop All** (cue action mode and preset) stops the running cue and fades out every cue media.

@@ -57,7 +57,7 @@ target_sources(
     src/destination.cpp
     src/destination.hpp
     src/frame-source.cpp
-    src/library.cpp src/about-dialog.cpp src/dest-source.cpp src/audio-routing.cpp src/scene-ref-source.cpp src/audio-cover.cpp src/cue-media.cpp src/theme.cpp src/icons.cpp
+    src/library.cpp src/about-dialog.cpp src/dest-source.cpp src/audio-routing.cpp src/scene-ref-source.cpp src/audio-cover.cpp src/cue-media.cpp src/theme.cpp src/icons.cpp src/graphics.cpp src/graphics-dock.cpp
     src/frame-source.hpp
     src/destination-config.cpp
     src/destination-config.hpp

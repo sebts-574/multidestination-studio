@@ -174,6 +174,9 @@ signals:
 	 * rapide, barre T, scène changée dans OBS ou par Companion) : une cue
 	 * en cours s'arrête. */
 	void userTake();
+	/* Une scène part à l'antenne (avant la prise) ; durationMs : durée du
+	 * fondu (0 : coupure). */
+	void programTaking(OBSSource mainScene, int durationMs);
 
 private:
 	Manager();

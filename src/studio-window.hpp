@@ -31,6 +31,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 class AudioMixer;
 class CuesPanel;
+class GraphicsPanel;
 class QDockWidget;
 class MediaControls;
 class Destination;
@@ -117,6 +118,9 @@ private:
 	void EditScene(obs_source_t *scene);
 	void RemoveScene(obs_source_t *scene);
 	OBSSource SelectedScene() const;
+	/* Scène d'édition affichée dans l'Aperçu d'une destination (placement
+	 * d'un média de cue ou d'un graphisme), ou rien. */
+	static OBSSource OverlayEditScene(Destination *d);
 
 	/* Sources de la destination active */
 	OBSSceneItem CurrentItem() const;
@@ -231,6 +235,7 @@ private:
 	void CreateObsTransition(const QString &displayName);
 	/* Fonction Cues : dock affiché ou non. */
 	CuesPanel *cuesPanel = nullptr;
+	GraphicsPanel *graphicsPanel = nullptr;
 	QDockWidget *cuesDock = nullptr;
 	void ApplyCuesFeature();
 	void EditCuesSetting();

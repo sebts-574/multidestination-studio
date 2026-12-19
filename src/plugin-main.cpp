@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License along
 with this program. If not, see <https://www.gnu.org/licenses/>
 */
 
+#include "graphics.hpp"
 #include "theme.hpp"
 #include "blend-render.hpp"
 #include "cues.hpp"
@@ -213,6 +214,7 @@ static void FrontendEvent(enum obs_frontend_event event, void *)
 			SceneRefSource::Stop();
 			AudioCover::Stop();
 			CueMedia::Stop();
+			Graphics::Stop();
 			AudioRouting::Stop();
 		}
 		TileWidget::ReleaseShared();
@@ -326,6 +328,7 @@ void obs_module_post_load(void)
 	SceneRefSource::Start();
 	AudioCover::Start();
 	CueMedia::Start();
+	Graphics::Start();
 	/* Routage audio vers les sorties physiques. */
 	AudioRouting::Start();
 	QObject::connect(&Manager::Get(), &Manager::aboutToRemove, [](Destination *d) {

@@ -51,6 +51,9 @@ public:
 	/* Canal de sortie de l'overlay (au-dessus du canal 0 du programme ; les
 	 * canaux 1 à 6 sont les périphériques audio d'OBS). */
 	static constexpr uint32_t OVERLAY_CHANNEL = 30;
+	/* Scènes du dock Graphismes (sous l'overlay des cues), canal 29. */
+	static constexpr const char *GRAPHICS_KEY = "destinations_graphics";
+	static constexpr uint32_t GRAPHICS_CHANNEL = 29;
 
 	/* Destination par défaut = canvas principal d'OBS. */
 	static Destination *CreateMain();
@@ -149,11 +152,11 @@ public:
 	/* --- Overlay des cues --- */
 	/* Nouvelle scène vide de la taille de la destination (privée pour la
 	 * destination par défaut, dans le canvas sinon), marquée OVERLAY_KEY. */
-	OBSSource CreateOverlayScene(const std::string &name);
+	OBSSource CreateOverlayScene(const std::string &name, const char *key = OVERLAY_KEY);
 	/* Scène affichée par-dessus le programme (nullptr : aucune). */
-	void SetOverlay(obs_source_t *scene);
+	void SetOverlay(obs_source_t *scene, uint32_t channel = OVERLAY_CHANNEL);
 	/* Supprime les scènes d'overlay restées dans le canvas. */
-	void RemoveOverlayScenes();
+	void RemoveOverlayScenes(const char *key = OVERLAY_KEY);
 
 	/* --- Rendu (thread graphique) --- */
 	void RenderProgram();
