@@ -21,6 +21,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "cues.hpp"
 #include "library.hpp"
 #include "manager.hpp"
+#include "graphics.hpp"
 #include "text.hpp"
 #include "obs-websocket-api.h"
 
@@ -74,6 +75,12 @@ void Fail(obs_data_t *response, const char *error)
 void Ok(obs_data_t *response)
 {
 	obs_data_set_bool(response, "ok", true);
+}
+
+/* « value » donné : cet état ; sinon l'inverse de l'état actuel. */
+bool ReadToggleValue(obs_data_t *request, bool current)
+{
+	return obs_data_has_user_value(request, "value") ? obs_data_get_bool(request, "value") : !current;
 }
 
 obs_data_array_t *GroupsState();
@@ -137,6 +144,44 @@ void GetState(obs_data_t *, obs_data_t *response, void *)
 		obs_data_set_int(response, "cueMediaDuration", mediaDuration);
 		OBSDataArrayAutoRelease groups = GroupsState();
 		obs_data_set_array(response, "groups", groups);
+		/* Graphismes (si la fonction est activée) et leurs dossiers. */
+		obs_data_set_bool(response, "graphicsEnabled", m.GraphicsEnabled());
+		OBSDataArrayAutoRelease graphics = obs_data_array_create();
+		OBSDataArrayAutoRelease folders = obs_data_array_create();
+		if (m.GraphicsEnabled()) {
+			const std::vector<Graphics::Folder> list = Graphics::Folders();
+			auto folderName = [&list](const std::string &id) {
+				for (const auto &f : list)
+					if (f.id == id)
+						return f.name;
+				return std::string();
+			};
+			for (const Graphics::Info &g : Graphics::All()) {
+				OBSDataAutoRelease item = obs_data_create();
+				obs_data_set_string(item, "graphicName", g.name.c_str());
+				obs_data_set_string(item, "graphicId", g.id.c_str());
+				obs_data_set_string(item, "folderName", folderName(g.folder).c_str());
+				obs_data_set_bool(item, "preview", g.preview);
+				obs_data_set_bool(item, "program", g.program);
+				obs_data_array_push_back(graphics, item);
+			}
+			for (const auto &f : list) {
+				bool preview = false, program = false;
+				Graphics::FolderState(f.id, preview, program);
+				int count = 0;
+				for (const Graphics::Info &g : Graphics::All())
+					count += g.folder == f.id ? 1 : 0;
+				OBSDataAutoRelease item = obs_data_create();
+				obs_data_set_string(item, "folderName", f.name.c_str());
+				obs_data_set_string(item, "folderId", f.id.c_str());
+				obs_data_set_int(item, "count", count);
+				obs_data_set_bool(item, "preview", preview);
+				obs_data_set_bool(item, "program", program);
+				obs_data_array_push_back(folders, item);
+			}
+		}
+		obs_data_set_array(response, "graphics", graphics);
+		obs_data_set_array(response, "graphicFolders", folders);
 		Ok(response);
 	});
 }
@@ -184,6 +229,60 @@ void Transition(obs_data_t *request, obs_data_t *response, void *)
 		ReadTransition(request, transition, duration);
 		Manager::Get().Take(false, transition, duration);
 		Ok(response);
+	});
+}
+
+/* Transition overlay : graphismes et retouches des médias de cue, sans
+ * toucher aux scènes. */
+void TransitionOverlay(obs_data_t *, obs_data_t *response, void *)
+{
+	OnUi([response]() {
+		Manager::Get().TakeOverlays();
+		Ok(response);
+	});
+}
+
+/* « target » : "preview" (vert) ou "program" (rouge) ; « value » absent :
+ * bascule. Graphisme par « graphicId » ou « graphicName ». */
+void SetGraphic(obs_data_t *request, obs_data_t *response, void *)
+{
+	OnUi([request, response]() {
+		const std::string id = obs_data_get_string(request, "graphicId");
+		const std::string name = obs_data_get_string(request, "graphicName");
+		const bool program = strcmp(obs_data_get_string(request, "target"), "program") == 0;
+		for (const Graphics::Info &g : Graphics::All()) {
+			if ((!id.empty() && g.id == id) || (id.empty() && !name.empty() && g.name == name)) {
+				if (program)
+					Graphics::SetProgram(g.id, ReadToggleValue(request, g.program));
+				else
+					Graphics::SetPreview(g.id, ReadToggleValue(request, g.preview));
+				Ok(response);
+				return;
+			}
+		}
+		Fail(response, "graphic not found");
+	});
+}
+
+void SetGraphicsFolder(obs_data_t *request, obs_data_t *response, void *)
+{
+	OnUi([request, response]() {
+		const std::string id = obs_data_get_string(request, "folderId");
+		const std::string name = obs_data_get_string(request, "folderName");
+		const bool program = strcmp(obs_data_get_string(request, "target"), "program") == 0;
+		for (const Graphics::Folder &f : Graphics::Folders()) {
+			if ((!id.empty() && f.id == id) || (id.empty() && !name.empty() && f.name == name)) {
+				bool preview = false, onAir = false;
+				Graphics::FolderState(f.id, preview, onAir);
+				if (program)
+					Graphics::SetFolderProgram(f.id, ReadToggleValue(request, onAir));
+				else
+					Graphics::SetFolderPreview(f.id, ReadToggleValue(request, preview));
+				Ok(response);
+				return;
+			}
+		}
+		Fail(response, "folder not found");
 	});
 }
 
@@ -498,6 +597,9 @@ void RemoteControl::Register()
 		{"SetProgramScene", SetProgramScene},
 		{"Transition", Transition},
 		{"Cut", Cut},
+		{"TransitionOverlay", TransitionOverlay},
+		{"SetGraphic", SetGraphic},
+		{"SetGraphicsFolder", SetGraphicsFolder},
 		{"SetPreviewCue", SetPreviewCue},
 		{"GoCue", GoCue},
 		{"StopCue", StopCue},
@@ -522,6 +624,8 @@ void RemoteControl::Register()
 		QObject::connect(&m, signal, &m, []() { EmitStateChanged(); });
 	for (auto signal : {&CueEngine::cuesChanged, &CueEngine::stateChanged})
 		QObject::connect(&CueEngine::Get(), signal, &m, []() { EmitStateChanged(); });
+	for (auto signal : {&Graphics::Notifier::changed, &Graphics::Notifier::stateChanged})
+		QObject::connect(Graphics::Signals(), signal, &m, []() { EmitStateChanged(); });
 	/* Avancement d'une cue : au plus deux fois par seconde. */
 	QObject::connect(&CueEngine::Get(), &CueEngine::progressChanged, &m, []() {
 		static qint64 last = 0;
