@@ -61,6 +61,10 @@ struct Item {
 	 * (en pause) quand il n'est qu'en Aperçu. */
 	bool onAir = false;
 	bool inPreview = false;
+	/* Sortie à la fin du média (0 : coupure). */
+	int endFadeMs = 0;
+	/* Fin déjà traitée pour cette lecture. */
+	bool endHandled = false;
 	int generation = 0;
 	std::map<std::string, Placement> placements;
 };
@@ -272,6 +276,7 @@ void UpdateMedia(Item &i, bool onAir, bool inPreview, int fadeMs)
 	if (onAir) {
 		if (!wasOnAir) {
 			i.generation++;
+			i.endHandled = false;
 			obs_source_media_restart(i.source);
 		}
 		return;
@@ -641,9 +646,50 @@ Notifier *Signals()
 	return notifier;
 }
 
+/* Fin d'un média à l'antenne (sans boucle) : il quitte le Programme, en
+ * coupure à la fin, ou en fondu qui se termine avec lui. L'Aperçu ne
+ * change pas. */
+static QTimer *endTimer = nullptr;
+
+static void EndWatch()
+{
+	bool any = false;
+	for (auto &i : items) {
+		if (!i->media || !i->source || i->loop || !i->program || !i->onAir || i->endHandled)
+			continue;
+		const obs_media_state state = obs_source_media_get_state(i->source);
+		const int64_t duration = obs_source_media_get_duration(i->source);
+		const int64_t time = obs_source_media_get_time(i->source);
+		const bool ended = state == OBS_MEDIA_STATE_ENDED;
+		const bool fadeNow = i->endFadeMs > 0 && state == OBS_MEDIA_STATE_PLAYING && duration > 0 &&
+				     duration - time <= i->endFadeMs;
+		if (!ended && !fadeNow)
+			continue;
+		i->endHandled = true;
+		i->program = false;
+		any = true;
+		const int ms = ended ? 0 : int(std::max<int64_t>(0, duration - time));
+		for (auto &l : layers)
+			SetItemVisible(Find(l.program, l.programItems, i->id), false, ms);
+		obs_log(LOG_INFO, "graphisme « %s » : fin du média, retiré du Programme (%s)",
+			obs_source_get_name(i->source), ms > 0 ? "fondu" : "coupure");
+	}
+	if (any) {
+		UpdateShown(0);
+		if (notifier)
+			emit notifier->stateChanged();
+	}
+}
+
 void Start()
 {
 	Signals();
+	if (!endTimer) {
+		endTimer = new QTimer();
+		endTimer->setInterval(50);
+		QObject::connect(endTimer, &QTimer::timeout, []() { EndWatch(); });
+		endTimer->start();
+	}
 	if (!editTimer) {
 		editTimer = new QTimer();
 		editTimer->setInterval(150);
@@ -695,6 +741,8 @@ void Stop()
 	ClearLayers();
 	delete editTimer;
 	editTimer = nullptr;
+	delete endTimer;
+	endTimer = nullptr;
 }
 
 void Reset()
@@ -733,6 +781,7 @@ void Save(obs_data_t *data)
 		obs_data_set_string(d, "id", i->id.c_str());
 		obs_data_set_string(d, "folder", i->folder.c_str());
 		obs_data_set_bool(d, "own_targets", i->ownTargets);
+		obs_data_set_int(d, "end_fade_ms", i->endFadeMs);
 		SaveTargets(d, i->targets);
 		OBSDataAutoRelease src = obs_save_source(i->source);
 		obs_data_set_obj(d, "source", src);
@@ -803,6 +852,7 @@ void Load(obs_data_t *data)
 			i->id = NewId();
 		i->folder = obs_data_get_string(d, "folder");
 		i->ownTargets = obs_data_get_bool(d, "own_targets");
+		i->endFadeMs = std::max(0, int(obs_data_get_int(d, "end_fade_ms")));
 		i->targets = LoadTargets(d);
 		i->source = source.Get();
 		OBSDataArrayAutoRelease places = obs_data_get_array(d, "placements");
@@ -865,6 +915,7 @@ bool Get(const std::string &id, Info &info)
 	info.loop = i->loop;
 	info.preview = i->preview;
 	info.program = i->program;
+	info.endFadeMs = i->endFadeMs;
 	return true;
 }
 
@@ -1050,6 +1101,16 @@ void SetLoop(const std::string &id, bool loop)
 	OBSDataAutoRelease update = obs_data_create();
 	obs_data_set_bool(update, "looping", loop);
 	obs_source_update(i->source, update);
+	if (notifier)
+		emit notifier->changed();
+}
+
+void SetEndFade(const std::string &id, int ms)
+{
+	Item *i = FindItem(id);
+	if (!i)
+		return;
+	i->endFadeMs = std::max(0, ms);
 	if (notifier)
 		emit notifier->changed();
 }

@@ -31,6 +31,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #include <obs-frontend-api.h>
 
+#include <QActionGroup>
 #include <QCheckBox>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -554,6 +555,40 @@ void GraphicsPanel::FillItemMenu(QMenu &menu, const std::string &id)
 		loop->setCheckable(true);
 		loop->setChecked(info.loop);
 		connect(loop, &QAction::toggled, this, [id](bool on) { Graphics::SetLoop(id, on); });
+		/* Fin du média (sans boucle) : il quitte le Programme en coupure (par
+		 * défaut) ou en fondu. */
+		QMenu *end = menu.addMenu(Tr("MDS.GraphicsEndMenu"));
+		end->setEnabled(!info.loop);
+		if (info.loop)
+			end->setToolTip(Tr("MDS.GraphicsEndLoopTip"));
+		auto *group = new QActionGroup(end);
+		QAction *cut = end->addAction(Tr("MDS.GraphicsEndCut"));
+		cut->setCheckable(true);
+		cut->setChecked(info.endFadeMs <= 0);
+		group->addAction(cut);
+		connect(cut, &QAction::triggered, this, [id]() { Graphics::SetEndFade(id, 0); });
+		for (int ms : {500, 1000, 2000}) {
+			QAction *fade = end->addAction(Tr("MDS.GraphicsEndFade").arg(ms));
+			fade->setCheckable(true);
+			fade->setChecked(info.endFadeMs == ms);
+			group->addAction(fade);
+			connect(fade, &QAction::triggered, this, [id, ms]() { Graphics::SetEndFade(id, ms); });
+		}
+		const bool custom = info.endFadeMs > 0 && info.endFadeMs != 500 && info.endFadeMs != 1000 &&
+				    info.endFadeMs != 2000;
+		QAction *other = end->addAction(custom ? Tr("MDS.GraphicsEndFade").arg(info.endFadeMs)
+						       : Tr("MDS.GraphicsEndFadeOther"));
+		other->setCheckable(true);
+		other->setChecked(custom);
+		group->addAction(other);
+		connect(other, &QAction::triggered, this, [this, id, info]() {
+			bool ok = false;
+			const int ms =
+				QInputDialog::getInt(this, Tr("MDS.GraphicsEndMenu"), Tr("MDS.GraphicsEndFadeAsk"),
+						     info.endFadeMs > 0 ? info.endFadeMs : 1000, 50, 20000, 50, &ok);
+			if (ok)
+				Graphics::SetEndFade(id, ms);
+		});
 	}
 	QMenu *move = menu.addMenu(Tr("MDS.GraphicsMoveTo"));
 	connect(move->addAction(Tr("MDS.GraphicsNoFolder")), &QAction::triggered, this,

@@ -86,6 +86,10 @@ struct Info {
 	bool loop = false;
 	bool preview = false;
 	bool program = false;
+	/* Fin d'un média (sans boucle) à l'antenne : il quitte le Programme,
+	 * en coupure (endFadeMs = 0, par défaut) ou en fondu de endFadeMs qui
+	 * se termine avec le média. */
+	int endFadeMs = 0;
 };
 
 void Start();
@@ -117,6 +121,8 @@ void SetFolder(const std::string &id, const std::string &folder);
 /* own = nullptr : reprend les cibles du dossier. */
 void SetTargets(const std::string &id, const Targets *own);
 void SetLoop(const std::string &id, bool loop);
+/* Sortie à la fin du média : 0 = coupure, sinon fondu (ms). */
+void SetEndFade(const std::string &id, int ms);
 /* Ordre (le haut de la liste est dessus). */
 void Move(const std::string &id, int delta);
 /* Déplacé juste avant (ou après) un autre graphisme. */
