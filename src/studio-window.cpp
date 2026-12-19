@@ -4181,6 +4181,17 @@ void StudioWindow::RefreshQuickTransitions()
 		});
 		button->setMenu(menu);
 		button->setProperty("quickIndex", index);
+		/* Retour d'appui comme Transition : plus clair et 1 px plus bas
+		 * tant qu'il est enfoncé, puis une teinte intermédiaire 150 ms. */
+		connect(button, &QPushButton::released, button, [button]() {
+			auto repolish = [button](bool on) {
+				button->setProperty("mdsFlash", on);
+				button->style()->unpolish(button);
+				button->style()->polish(button);
+			};
+			repolish(true);
+			QTimer::singleShot(150, button, [repolish]() { repolish(false); });
+		});
 		connect(button, &QPushButton::clicked, this, [index]() {
 			const auto &l = Manager::Get().QuickTransitions();
 			if (size_t(index) >= l.size())
