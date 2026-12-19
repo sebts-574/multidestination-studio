@@ -19,6 +19,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "show.hpp"
 #include "destination-config.hpp"
 #include "show-folder.hpp"
+#include "show-package.hpp"
 #include "manager.hpp"
 #include "text.hpp"
 #include "theme.hpp"
@@ -182,12 +183,31 @@ std::string Fingerprint()
 /* --- Copies de secours (Autosave) ---
  * Toutes les N minutes, s'il y a eu des changements depuis la dernière
  * copie (ou depuis le chargement / l'enregistrement), une copie datée du
- * show est écrite dans <dossier du show>/Autosave, au format de show.json.
- * Le show enregistré n'est jamais touché ; on garde les 20 dernières. */
-constexpr int AutosaveKeep = 20;
+ * show (.mdsshow) est écrite dans <dossier du show>/Autosave. Elle ne
+ * contient pas les médias : ils restent dans le dossier Media du show, où
+ * elle va les chercher. Quand la liste des médias change, un .mdsshow
+ * complet (médias compris) est écrit en plus, en arrière-plan. Le show
+ * enregistré n'est jamais touché. On garde les 10 dernières copies et
+ * les 2 dernières complètes. */
+constexpr int AutosaveKeep = 10;
+constexpr int AutosaveKeepFull = 2;
 QPointer<QTimer> autosaveTimer;
 std::string autosaveFingerprint;
+std::string autosaveMediaKey;
+bool autosaveFullBusy = false;
 int autosaveInterval = -1;
+
+void PruneAutosaves(const QString &dir)
+{
+	const QFileInfoList all = QDir(dir).entryInfoList({QStringLiteral("*.mdsshow")}, QDir::Files, QDir::Name);
+	QFileInfoList light, full;
+	for (const QFileInfo &f : all)
+		(f.completeBaseName().endsWith(QStringLiteral(" full")) ? full : light) << f;
+	for (int i = 0; i < light.size() - AutosaveKeep; i++)
+		QFile::remove(light[i].absoluteFilePath());
+	for (int i = 0; i < full.size() - AutosaveKeepFull; i++)
+		QFile::remove(full[i].absoluteFilePath());
+}
 
 void Autosave()
 {
@@ -204,15 +224,32 @@ void Autosave()
 		return;
 	const QString dir = ShowFolder::CurrentDir() + "/Autosave";
 	QDir().mkpath(dir);
-	const QString file =
-		dir + "/" + QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH-mm-ss")) + ".json";
-	ShowFolder::WriteSnapshotTo(showPath, file);
+	const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH-mm-ss"));
+	const QString file = dir + "/" + stamp + ".mdsshow";
+	std::string mediaKey;
+	if (!ShowPackage::WriteAutosave(showPath.toUtf8().constData(), showName.toUtf8().constData(),
+					file.toUtf8().constData(), false, &mediaKey)) {
+		obs_log(LOG_WARNING, "show: autosave failed (%s)", file.toUtf8().constData());
+		return;
+	}
 	autosaveFingerprint = fingerprint;
 	obs_log(LOG_INFO, "show: autosave %s", file.toUtf8().constData());
 
-	const QFileInfoList copies = QDir(dir).entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Name);
-	for (int i = 0; i < copies.size() - AutosaveKeep; i++)
-		QFile::remove(copies[i].absoluteFilePath());
+	/* Médias changés : copie complète en plus, en arrière-plan. */
+	if (mediaKey != autosaveMediaKey && !autosaveFullBusy) {
+		const QString fullFile = dir + "/" + stamp + " full.mdsshow";
+		autosaveFullBusy = true;
+		autosaveMediaKey = mediaKey;
+		ShowPackage::WriteAutosave(showPath.toUtf8().constData(), showName.toUtf8().constData(),
+					   fullFile.toUtf8().constData(), true, nullptr, [](bool ok) {
+						   autosaveFullBusy = false;
+						   if (!ok)
+							   autosaveMediaKey.clear();
+						   obs_log(ok ? LOG_INFO : LOG_WARNING, "show: full autosave %s",
+							   ok ? "written" : "failed");
+					   });
+	}
+	PruneAutosaves(dir);
 }
 
 /* Démarre, arrête ou change l'intervalle selon les réglages. */

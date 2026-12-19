@@ -49,6 +49,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <map>
 #include <set>
 #include <vector>
+#include <thread>
 
 namespace ShowPackage {
 
@@ -255,6 +256,44 @@ bool ExtractMedia(QFile &in, const QJsonArray &media, const QString &mediaDir, s
 }
 
 } // namespace
+
+bool WriteAutosave(const char *collectionFile, const char *showName, const char *path, bool withMedia,
+		   std::string *mediaKey, void (*done)(bool ok))
+{
+	QFile f(QString::fromUtf8(collectionFile));
+	const QJsonDocument doc = f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()) : QJsonDocument();
+	if (!doc.isObject())
+		return false;
+	const QJsonObject collection = doc.object();
+	QStringList files;
+	CollectFiles(collection, files);
+	if (mediaKey) {
+		QStringList key;
+		for (const QString &file : files)
+			key << file + "|" + QString::number(QFileInfo(file).size());
+		key.sort();
+		*mediaKey = key.join('\n').toStdString();
+	}
+	QJsonObject header;
+	header["format"] = "mds-show";
+	header["version"] = 1;
+	header["name"] = QString::fromUtf8(showName);
+	header["collection"] = collection;
+	const QString out = QString::fromUtf8(path);
+	if (!withMedia) {
+		qint64 total = 0;
+		return WritePackage(out, MAGIC, header, QStringList(), total);
+	}
+	/* Complet : copie des médias hors du fil de l'interface. */
+	std::thread([out, header, files, done]() {
+		qint64 total = 0;
+		const bool ok = WritePackage(out, MAGIC, header, files, total);
+		/* OBS a pu se fermer pendant la copie. */
+		if (QCoreApplication *app = QCoreApplication::instance(); done && app)
+			QMetaObject::invokeMethod(app, [done, ok]() { done(ok); }, Qt::QueuedConnection);
+	}).detach();
+	return true;
+}
 
 void ExportFile(QWidget *parent)
 {

@@ -20,6 +20,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 
 #include <obs.h>
 
+#include <string>
+
 class QWidget;
 
 /* Export et import d'un show complet : la collection de scènes (avec ses
@@ -43,6 +45,15 @@ void ImportInto(QWidget *parent);
  * déjà présente est reliée au lieu d'être dupliquée. */
 void ExportScene(QWidget *parent, obs_source_t *mainScene);
 void ImportScene(QWidget *parent);
+/* Copie de secours (.mdsshow) du show dont la collection est dans
+ * collectionFile. Sans médias : le paquet garde les chemins des médias
+ * (dossier Media du show) et s'importe sur cet ordinateur. Avec médias :
+ * paquet complet, écrit dans un autre fil (done est appelé ensuite sur le
+ * fil de l'interface). mediaKey reçoit la liste des médias (taille
+ * comprise), pour savoir quand elle change. */
+bool WriteAutosave(const char *collectionFile, const char *showName, const char *path, bool withMedia,
+		   std::string *mediaKey = nullptr, void (*done)(bool ok) = nullptr);
+
 /* Ouvre le dossier du show dans le gestionnaire de fichiers. */
 void OpenFolder();
 

@@ -28,7 +28,7 @@ The Cues dock is reworked: besides changing scenes, a cue now plays media (click
 - **Start "At end of"**: any element of a cue (scene change, media, stop / fade) can start when a chosen media ends: a media of the cue, or the media of a scene of the cue. It replaces "Then: at media end"; cues of older shows are converted when the show opens.
 - **Media length** shown on each media element (list and settings), to set waits.
 - **Fades**: fade in and fade out per media (picture and sound), 0.5 s by default.
-- **Placing a playing media**: changes made in Preview go on air at the next GO of the cue, or right away with **Apply to Program**.
+- **Placing a playing media**: changes made in Preview go on air with the **Transition** button (cross-fade, same length as the transition), or at the next GO of the cue.
 - **Media lifetime**: a media plays to its end (or loops) even when the next cue starts. It stops with a **Stop / fade** element or with **Stop all**. GO on a cue whose media is already playing restarts it from the beginning.
 - **Stop** (next to GO, right-click, Companion): stops the running cue (or the last one started) and fades out its media. The scene on air stays: no more fade to black.
 - **Pause / Play** (one button next to GO, right-click, Companion): pauses the running cue (or the last one started): its media and its waits. Play, or GO, resumes where it was.
@@ -44,12 +44,12 @@ The Cues dock is reworked: besides changing scenes, a cue now plays media (click
 Put graphics (image, video, text, Syphon, browser…) on air over the scenes, live, without adding them scene by scene. Optional, off by default: **Settings → Cues and graphics…** (one switch for the Cues dock, one for the Graphics dock; what a disabled dock holds stays saved with the show).
 
 - **One graphic, every screen**: a graphic shows on all its destinations (all by default) and on the scenes you choose (all by default). It sits above the scene and under the cue media.
-- **Green / red**: green prepares the graphic in Preview; it goes on air with the next transition, fading with it. Red puts it on air at once (and keeps it in Preview); turning red off takes it off both. A scene that is not chosen for a graphic makes it fade out with the transition.
+- **Green / red**: green prepares the graphic in Preview; the **Transition** button adds it to what is on air, fading with it, and keeps what was already on air (the graphic stays green). Red puts it on air at once (and keeps it in Preview); turning red off takes it off both. A scene that is not chosen for a graphic makes it fade out with the transition.
+- **Folders** have green and red too: everything in the folder at once.
 - **Folders**: a graphic takes the scenes and destinations of its folder, unless it has its own (right-click → Scenes and destinations…). Drop files on a folder to add them, ready to go.
-- **Animated graphics** (videos, with transparency) start from the beginning each time they appear; loop or not, per graphic.
-- **Placement**: full screen by default on each destination (text: original size, centered); select a graphic to place it in the Previews. Changes go to Program with the next transition, or with red.
-- **Sources dock**: **+ → Graphic** adds a graphic on the current scene and all destinations.
-- Double-click: properties. Right-click: menu (on air, Preview, properties, filters, scenes and destinations, loop, folder, rename, remove).
+- **Videos** (with transparency): in Preview only, they show their first frame, paused (play them from Media controls); they start from the beginning when they go on air. Loop or not, per graphic. They show in Media controls.
+- **Like sources in the Previews**: click a graphic to select it (handles, snapping guides), right-click for its menu (on air, Preview, properties, filters, transform, audio output, scenes and destinations, loop, folder, rename, remove). Click next to it to go back to the scene. Full screen by default on each destination (text: original size, centered). Changes go to Program with the next transition, or with red.
+- Graphics are managed in their own dock only: they never appear in the Sources dock.
 
 ## New: studio clock
 
@@ -58,7 +58,7 @@ Put graphics (image, video, text, Syphon, browser…) on air over the scenes, li
 
 ## New: autosave
 
-- Every 5 minutes, if something has changed, a dated backup copy of the show is written to `Documents/Multidestination Studio/<show>/Autosave`, in the same format as `show.json`. The saved show is never touched. The last 20 copies are kept.
+- Every 5 minutes, if something has changed, a dated backup copy of the show (`.mdsshow`) is written to `Documents/Multidestination Studio/<show>/Autosave`. It does not contain the media: it uses the files in the show's `Media` folder. When the list of media changes, a complete `.mdsshow` (media included) is also written, in the background. The saved show is never touched. The last 10 copies and the last 2 complete copies are kept.
 - **Settings → Autosave…**: turn it off or change the interval (1–60 min). On by default.
 
 ## Companion module
