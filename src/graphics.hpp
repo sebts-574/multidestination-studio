@@ -138,5 +138,17 @@ std::string Editing();
 OBSSource EditScene(Destination *d);
 /* Scène des graphismes en Aperçu d'une destination (dessinée sur l'Aperçu). */
 OBSSource PreviewScene(Destination *d);
+/* Graphisme d'un élément de la scène d'Aperçu d'une destination (vide :
+ * aucun). */
+std::string IdOfPreviewItem(Destination *d, int64_t itemId);
+/* Médias des graphismes visibles (Aperçu ou Programme), pour le contrôle
+ * des médias. */
+std::vector<OBSSource> ShownMedia();
+bool IsGraphic(obs_source_t *source);
+/* Dossier : vert / rouge de tous ses graphismes. */
+void SetFolderPreview(const std::string &folder, bool on);
+void SetFolderProgram(const std::string &folder, bool on);
+/* Allumé si tous ses graphismes le sont (dossier vide : éteint). */
+void FolderState(const std::string &folder, bool &preview, bool &program);
 
 } // namespace Graphics

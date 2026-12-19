@@ -81,6 +81,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <QCursor>
 #include <QStyle>
 #include <QTimer>
+#include <QTreeWidgetItemIterator>
 #include <QMouseEvent>
 #include <QSlider>
 #include <QStyleOptionSlider>
@@ -365,6 +366,40 @@ void StudioWindow::BuildCentral()
 	auto updateEdit = [this]() {
 		for (TileWidget *t : pvwGrid->Tiles())
 			t->SetOverlayEdit(OverlayEditScene(t->Dest()));
+		RefreshSources();
+	};
+	/* Les graphismes se cliquent dans l'Aperçu comme des sources : un clic
+	 * sur un graphisme le sélectionne (poignées, repères, menu) ; un clic à
+	 * côté revient à la scène. */
+	TileWidget::beforePress = [this](TileWidget *t, float x, float y, float tol) {
+		if (!t || t->IsProgram())
+			return;
+		Destination *d = t->Dest();
+		/* Sur ce qu'on place déjà (ou sur ses poignées) : on continue. */
+		if (OBSSource edit = OverlayEditScene(d)) {
+			obs_scene_t *es = obs_scene_from_source(edit);
+			bool keep = SceneEditor::HitTest(es, x, y) >= 0;
+			if (!keep && t->SelectedItem() >= 0) {
+				SceneEditor::Box box;
+				obs_sceneitem_t *item = SceneEditor::FindItem(es, t->SelectedItem());
+				keep = item && SceneEditor::GetWorldBox(es, item, box) &&
+				       SceneEditor::HandleAt(box, x, y, tol) != SceneEditor::EDGE_NONE;
+			}
+			if (keep)
+				return;
+		}
+		std::string hit;
+		if (OBSSource preview = Graphics::PreviewScene(d)) {
+			const int64_t item = SceneEditor::HitTest(obs_scene_from_source(preview), x, y);
+			if (item >= 0)
+				hit = Graphics::IdOfPreviewItem(d, item);
+		}
+		if (!hit.empty()) {
+			if (Graphics::Editing() != hit)
+				Graphics::BeginEdit(hit);
+			return;
+		}
+		EndOverlayEdit();
 	};
 	connect(CueMedia::Signals(), &CueMedia::Notifier::editingChanged, this, updateEdit);
 	connect(Graphics::Signals(), &Graphics::Notifier::editingChanged, this, updateEdit);
@@ -648,6 +683,23 @@ void StudioWindow::BuildDocks()
 	connect(sourceList, &QTreeWidget::itemSelectionChanged, this, [this]() {
 		if (refreshingSources)
 			return;
+		/* Une source choisie dans la liste : fin du placement d'un
+		 * graphisme. */
+		if (TileWidget *t = ActiveTile(); t && t->OverlayEditing()) {
+			/* La liste est refaite : sélection reprise par identifiant. */
+			QSet<qlonglong> keep;
+			for (QTreeWidgetItem *row : sourceList->selectedItems())
+				keep.insert(row->data(0, Qt::UserRole).toLongLong());
+			EndOverlayEdit();
+			const QSignalBlocker blocker(sourceList);
+			QTreeWidgetItemIterator it(sourceList);
+			for (; *it; ++it) {
+				if (keep.contains((*it)->data(0, Qt::UserRole).toLongLong())) {
+					(*it)->setSelected(true);
+					sourceList->setCurrentItem(*it, 0, QItemSelectionModel::NoUpdate);
+				}
+			}
+		}
 		TileWidget *tile = ActiveTile();
 		QTreeWidgetItem *row = sourceList->currentItem();
 		/* Ctrl + clic qui retire la ligne courante : la première ligne
@@ -980,6 +1032,7 @@ void StudioWindow::BuildMenus()
 				       &StudioWindow::EditRemove));
 	edit->addSeparator();
 	QMenu *transform = edit->addMenu(Tr("MDS.Transform"));
+	transformMenu = transform;
 	transform->addAction(MakeEditAction(Tr("MDS.CopyTransform"), {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C)},
 					    &StudioWindow::EditCopyTransform));
 	transform->addAction(MakeEditAction(Tr("MDS.PasteTransform"), {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_V)},
@@ -1595,6 +1648,8 @@ void StudioWindow::ConnectTile(TileWidget *tile)
 	connect(tile, &TileWidget::contextMenuRequested, this, [this](TileWidget *t, const QPoint &pos) {
 		if (!t->OverlayEditing())
 			ShowItemMenu(pos);
+		else
+			ShowOverlayMenu(pos);
 	});
 }
 
@@ -2639,7 +2694,11 @@ void StudioWindow::RefreshSources()
 	sourceList->clear();
 
 	TileWidget *tile = ActiveTile();
-	obs_scene_t *s = ActiveScene();
+	/* Pendant le placement d'un graphisme ou d'un média de cue : la liste
+	 * montre toujours la vraie scène. */
+	const bool overlay = tile && tile->OverlayEditing();
+	OBSSource listed = overlay ? tile->LinkedScene() : OBSSource();
+	obs_scene_t *s = overlay ? (listed ? obs_scene_from_source(listed) : nullptr) : ActiveScene();
 
 	if (auto *dock = qobject_cast<QDockWidget *>(sourceList->parentWidget()->parentWidget())) {
 		QString title = Tr("MDS.Sources");
@@ -2653,7 +2712,7 @@ void StudioWindow::RefreshSources()
 	addSourceButton->setEnabled(s != nullptr);
 
 	if (s && tile) {
-		const int64_t selected = tile->SelectedItem();
+		const int64_t selected = overlay ? -1 : tile->SelectedItem();
 		QTreeWidgetItem *currentRow = nullptr;
 		/* Haut de la pile en premier, comme OBS. */
 		std::vector<obs_sceneitem_t *> items;
@@ -3080,6 +3139,7 @@ void StudioWindow::ShowAddSourceMenu()
 void StudioWindow::FillAddSourceMenu(QMenu *menu)
 {
 	menu->clear();
+	EndOverlayEdit();
 	OBSSource sceneSource = ActiveScene() ? OBSSource(obs_scene_get_source(ActiveScene())) : OBSSource();
 	if (!sceneSource) {
 		menu->addAction(Tr("MDS.SelectSceneFirst"))->setEnabled(false);
@@ -3088,32 +3148,6 @@ void StudioWindow::FillAddSourceMenu(QMenu *menu)
 
 	/* Cadre vide où déposer des fichiers. */
 	connect(menu->addAction(Tr("MDS.AddFrame")), &QAction::triggered, this, &StudioWindow::AddFrame);
-
-	/* Graphisme : posé dans l'overlay (pas dans la scène), sur la scène en
-	 * cours et toutes les destinations ; piloté dans le dock Graphismes
-	 * (si la fonction est activée). */
-	if (Manager::Get().GraphicsEnabled()) {
-		QMenu *graphic = menu->addMenu(Tr("MDS.AddGraphic"));
-		Graphics::Targets own;
-		own.allScenes = false;
-		if (OBSSource common = SelectedScene())
-			own.scenes.push_back(obs_source_get_uuid(common));
-		else
-			own.allScenes = true;
-		GraphicsMenu::Fill(
-			graphic, this,
-			[own](const char *type) {
-				const std::string id = Graphics::AddType(type, std::string(), &own);
-				if (obs_source_t *src = Graphics::SourceOf(id)) {
-					if (TileWidget::openProperties)
-						TileWidget::openProperties(src);
-				}
-			},
-			[own](const std::string &path) {
-				const std::string id = Graphics::AddFile(path, std::string());
-				Graphics::SetTargets(id, &own);
-			});
-	}
 
 	/* Bibliothèques de la destination : ajoutées directement à la scène
 	 * (sans passer par la fenêtre des bibliothèques). */
@@ -3226,6 +3260,46 @@ void StudioWindow::FillAddSourceMenu(QMenu *menu)
 	}
 	if (added == 0)
 		scenes->addAction(Tr("MDS.None"))->setEnabled(false);
+}
+
+void StudioWindow::EndOverlayEdit()
+{
+	if (!Graphics::Editing().empty())
+		Graphics::EndEdit();
+	if (TileWidget *t = ActiveTile(); t && t->OverlayEditing())
+		CueMedia::EndEdit();
+}
+
+/* Clic droit sur un graphisme (ou un média de cue) dans l'Aperçu : son
+ * menu, comme pour une source. */
+void StudioWindow::ShowOverlayMenu(const QPoint &globalPos)
+{
+	QMenu menu(this);
+	const std::string graphic = Graphics::Editing();
+	if (!graphic.empty() && graphicsPanel) {
+		graphicsPanel->FillItemMenu(menu, graphic);
+		menu.addSeparator();
+		if (transformMenu)
+			menu.addMenu(transformMenu);
+	} else {
+		if (transformMenu)
+			menu.addMenu(transformMenu);
+		connect(menu.addAction(Tr("MDS.Properties")), &QAction::triggered, this, &StudioWindow::EditProperties);
+		connect(menu.addAction(Tr("MDS.Filters")), &QAction::triggered, this, &StudioWindow::EditFilters);
+		if (OBSSceneItem item = CurrentItem()) {
+			obs_source_t *src = obs_sceneitem_get_source(item);
+			if (obs_source_get_output_flags(src) & OBS_SOURCE_AUDIO) {
+				OBSWeakSource weak = OBSGetWeakRef(src);
+				connect(menu.addAction(Tr("MDS.AudioOutMenu")), &QAction::triggered, this,
+					[this, weak]() {
+						OBSSource so = OBSGetStrongRef(weak);
+						if (so)
+							AudioRouting::EditSource(this, so);
+					});
+			}
+		}
+	}
+	menu.exec(globalPos);
 }
 
 void StudioWindow::ShowItemMenu(const QPoint &globalPos)
@@ -3519,6 +3593,10 @@ void StudioWindow::EditPasteDuplicate()
 
 void StudioWindow::EditRemove()
 {
+	/* Graphisme ou média de cue sélectionné dans l'Aperçu : on ne retire
+	 * rien de la scène (un graphisme se retire depuis son dock). */
+	if (TileWidget *t = ActiveTile(); t && t->OverlayEditing())
+		return;
 	obs_scene_t *s = ActiveScene();
 	if (!s)
 		return;

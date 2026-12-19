@@ -38,6 +38,8 @@ public:
 
 	/* Graphisme d'un type ou d'un fichier, ajouté au dossier sélectionné. */
 	void ShowAddMenu(const QPoint &where);
+	/* Entrées du menu d'un graphisme (dock et clic droit dans l'Aperçu). */
+	void FillItemMenu(class QMenu &menu, const std::string &id);
 
 private:
 	void Refresh();

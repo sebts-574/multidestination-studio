@@ -56,9 +56,11 @@ struct Item {
 	bool loop = false;
 	bool preview = false;
 	bool program = false;
-	/* Visible quelque part (Aperçu ou Programme) : sert à relancer un
-	 * graphisme animé quand il apparaît. */
-	bool shown = false;
+	/* Visible à l'antenne / seulement en Aperçu : un média est lu depuis
+	 * le début quand il part à l'antenne, et reste sur sa première image
+	 * (en pause) quand il n'est qu'en Aperçu. */
+	bool onAir = false;
+	bool inPreview = false;
 	int generation = 0;
 	std::map<std::string, Placement> placements;
 };
@@ -256,23 +258,51 @@ void RemoveAll(obs_source_t *scene)
 
 /* Graphisme animé : relancé quand il apparaît, arrêté (après son fondu)
  * quand il n'est plus visible nulle part. */
-void UpdateMedia(Item &i, bool nowShown, int fadeMs)
+void UpdateMedia(Item &i, bool onAir, bool inPreview, int fadeMs)
 {
-	if (nowShown == i.shown)
+	if (onAir == i.onAir && inPreview == i.inPreview)
 		return;
-	i.shown = nowShown;
-	i.generation++;
+	const bool wasOnAir = i.onAir;
+	const bool wasShown = i.onAir || i.inPreview;
+	i.onAir = onAir;
+	i.inPreview = inPreview;
 	if (!i.media || !i.source)
 		return;
-	if (nowShown) {
-		obs_source_media_restart(i.source);
+	/* Part à l'antenne : lecture depuis le début. */
+	if (onAir) {
+		if (!wasOnAir) {
+			i.generation++;
+			obs_source_media_restart(i.source);
+		}
 		return;
 	}
+	const int gen = ++i.generation;
 	const std::string id = i.id;
-	const int gen = i.generation;
+	/* Seulement en Aperçu : première image, en pause (on peut le lancer
+	 * depuis le contrôle des médias). Juste retiré de l'antenne : après
+	 * le fondu. */
+	if (inPreview) {
+		if (wasOnAir || !wasShown) {
+			QTimer::singleShot(wasOnAir ? std::max(0, fadeMs) + 250 : 0, qApp, [id, gen]() {
+				Item *it = FindItem(id);
+				if (!it || it->generation != gen || !it->source || it->onAir)
+					return;
+				obs_source_media_restart(it->source);
+				obs_source_media_play_pause(it->source, true);
+				QTimer::singleShot(150, qApp, [id, gen]() {
+					Item *again = FindItem(id);
+					if (again && again->generation == gen && again->source && !again->onAir) {
+						obs_source_media_play_pause(again->source, true);
+						obs_source_media_set_time(again->source, 0);
+					}
+				});
+			});
+		}
+		return;
+	}
 	QTimer::singleShot(std::max(0, fadeMs) + 250, qApp, [id, gen]() {
 		Item *it = FindItem(id);
-		if (it && it->generation == gen && !it->shown && it->source)
+		if (it && it->generation == gen && !it->onAir && !it->inPreview && it->source)
 			obs_source_media_stop(it->source);
 	});
 }
@@ -296,13 +326,15 @@ void UpdateLayer(Layer &l, int programMs, const std::string &previewScene)
 void UpdateShown(int fadeMs)
 {
 	for (auto &i : items) {
-		bool shown = false;
+		bool onAir = false;
+		bool inPreview = false;
 		for (auto &l : layers) {
 			obs_sceneitem_t *p = Find(l.program, l.programItems, i->id);
 			obs_sceneitem_t *v = Find(l.preview, l.previewItems, i->id);
-			shown = shown || (p && obs_sceneitem_visible(p)) || (v && obs_sceneitem_visible(v));
+			onAir = onAir || (p && obs_sceneitem_visible(p));
+			inPreview = inPreview || (v && obs_sceneitem_visible(v));
 		}
-		UpdateMedia(*i, shown, fadeMs);
+		UpdateMedia(*i, onAir, inPreview, fadeMs);
 	}
 }
 
@@ -482,8 +514,10 @@ void OnTaking(obs_source_t *scene, int ms)
 	if (!scene)
 		return;
 	const std::string uuid = Uuid(scene);
+	/* La Transition ajoute à l'antenne ce qui est en Aperçu et garde ce
+	 * qui y était déjà ; l'Aperçu reste coché. */
 	for (auto &i : items)
-		i->program = i->preview;
+		i->program = i->program || i->preview;
 	const std::string preview = PreviewUuid();
 	for (auto &l : layers) {
 		if (l.dest->Locked() || !l.dest->LinkedScene(scene))
@@ -1163,6 +1197,81 @@ OBSSource PreviewScene(Destination *d)
 		if (l.dest == d)
 			return l.preview;
 	return OBSSource();
+}
+
+std::string IdOfPreviewItem(Destination *d, int64_t itemId)
+{
+	for (auto &l : layers) {
+		if (l.dest != d)
+			continue;
+		for (auto &[id, item] : l.previewItems)
+			if (item == itemId)
+				return id;
+	}
+	return std::string();
+}
+
+std::vector<OBSSource> ShownMedia()
+{
+	std::vector<OBSSource> list;
+	for (auto &i : items)
+		if (i->media && i->source && (i->onAir || i->inPreview))
+			list.push_back(i->source);
+	return list;
+}
+
+bool IsGraphic(obs_source_t *source)
+{
+	for (auto &i : items)
+		if (source && i->source.Get() == source)
+			return true;
+	return false;
+}
+
+void SetFolderPreview(const std::string &folder, bool on)
+{
+	for (auto &i : items)
+		if (i->folder == folder)
+			i->preview = on;
+	const std::string preview = PreviewUuid();
+	for (auto &l : layers)
+		UpdateLayer(l, -1, preview);
+	UpdateShown(0);
+	if (notifier)
+		emit notifier->stateChanged();
+}
+
+void SetFolderProgram(const std::string &folder, bool on)
+{
+	CommitEdit();
+	const int ms = int(obs_frontend_get_transition_duration());
+	for (auto &i : items) {
+		if (i->folder != folder)
+			continue;
+		i->program = on;
+		i->preview = on;
+		for (auto &l : layers)
+			ApplyPlacement(Find(l.program, l.programItems, i->id), *i, l.dest);
+	}
+	UpdateAll(ms);
+	if (notifier)
+		emit notifier->stateChanged();
+}
+
+void FolderState(const std::string &folder, bool &preview, bool &program)
+{
+	bool any = false;
+	preview = true;
+	program = true;
+	for (auto &i : items) {
+		if (i->folder != folder)
+			continue;
+		any = true;
+		preview = preview && i->preview;
+		program = program && i->program;
+	}
+	if (!any)
+		preview = program = false;
 }
 
 } // namespace Graphics

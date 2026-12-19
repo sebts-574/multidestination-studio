@@ -729,6 +729,15 @@ void TileWidget::MousePress(QMouseEvent *event)
 	float x, y, s;
 	if (!ToCanvas(event->position(), x, y, s))
 		return;
+	if (!program && beforePress) {
+		const OBSSource before = EditScene();
+		beforePress(this, x, y, HANDLE_TOLERANCE_PX / s);
+		/* Autre scène éditée : l'ancienne sélection n'y a pas de sens. */
+		if (EditScene().Get() != before.Get()) {
+			selectedId = -1;
+			drag = Drag::None;
+		}
+	}
 	OBSSource scene = EditScene();
 	obs_scene_t *sc = scene ? obs_scene_from_source(scene) : nullptr;
 	if (!sc)

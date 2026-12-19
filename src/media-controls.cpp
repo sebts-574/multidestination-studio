@@ -17,6 +17,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 */
 
 #include "media-controls.hpp"
+#include "graphics.hpp"
 #include "cue-media.hpp"
 #include "icons.hpp"
 #include "text.hpp"
@@ -222,6 +223,10 @@ void MediaControls::Poll()
 		if (!id.empty() && CueMedia::Playing(id))
 			active.emplace_back(s);
 	}
+	/* Médias des graphismes visibles (à l'antenne, ou en Aperçu sur leur
+	 * première image : on peut les lancer d'ici). */
+	for (const OBSSource &s : Graphics::ShownMedia())
+		active.emplace_back(s);
 	for (auto &s : active)
 		push(s);
 	/* En pause : gardé tant qu'il n'est ni arrêté ni fini. */
@@ -253,9 +258,10 @@ void MediaControls::Poll()
 		rows.clear();
 		for (auto &s : found) {
 			const bool cue = !CueMedia::IdOf(s).empty();
-			const QString tag = s.Get() == sel.Get() ? Tr("MDS.MediaSelectedTag")
-					    : cue                ? Tr("MDS.MediaCueTag")
-								 : QString();
+			const QString tag = s.Get() == sel.Get()     ? Tr("MDS.MediaSelectedTag")
+					    : cue                    ? Tr("MDS.MediaCueTag")
+					    : Graphics::IsGraphic(s) ? Tr("MDS.MediaGraphicTag")
+								     : QString();
 			auto *row = new MediaRow(s, tag, this);
 			rowsLayout->addWidget(row);
 			rows.push_back(row);

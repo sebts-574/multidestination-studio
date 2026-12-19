@@ -17,6 +17,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 */
 
 #include "graphics-dock.hpp"
+#include "audio-routing.hpp"
 #include "destination.hpp"
 #include "dock-style.hpp"
 #include "graphics.hpp"
@@ -213,6 +214,17 @@ GraphicsPanel::GraphicsPanel(QWidget *parent) : QWidget(parent)
 	DockStyle::StyleTree(tree, true);
 	tree->onIconClicked = [](QTreeWidgetItem *row, int icon) {
 		const std::string id = row->data(0, ROLE_ID).toString().toStdString();
+		const std::string folder = row->data(0, ROLE_FOLDER).toString().toStdString();
+		/* Dossier : tout son contenu. */
+		if (id.empty() && !folder.empty()) {
+			bool preview = false, program = false;
+			Graphics::FolderState(folder, preview, program);
+			if (icon == ICON_PREVIEW)
+				Graphics::SetFolderPreview(folder, !preview);
+			else if (icon == ICON_PROGRAM)
+				Graphics::SetFolderProgram(folder, !program);
+			return;
+		}
 		Graphics::Info info;
 		if (id.empty() || !Graphics::Get(id, info))
 			return;
@@ -338,12 +350,31 @@ GraphicsPanel::GraphicsPanel(QWidget *parent) : QWidget(parent)
 	connect(Graphics::Signals(), &Graphics::Notifier::changed, this, &GraphicsPanel::Refresh);
 	connect(Graphics::Signals(), &Graphics::Notifier::stateChanged, this, &GraphicsPanel::UpdateStates);
 	connect(Graphics::Signals(), &Graphics::Notifier::editingChanged, this, [this]() {
-		/* Placement repris par un média de cue : plus de sélection ici. */
-		if (Graphics::Editing().empty() && !SelectedId().empty()) {
-			refreshing = true;
-			tree->clearSelection();
-			refreshing = false;
+		/* Placement repris par un média de cue : plus de sélection ici ;
+		 * graphisme cliqué dans l'Aperçu : sa ligne est sélectionnée. */
+		const std::string editing = Graphics::Editing();
+		if (editing == SelectedId())
+			return;
+		refreshing = true;
+		tree->clearSelection();
+		if (!editing.empty()) {
+			std::function<bool(QTreeWidgetItem *)> find = [&](QTreeWidgetItem *row) {
+				if (row->data(0, ROLE_ID).toString().toStdString() == editing) {
+					row->setSelected(true);
+					tree->setCurrentItem(row, 0, QItemSelectionModel::NoUpdate);
+					tree->scrollToItem(row);
+					return true;
+				}
+				for (int i = 0; i < row->childCount(); i++)
+					if (find(row->child(i)))
+						return true;
+				return false;
+			};
+			for (int i = 0; i < tree->topLevelItemCount(); i++)
+				if (find(tree->topLevelItem(i)))
+					break;
 		}
+		refreshing = false;
 	});
 	connect(Theme::Signals(), &Theme::Notifier::changed, this, &GraphicsPanel::UpdateStates);
 	Refresh();
@@ -406,12 +437,19 @@ void GraphicsPanel::UpdateStates()
 	const QIcon redOn = Dot(Theme::Program, true), redOff = Dot(Theme::Program, false);
 	std::function<void(QTreeWidgetItem *)> visit = [&](QTreeWidgetItem *row) {
 		const std::string id = row->data(0, ROLE_ID).toString().toStdString();
+		const std::string folder = row->data(0, ROLE_FOLDER).toString().toStdString();
 		Graphics::Info info;
 		if (!id.empty() && Graphics::Get(id, info)) {
 			row->setData(0, TrailingIconDelegate::IconRole + ICON_PREVIEW,
 				     info.preview ? greenOn : greenOff);
 			row->setData(0, TrailingIconDelegate::IconRole + ICON_PROGRAM, info.program ? redOn : redOff);
 			row->setToolTip(0, Tr("MDS.GraphicsRowTip"));
+		} else if (id.empty() && !folder.empty()) {
+			bool preview = false, program = false;
+			Graphics::FolderState(folder, preview, program);
+			row->setData(0, TrailingIconDelegate::IconRole + ICON_PREVIEW, preview ? greenOn : greenOff);
+			row->setData(0, TrailingIconDelegate::IconRole + ICON_PROGRAM, program ? redOn : redOff);
+			row->setToolTip(0, Tr("MDS.GraphicsFolderRowTip"));
 		}
 		for (int i = 0; i < row->childCount(); i++)
 			visit(row->child(i));
@@ -483,6 +521,56 @@ void GraphicsPanel::EditTargets(const std::string &graphic, const std::string &f
 	}
 }
 
+void GraphicsPanel::FillItemMenu(QMenu &menu, const std::string &id)
+{
+	Graphics::Info info;
+	Graphics::Get(id, info);
+	connect(menu.addAction(Tr(info.program ? "MDS.GraphicsTakeOff" : "MDS.GraphicsTakeOn")), &QAction::triggered,
+		this, [id, info]() { Graphics::SetProgram(id, !info.program); });
+	connect(menu.addAction(Tr(info.preview ? "MDS.GraphicsPreviewOff" : "MDS.GraphicsPreviewOn")),
+		&QAction::triggered, this, [id, info]() { Graphics::SetPreview(id, !info.preview); });
+	menu.addSeparator();
+	connect(menu.addAction(Tr("MDS.Properties")), &QAction::triggered, this, [this, id]() { OpenProperties(id); });
+	connect(menu.addAction(Tr("MDS.GraphicsFilters")), &QAction::triggered, this, [id]() {
+		if (obs_source_t *s = Graphics::SourceOf(id))
+			obs_frontend_open_source_filters(s);
+	});
+	connect(menu.addAction(Tr("MDS.GraphicsTargets")), &QAction::triggered, this,
+		[this, id]() { EditTargets(id, std::string()); });
+	if (obs_source_t *src = Graphics::SourceOf(id); src && (obs_source_get_output_flags(src) & OBS_SOURCE_AUDIO)) {
+		OBSWeakSource weak = OBSGetWeakRef(src);
+		connect(menu.addAction(Tr("MDS.AudioOutMenu")), &QAction::triggered, this, [this, weak]() {
+			OBSSource s = OBSGetStrongRef(weak);
+			if (s)
+				AudioRouting::EditSource(this, s);
+		});
+	}
+	if (info.media) {
+		QAction *loop = menu.addAction(Tr("MDS.GraphicsLoop"));
+		loop->setCheckable(true);
+		loop->setChecked(info.loop);
+		connect(loop, &QAction::toggled, this, [id](bool on) { Graphics::SetLoop(id, on); });
+	}
+	QMenu *move = menu.addMenu(Tr("MDS.GraphicsMoveTo"));
+	connect(move->addAction(Tr("MDS.GraphicsNoFolder")), &QAction::triggered, this,
+		[id]() { Graphics::SetFolder(id, std::string()); });
+	for (const Graphics::Folder &f : Graphics::Folders()) {
+		QAction *a = move->addAction(QString::fromStdString(f.name));
+		a->setEnabled(f.id != info.folder);
+		const std::string fid = f.id;
+		connect(a, &QAction::triggered, this, [id, fid]() { Graphics::SetFolder(id, fid); });
+	}
+	menu.addSeparator();
+	connect(menu.addAction(Tr("MDS.Rename")), &QAction::triggered, this, [this, id, info]() {
+		bool ok = false;
+		const QString name = QInputDialog::getText(this, Tr("MDS.Rename"), Tr("MDS.GraphicsName"),
+							   QLineEdit::Normal, QString::fromStdString(info.name), &ok);
+		if (ok && !name.trimmed().isEmpty())
+			Graphics::Rename(id, name.trimmed().toStdString());
+	});
+	connect(menu.addAction(Tr("MDS.GraphicsRemove")), &QAction::triggered, this, [id]() { Graphics::Remove(id); });
+}
+
 void GraphicsPanel::ShowMenu(const QPoint &pos)
 {
 	QTreeWidgetItem *row = tree->itemAt(pos);
@@ -490,47 +578,7 @@ void GraphicsPanel::ShowMenu(const QPoint &pos)
 	const std::string id = row ? row->data(0, ROLE_ID).toString().toStdString() : std::string();
 	const std::string folder = row ? row->data(0, ROLE_FOLDER).toString().toStdString() : std::string();
 	if (!id.empty()) {
-		Graphics::Info info;
-		Graphics::Get(id, info);
-		connect(menu.addAction(Tr(info.program ? "MDS.GraphicsTakeOff" : "MDS.GraphicsTakeOn")),
-			&QAction::triggered, this, [id, info]() { Graphics::SetProgram(id, !info.program); });
-		connect(menu.addAction(Tr(info.preview ? "MDS.GraphicsPreviewOff" : "MDS.GraphicsPreviewOn")),
-			&QAction::triggered, this, [id, info]() { Graphics::SetPreview(id, !info.preview); });
-		menu.addSeparator();
-		connect(menu.addAction(Tr("MDS.Properties")), &QAction::triggered, this,
-			[this, id]() { OpenProperties(id); });
-		connect(menu.addAction(Tr("MDS.GraphicsFilters")), &QAction::triggered, this, [id]() {
-			if (obs_source_t *s = Graphics::SourceOf(id))
-				obs_frontend_open_source_filters(s);
-		});
-		connect(menu.addAction(Tr("MDS.GraphicsTargets")), &QAction::triggered, this,
-			[this, id]() { EditTargets(id, std::string()); });
-		if (info.media) {
-			QAction *loop = menu.addAction(Tr("MDS.GraphicsLoop"));
-			loop->setCheckable(true);
-			loop->setChecked(info.loop);
-			connect(loop, &QAction::toggled, this, [id](bool on) { Graphics::SetLoop(id, on); });
-		}
-		QMenu *move = menu.addMenu(Tr("MDS.GraphicsMoveTo"));
-		connect(move->addAction(Tr("MDS.GraphicsNoFolder")), &QAction::triggered, this,
-			[id]() { Graphics::SetFolder(id, std::string()); });
-		for (const Graphics::Folder &f : Graphics::Folders()) {
-			QAction *a = move->addAction(QString::fromStdString(f.name));
-			a->setEnabled(f.id != info.folder);
-			const std::string fid = f.id;
-			connect(a, &QAction::triggered, this, [id, fid]() { Graphics::SetFolder(id, fid); });
-		}
-		menu.addSeparator();
-		connect(menu.addAction(Tr("MDS.Rename")), &QAction::triggered, this, [this, id, info]() {
-			bool ok = false;
-			const QString name = QInputDialog::getText(this, Tr("MDS.Rename"), Tr("MDS.GraphicsName"),
-								   QLineEdit::Normal, QString::fromStdString(info.name),
-								   &ok);
-			if (ok && !name.trimmed().isEmpty())
-				Graphics::Rename(id, name.trimmed().toStdString());
-		});
-		connect(menu.addAction(Tr("MDS.GraphicsRemove")), &QAction::triggered, this,
-			[id]() { Graphics::Remove(id); });
+		FillItemMenu(menu, id);
 	} else if (!folder.empty()) {
 		connect(menu.addAction(Tr("MDS.GraphicsTargets")), &QAction::triggered, this,
 			[this, folder]() { EditTargets(std::string(), folder); });

@@ -136,6 +136,11 @@ private:
 	void AddToFrame(obs_source_t *source, obs_sceneitem_t *frame);
 	void ShowAddSourceMenu();
 	void ShowItemMenu(const QPoint &globalPos);
+	/* Menu d'un graphisme ou d'un média de cue cliqué dans l'Aperçu. */
+	void ShowOverlayMenu(const QPoint &globalPos);
+	/* Fin du placement d'un graphisme / média de cue (la liste des sources
+	 * et l'Aperçu reviennent à la scène). */
+	void EndOverlayEdit();
 
 	/* Édition (menus + raccourcis) */
 	QAction *MakeEditAction(const QString &text, const QList<QKeySequence> &keys, void (StudioWindow::*fn)());
@@ -250,6 +255,7 @@ private:
 	QPushButton *recordButton = nullptr;
 	QMenu *destinationsMenu = nullptr;
 	QMenu *viewMenu = nullptr;
+	QMenu *transformMenu = nullptr;
 	QMenu *showMenu = nullptr;
 	QMenu *loadShowMenu = nullptr;
 	std::vector<QAction *> editActions;

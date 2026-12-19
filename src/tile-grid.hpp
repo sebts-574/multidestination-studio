@@ -57,6 +57,11 @@ public:
 	/* Fenêtre devant laquelle s'ouvrent les propriétés (éditeur de cue
 	 * ouvert) ; vide : le studio. */
 	static inline QPointer<QWidget> propertiesHost;
+	/* Avant un clic dans un Aperçu (point en coordonnées de la
+	 * destination, tol : marge des poignées) : la fenêtre du studio peut
+	 * changer ce qu'on édite (graphisme cliqué, ou clic à côté du
+	 * graphisme en cours). */
+	static inline std::function<void(TileWidget *, float x, float y, float tol)> beforePress;
 	/* Vrai pendant la sélection faite par un clic droit. */
 	bool ContextClick() const { return contextClick; }
 
