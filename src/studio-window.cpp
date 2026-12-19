@@ -4121,16 +4121,42 @@ void StudioWindow::RefreshQuickTransitions()
 {
 	if (!quickPanel)
 		return;
+	/* Une transition supprimée dans OBS : son bouton n'est pas affiché. */
+	const auto &list = Manager::Get().QuickTransitions();
+
+	/* Mêmes transitions (durée ou nom changés) : textes mis à jour sur
+	 * place. Rien n'est reconstruit, la colonne ne bouge pas. */
+	{
+		std::vector<std::pair<int, QString>> wanted;
+		for (size_t i = 0; i < list.size(); i++)
+			if (OBSSource tr = Manager::ResolveQuickTransition(list[i]))
+				wanted.emplace_back(int(i), QuickTransitionText(list[i], tr));
+		bool same = wanted.size() == quickButtons.size();
+		for (size_t k = 0; same && k < wanted.size(); k++)
+			same = quickButtons[k] && quickButtons[k]->property("quickIndex").toInt() == wanted[k].first;
+		if (same) {
+			for (size_t k = 0; k < wanted.size(); k++)
+				if (quickButtons[k]->text() != wanted[k].second)
+					quickButtons[k]->setText(wanted[k].second);
+			UpdateTakeButtons();
+			return;
+		}
+	}
+
+	/* Reconstruction sans image intermédiaire : les anciens boutons
+	 * disparaissent tout de suite (sinon anciens et nouveaux coexistaient
+	 * un instant et toute la colonne sautait). */
+	monitors->setUpdatesEnabled(false);
 	quickButtons.clear();
 	QLayout *layout = quickPanel->layout();
 	while (QLayoutItem *item = layout->takeAt(0)) {
-		if (item->widget())
-			item->widget()->deleteLater();
+		if (QWidget *w = item->widget()) {
+			w->hide();
+			w->deleteLater();
+		}
 		delete item;
 	}
-
-	/* Une transition supprimée dans OBS : son bouton n'est pas affiché. */
-	const auto &list = Manager::Get().QuickTransitions();
+	QTimer::singleShot(0, monitors, [this]() { monitors->setUpdatesEnabled(true); });
 	for (size_t i = 0; i < list.size(); i++) {
 		OBSSource tr = Manager::ResolveQuickTransition(list[i]);
 		if (!tr)
