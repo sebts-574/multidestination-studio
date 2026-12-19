@@ -432,7 +432,7 @@ index 1dc4ea7..64fc900 100644
      {
        "allowCustom": true,
 diff --git a/src/__tests__/mock/instance.ts b/src/__tests__/mock/instance.ts
-index e4215f8..174d85c 100644
+index e4215f8..1c52923 100644
 --- a/src/__tests__/mock/instance.ts
 +++ b/src/__tests__/mock/instance.ts
 @@ -10,6 +10,7 @@ import {
@@ -451,7 +451,7 @@ index e4215f8..174d85c 100644
  		config: { host: '127.0.0.1', port: 4455, ...config },
  		secrets: { ...secrets },
  		isRecordingActions: false,
-@@ -107,6 +109,19 @@ export function seedFullState(self: MockInstance): void {
+@@ -107,6 +109,22 @@ export function seedFullState(self: MockInstance): void {
  	s.previewSceneUuid = 'Scene B'
  	s.studioMode = true
  
@@ -466,6 +466,9 @@ index e4215f8..174d85c 100644
 +		cuesEnabled: true,
 +		cues: ['Cue 1'],
 +		groups: [{ name: 'Cameras', sources: ['Cam 1', 'Cam 2'], current: 'Cam 1' }],
++		graphicsEnabled: true,
++		graphics: [{ name: 'Logo', folder: 'Sponsors', preview: true, program: false }],
++		graphicFolders: [{ name: 'Sponsors', count: 1, preview: true, program: false }],
 +	}
 +
  	// Audio input
