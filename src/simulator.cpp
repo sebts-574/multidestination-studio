@@ -368,6 +368,23 @@ public:
 	 * poignées ; on les règle dans la fenêtre du Simulator. */
 	void SetLive(bool on);
 	bool Live() const { return live; }
+	/* Vue ajustée aux layers (par défaut) : la salle n'est montrée que
+	 * jusque sous le layer le plus bas, pour qu'une fenêtre basse garde des
+	 * layers grands. Off : toute la salle. La vue live montre toujours
+	 * toute la salle. */
+	void SetWholeRoom(bool on)
+	{
+		wholeRoom = on;
+		Relayout();
+	}
+	/* Pendant un déplacement, la hauteur montrée ne bouge pas (sinon tout
+	 * changerait d'échelle sous la souris) ; elle se réajuste au lâcher. */
+	void SetDragging(bool on)
+	{
+		dragging = on;
+		if (!on)
+			Relayout();
+	}
 
 	void EditLayerOf(const std::string &layerId);
 	void RemoveLayer(const std::string &layerId);
@@ -379,9 +396,14 @@ protected:
 	void resizeEvent(QResizeEvent *) override { Relayout(); }
 
 private:
+	double ShownHeight();
+
 	std::vector<LayerTile *> tiles;
 	double scale = 1.0;
 	bool live = false;
+	bool wholeRoom = false;
+	bool dragging = false;
+	double shownH = ROOM_H;
 	QPointF origin;
 };
 
@@ -643,6 +665,7 @@ void LayerTile::mousePressEvent(QMouseEvent *event)
 	startW = l->w;
 	edges = EdgesAt(event->position());
 	drag = edges ? Drag::Resize : Drag::Move;
+	view->SetDragging(true);
 	UpdateCursor(edges);
 	event->accept();
 }
@@ -714,6 +737,7 @@ void LayerTile::mouseReleaseEvent(QMouseEvent *event)
 		drag = Drag::None;
 		edges = 0;
 		UpdateCursor(EdgesAt(event->position()));
+		view->SetDragging(false);
 		MarkChanged();
 	}
 	event->accept();
@@ -853,11 +877,30 @@ void RoomView::Forget(Destination *d)
 		t->Forget(d);
 }
 
+double RoomView::ShownHeight()
+{
+	if (dragging)
+		return shownH;
+	double bottom = 0.0;
+	bool any = false;
+	for (LayerTile *t : tiles) {
+		if (const Layer *l = FindLayer(t->Id())) {
+			bottom = std::max(bottom, l->y + l->w / std::max(0.01, t->Aspect()));
+			any = true;
+		}
+	}
+	/* Une case de grille sous le layer le plus bas (place pour l'en-tête
+	 * et pour descendre un layer). */
+	shownH = (live || wholeRoom || !any) ? ROOM_H : std::clamp(bottom + 120.0, 240.0, ROOM_H);
+	return shownH;
+}
+
 void RoomView::Relayout()
 {
 	const double margin = 12.0;
-	scale = std::max(0.05, std::min((width() - 2 * margin) / ROOM_W, (height() - 2 * margin) / ROOM_H));
-	origin = QPointF((width() - ROOM_W * scale) / 2.0, (height() - ROOM_H * scale) / 2.0);
+	const double roomH = ShownHeight();
+	scale = std::max(0.05, std::min((width() - 2 * margin) / ROOM_W, (height() - 2 * margin) / roomH));
+	origin = QPointF((width() - ROOM_W * scale) / 2.0, (height() - roomH * scale) / 2.0);
 	for (LayerTile *t : tiles) {
 		const Layer *l = FindLayer(t->Id());
 		if (!l)
@@ -877,13 +920,14 @@ void RoomView::paintEvent(QPaintEvent *)
 {
 	QPainter p(this);
 	p.fillRect(rect(), Theme::C(QColor(0x1b, 0x1d, 0x22)));
-	const QRectF area(origin, QSizeF(ROOM_W * scale, ROOM_H * scale));
+	const double roomH = shownH;
+	const QRectF area(origin, QSizeF(ROOM_W * scale, roomH * scale));
 	p.fillRect(area, Theme::C(QColor(0x24, 0x27, 0x2e)));
 	p.setPen(Theme::C(QColor(0x2e, 0x32, 0x3b)));
 	for (double gx = 0; gx <= ROOM_W; gx += 120.0)
 		p.drawLine(QPointF(area.left() + gx * scale, area.top()),
 			   QPointF(area.left() + gx * scale, area.bottom()));
-	for (double gy = 0; gy <= ROOM_H; gy += 120.0)
+	for (double gy = 0; gy <= roomH; gy += 120.0)
 		p.drawLine(QPointF(area.left(), area.top() + gy * scale),
 			   QPointF(area.right(), area.top() + gy * scale));
 	if (layers.empty()) {
@@ -1090,6 +1134,10 @@ public:
 		closeLive = new QPushButton(Tr("MDS.SimCloseLive"), bar);
 		closeLive->setEnabled(false);
 		row->addWidget(closeLive);
+		auto *wholeRoom = new QPushButton(Tr("MDS.SimWholeRoom"), bar);
+		wholeRoom->setCheckable(true);
+		wholeRoom->setToolTip(Tr("MDS.SimWholeRoomTip"));
+		row->addWidget(wholeRoom);
 		row->addSpacing(12);
 		blendingBox = new QCheckBox(Tr("MDS.SimShowBlending"), bar);
 		blendingBox->setToolTip(Tr("MDS.SimShowBlendingTip"));
@@ -1107,6 +1155,7 @@ public:
 
 		connect(add, &QPushButton::clicked, this, [this]() { AddLayer(); });
 		connect(closeLive, &QPushButton::clicked, this, [this]() { CloseLive(); });
+		connect(wholeRoom, &QPushButton::toggled, this, [this](bool on) { view->SetWholeRoom(on); });
 		connect(blendingBox, &QCheckBox::toggled, this, [this](bool on) {
 			if (on == showBlending)
 				return;

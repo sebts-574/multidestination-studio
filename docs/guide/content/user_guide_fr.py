@@ -734,6 +734,8 @@ def content():
         "layer pour le déplacer. Tirez l'une de ses huit poignées (coins et milieu de chaque côté) pour le "
         "redimensionner : les proportions de la destination sont gardées, le coin ou le côté opposé reste en "
         "place, et une destination très large (par exemple 2000×700) est réduite pour tenir.",
+        "La vue s'arrête juste sous le layer le plus bas : une fenêtre moins haute garde des layers grands. "
+        "<b>Toute la salle</b> remontre toute la salle, par exemple pour placer un layer plus bas.",
         "Double-cliquez sur un layer (ou clic droit → <b>Modifier…</b>) pour taper sa <b>Taille</b> et sa "
         "<b>Position</b> dans la grille de la salle. La hauteur suit la largeur : donnez la même largeur à "
         "plusieurs layers pour qu'ils aient exactement la même taille.",

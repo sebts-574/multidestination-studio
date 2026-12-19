@@ -681,6 +681,8 @@ def content():
         "of its eight handles (corners and middle of each side) to resize it: the proportions of the "
         "destination are kept, the opposite corner or side stays in place, and a wide destination (for example "
         "2000×700) is scaled down to fit.",
+        "The view stops just under the lowest layer, so a lower window keeps the layers large. <b>Whole "
+        "room</b> shows the whole room again, for example to place a layer lower down.",
         "Double-click a layer (or right-click → <b>Edit…</b>) to type its <b>Size</b> and <b>Position</b> in "
         "the room grid. The height follows the width: give several layers the same width to make them exactly "
         "the same size.",

@@ -74,6 +74,10 @@ Put graphics (image, video, text, Syphon, browser…) on air over the scenes, li
 - **Show → Backups**: the copies, newest first; choosing one imports it as a new show (“<show> (19.12 20:45)”), the open show is not touched. **Autosave…** (turn it off, interval 1–60 min, on by default) and **Open the Autosave folder** are in the same menu.
 - **Show → Import…** now groups the three show imports.
 
+## Improved: MDS Simulator
+
+- The view stops just under the lowest layer, so a lower Simulator window keeps the layers large. **Whole room** shows the whole room again (to place a layer lower down). Show on screen always shows the whole room.
+
 ## Companion module
 **New version `obs-studio-4.0.0-multidestination.5.tgz`** (replaces `…multidestination.4`). Required for the new buttons and actions of 1.5.0.
 

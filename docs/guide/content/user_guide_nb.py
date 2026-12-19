@@ -681,6 +681,8 @@ def content():
         "flytte det. Dra ett av de åtte håndtakene (hjørnene og midt på hver side) for å endre størrelsen: "
         "destinasjonens proporsjoner beholdes, motsatt hjørne eller side blir stående, og en svært bred "
         "destinasjon (for eksempel 2000×700) skaleres ned så den får plass.",
+        "Visningen slutter rett under det nederste laget, så et lavere vindu beholder store lag. <b>Hele "
+        "rommet</b> viser hele rommet igjen, for eksempel for å plassere et lag lenger ned.",
         "Dobbeltklikk på et lag (eller høyreklikk → <b>Rediger…</b>) for å skrive inn <b>Størrelse</b> og "
         "<b>Posisjon</b> i rutenettet for rommet. Høyden følger bredden: gi flere lag samme bredde for å gjøre "
         "dem nøyaktig like store.",
