@@ -51,11 +51,14 @@ def content():
 
     s += [P("Cues og GO", h2)]
     s += bullets([
-        "Slå på: <b>Innstillinger → Cues … → Aktiver cues</b>.",
-        "<b>+</b> i Cues-dokken: list opp scenene, med ventetider og en overgang for hver.",
-        "Hver scene starter <b>Automatisk</b> eller <b>På GO (mellomrom)</b>.",
-        "<b>Mellomrom</b> = GO: neste scene i en cue som venter, eller start cuen i forhåndsvisningen og legg den "
-        "neste i forhåndsvisningen.",
+        "Slå på: <b>Innstillinger → Cues og grafikk …</b>.",
+        "<b>+ Cue</b> i Cues-dokken: list opp scener, medier og stopp / toning, med ventetider og toninger.",
+        "Etter det første starter hvert element <b>Etter forrige</b>, <b>På GO</b> eller <b>Ved slutten av</b> "
+        "et medium.",
+        "<b>Mellomrom</b> = GO: neste element som venter på GO, eller start cuen i forhåndsvisningen og legg den "
+        "neste i forhåndsvisningen. <b>Stopp</b> toner ut mediene i cuen; scenen på lufta blir stående.",
+        "Grafikk: <b>+</b> i Grafikk-dokken, grønn = forhåndsvisning, rød = på lufta; <b>Overgang overlay</b> "
+        "sender de grønne på lufta.",
     ])
 
     s += [P("Projektorer", h2)]

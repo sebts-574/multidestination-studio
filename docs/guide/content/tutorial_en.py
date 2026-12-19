@@ -67,9 +67,10 @@ def content():
 
     s += [P("7 · Run a cue with the space bar", h2)]
     s += steps([
-        "<b>Configuration Settings → Cues… → Activate Cues</b>. The Cues dock appears.",
-        "<b>+</b> in the Cues dock, name it <b>Intro</b>. Scenes: <b>Welcome</b>, then <b>Video</b> (Start "
-        "<b>Automatic</b>, Post-wait 3 s), then <b>Speaker</b> (Start <b>On GO (Space)</b>). <b>Save</b>.",
+        "<b>Configuration Settings → Cues and graphics…</b>, turn on Cues. The Cues dock appears.",
+        "<b>+ Cue</b> in the Cues dock, name it <b>Intro</b>. With <b>+ Scene</b>: <b>Welcome</b>, then "
+        "<b>Video</b> (Start <b>After previous</b>, Post-wait 3 s), then <b>Speaker</b> (Start <b>On GO</b>). "
+        "<b>Save</b>.",
         "Click <b>Intro</b> so it is in Preview, then press <b>Space</b>. When the cue waits, press <b>Space</b> "
         "again.",
     ])

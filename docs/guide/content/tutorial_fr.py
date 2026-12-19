@@ -72,10 +72,10 @@ def content():
 
     s += [P("7 · Lancer une cue avec la barre d'espace", h2)]
     s += steps([
-        "<b>Configuration → Cues… → Activer les cues</b>. Le dock Cues apparaît.",
-        "<b>+</b> dans le dock Cues, nommez-la <b>Intro</b>. Scènes : <b>Accueil</b>, puis <b>Vidéo</b> (Départ "
-        "<b>Automatique</b>, Post-délai 3 s), puis <b>Orateur</b> (Départ <b>Sur GO (Espace)</b>). "
-        "<b>Enregistrer</b>.",
+        "<b>Configuration → Cues et graphismes…</b>, activez les cues. Le dock Cues apparaît.",
+        "<b>+ Cue</b> dans le dock Cues, nommez-la <b>Intro</b>. Avec <b>+ Scène</b> : <b>Accueil</b>, puis "
+        "<b>Vidéo</b> (Départ <b>Après le précédent</b>, Post-délai 3 s), puis <b>Orateur</b> (Départ <b>Sur "
+        "GO</b>). <b>Enregistrer</b>.",
         "Cliquez sur <b>Intro</b> pour la mettre en Aperçu, puis appuyez sur <b>Espace</b>. Quand la cue attend, "
         "appuyez de nouveau sur <b>Espace</b>.",
     ])

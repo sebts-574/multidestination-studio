@@ -27,10 +27,16 @@ def content():
         "fondu des bords, gamma, niveau de noir et correction de trapèze.",
         "<b>Une sortie live protégée.</b> Ce que vous préparez en Aperçu ne touche jamais l'antenne, sauf si vous "
         "décidez de modifier le Programme directement.",
-        "<b>Cues</b> (en option) : enchaîner plusieurs scènes, avec des attentes, une transition par scène et "
-        "l'Auto-follow à la fin d'une vidéo.",
+        "<b>Cues</b> (en option) : enchaîner ou superposer scènes, vidéos et fichiers audio, avec attentes, "
+        "fondus et départs par élément (sur GO, après un délai, ou à la fin d'un média) ; GO, Pause / Lecture, "
+        "Stop et Tout arrêter.",
+        "<b>Graphismes</b> (en option) : logos, bandeaux, vidéos, sources navigateur… à l'antenne au-dessus des "
+        "scènes de toutes les destinations, préparés en Aperçu et envoyés avec leur propre <b>Transition "
+        "overlay</b>.",
+        "<b>Outils de show</b> : horloge et comptes à rebours des médias dans le studio, tous les médias en "
+        "lecture dans Contrôles média, sauvegarde automatique avec copies de secours.",
         "<b>Companion et Stream Deck</b> : un module Companion prêt à l'emploi, avec des boutons pour les scènes, "
-        "les transitions, les réglages, les cues et un sélecteur de source de groupe.",
+        "les transitions, les réglages, les cues, les graphismes et un sélecteur de source de groupe.",
     ])
     s += [P("Configuration requise", h2)]
     s += table([
@@ -86,7 +92,7 @@ def content():
                                            "Ouvrir quand même."],
         ["Ubuntu", "multidestination-studio-1.4.1-x86_64-linux-gnu.deb", "sudo apt install ./ suivi du nom du "
                                                                          "fichier."],
-        ["Companion", "obs-studio-4.0.0-multidestination.3.tgz", "En option : le module Companion "
+        ["Companion", "obs-studio-4.0.0-multidestination.5.tgz", "En option : le module Companion "
                                                                   "(chapitre 12)."],
     ], [22, 70, 73])
     s += [P("Lancez OBS. Un bouton <b>Multidestination Studio</b> apparaît dans le dock <b>Commandes</b> d'OBS, à "
@@ -121,11 +127,12 @@ def content():
                          "destination, export et import des configurations de destinations (chapitres 5 et 10), "
                          "MDS Simulator (chapitre 14)."],
         ["Docks", "Afficher ou masquer chaque dock, Réinitialiser les docks, Plein écran (F11)."],
-        ["Show", "Nouveau show, Enregistrer le show, Enregistrer le show sous, Renommer le show, Charger un "
-                 "show, Supprimer le show, Exporter le show, Importer un show, Importer un dossier de show, "
-                 "Importer dans ce show, Ouvrir le dossier du show (chapitre 15)."],
-        ["Configuration", "Après une transition, Destinations affichées, Cues, Démarrage, Configuration de "
-                          "destinations par défaut, Langue (chapitre 13)."],
+        ["Show", "Nouveau, Enregistrer, Enregistrer sous, Renommer, Charger, Supprimer, Exporter le show ; "
+                 "Importer… (fichier de show, dossier de show, dans ce show) ; export et import d'une scène ; "
+                 "Sauvegardes (sauvegarde automatique) ; Ouvrir le dossier du show (chapitre 15)."],
+        ["Configuration", "Après une transition, Destinations affichées, Cues et graphismes, Démarrage, "
+                          "Configuration de destinations par défaut, Langue, Apparence, Horloge, Comptes à "
+                          "rebours, Routage audio (chapitre 13)."],
     ], [42, 123])
     s += [P("À côté des menus, une info rappelle que <b>F11</b> active ou désactive le plein écran. En plein "
             "écran, amener la souris dans le coin supérieur droit fait apparaître <b>Réduire</b>, <b>Quitter le "
@@ -148,24 +155,43 @@ def content():
     s += shot("Un en-tête de vignette : nom de la destination, Agrandir et Verrouiller (déverrouillé et "
               "verrouillé).", 35, "shot04.png")
     s += [P("Docks", h2)]
-    s += [P("Par défaut, les docks sont côte à côte en bas de la fenêtre : <b>Scènes</b>, <b>Sources</b>, "
-            "<b>Cues</b> (si les cues sont activées), <b>Contrôles média</b>, <b>Mixeur audio</b>, "
-            "<b>Transitions de scène</b> et <b>Commandes</b>. Ils se déplacent, se redimensionnent, se détachent "
-            "ou se ferment comme les docks d'OBS ; leur disposition est enregistrée avec la collection de scènes. "
-            "<b>Docks → Réinitialiser les docks</b> rétablit la disposition d'origine. Les docks Scènes, Sources "
-            "et Cues ressemblent à ceux d'OBS et fonctionnent pareil, avec les mêmes icônes.")]
+    s += [P("Par défaut, les docks sont en bas de la fenêtre, dans cet ordre : <b>Scènes</b>, <b>Sources</b>, "
+            "<b>Graphismes</b> et <b>Cues</b> (quand ces fonctions sont activées), <b>Contrôles média</b> "
+            "au-dessus du <b>Mixeur audio</b>, <b>Transitions de scène</b> et <b>Commandes</b>. Ils se déplacent, "
+            "se redimensionnent, se détachent ou se ferment comme les docks d'OBS ; leur disposition est "
+            "enregistrée avec la collection de scènes. <b>Docks → Réinitialiser les docks</b> rétablit la "
+            "disposition par défaut.")]
     s += table([
         ["Dock", "Rôle"],
-        ["Scènes", "La liste des scènes partagées, avec dossiers : ajouter, supprimer, réglages, filtres, nouveau "
+        ["Scènes", "La liste de scènes commune, avec dossiers : ajouter, supprimer, réglages, filtres, nouveau "
                    "dossier, réordonner."],
-        ["Sources", "Les sources de la vignette active (la dernière destination cliquée), avec groupes : ajouter, "
+        ["Sources", "Les sources de la tuile active (la dernière destination cliquée), avec groupes : ajouter, "
                     "supprimer, propriétés, nouveau dossier, réordonner ; œil et cadenas sur chaque source."],
-        ["Cues", "En option : les cues et leurs scènes, avec leur état en direct (chapitre 9)."],
-        ["Contrôles média", "Lecture / pause, redémarrer et arrêter la source média sélectionnée."],
-        ["Mixeur audio", "Vumètres, faders, muet et écoute pour les sources audio actives."],
+        ["Graphismes", "En option : les graphismes à l'antenne au-dessus des scènes, en dossiers, avec le vert "
+                       "(Aperçu) et le rouge (Programme) (chapitre 9)."],
+        ["Cues", "En option : les cues avec GO, Pause / Lecture, Stop et Tout arrêter (chapitre 9)."],
+        ["Contrôles média", "Toutes les sources média en lecture ou en pause, avec un grand compte à rebours "
+                            "(chapitre 11)."],
+        ["Mixeur audio", "Vumètres, faders, sourdine et monitoring des sources audio actives."],
         ["Transitions de scène", "Choisir la transition d'OBS, sa durée et ses propriétés, ou la supprimer."],
-        ["Commandes", "Démarrer ou arrêter le stream et l'enregistrement, quitter le studio."],
-    ], [35, 130])
+        ["Commandes", "Démarrer ou arrêter le streaming et l'enregistrement, quitter le studio."],
+    ], [38, 127])
+    s += [P("Entre l'Aperçu et le Programme", h2)]
+    s += [P("La colonne du milieu contient, de haut en bas : l'<b>horloge</b>, <b>Modifier le PGM</b>, "
+            "<b>Transition</b> avec son menu <b>⋮</b>, <b>Transition overlay</b>, les <b>transitions rapides</b>, "
+            "la <b>barre T</b> et les <b>comptes à rebours</b> des médias à l'antenne (chapitre 8).")]
+    s += bullets([
+        "<b>Horloge</b> : l'heure de l'ordinateur (ou d'un fuseau choisi), avec ou sans secondes, en 24 h ou en "
+        "12 h. <b>Configuration → Horloge…</b> la masque ou change sa taille (50 à 200 %) ; elle garde ses "
+        "proportions et sa place.",
+        "<b>Comptes à rebours</b> : une carte par source média à l'antenne (scènes, cues et graphismes), avec son "
+        "nom, son temps restant et une barre de progression. Ambre dans les 10 dernières secondes, rouge dans "
+        "les 5 dernières, gris en pause ; trois au plus, puis « +N ». Les cartes apparaissent et disparaissent "
+        "en fondu. <b>Configuration → Comptes à rebours…</b> les masque ou change leur taille.",
+    ])
+    s += [P("Les couleurs du studio et des fenêtres du plugin suivent le thème d'OBS (Yami, Grey, Acri, Classic, "
+            "Rachni, Light). <b>Configuration → Apparence…</b> garde à la place les couleurs sombres du plugin. "
+            "Le vert de l'Aperçu et le rouge du Programme restent les mêmes partout.")]
 
     # 5 -------------------------------------------------------------
     s += [PageBreak(), P("5. Destinations", h1)]
@@ -412,6 +438,17 @@ def content():
     ])
     s += [P("Changer de scène dans la fenêtre normale d'OBS ne change que la destination par défaut ; les autres "
             "destinations se pilotent depuis Multidestination Studio (ou Companion, chapitre 12).")]
+    s += [P("Transition overlay", h2)]
+    s += [P("<b>Transition</b> ne change que les scènes. Juste en dessous, <b>Transition overlay</b> envoie à "
+            "l'antenne ce qui est au-dessus des scènes, sans y toucher :")]
+    s += bullets([
+        "les <b>graphismes</b> : le Programme devient exactement ce qui est en vert dans le dock Graphismes (des "
+        "graphismes sont ajoutés et retirés) ;",
+        "les retouches faites en Aperçu sur la place d'un <b>média de cue</b> en lecture : la nouvelle place "
+        "apparaît en fondu par-dessus l'ancienne.",
+    ])
+    s += [P("Elle utilise la transition choisie dans le dock Transitions de scène : sa durée pour un fondu, "
+            "tout de suite pour un Cut. Les destinations verrouillées ne changent pas.")]
     s += [P("Transitions rapides", h2)]
     s += [P("Les transitions rapides envoient l'Aperçu au Programme avec une transition et une durée données, sans "
             "changer la transition du dock Transitions de scène. La liste est vide au départ.")]
@@ -447,71 +484,81 @@ def content():
             "d'OBS montre la scène elle-même et un changement de groupe se voit tout de suite à l'antenne.")]
 
     # 9 -------------------------------------------------------------
-    s += [PageBreak(), P("9. Cues", h1)]
-    s += [P("Une cue enchaîne plusieurs scènes, comme une liste de cues dans un logiciel de régie : par exemple "
-            "un compte à rebours vidéo, puis le visuel d'ouverture, puis la caméra. La fonction est optionnelle et "
-            "désactivée par défaut : activez-la avec <b>Configuration → Cues… → Activer les cues</b>. Le dock "
-            "Cues apparaît alors entre Sources et Contrôles média.")]
-    s += shot("La fenêtre de réglage des cues.", 35, "cues-setting.png")
-    s += [P("Créer une cue", h2)]
-    s += steps([
-        "Si vous voulez, sélectionnez dans le dock Scènes les scènes par lesquelles la cue doit commencer.",
-        "Cliquez sur <b>+</b> dans le dock Cues. Donnez un nom à la cue.",
-        "Pour chaque scène, de haut en bas, réglez les colonnes décrites ci-dessous. <b>Ajouter une scène</b>, "
-        "<b>Supprimer la scène</b>, <b>Monter</b> et <b>Descendre</b> modifient la liste.",
-        "Cliquez sur <b>Enregistrer</b>.",
-    ])
+    s += [PageBreak(), P("9. Cues et graphismes", h1)]
+    s += [P("Les deux fonctions sont optionnelles et désactivées par défaut. Activez-les dans <b>Configuration → "
+            "Cues et graphismes…</b> : un interrupteur pour le dock Cues, un pour le dock Graphismes. Un dock "
+            "désactivé est masqué ; ce qu'il contient reste enregistré avec le show.")]
+    s += [P("Cues", h2)]
+    s += [P("Une cue est un groupe d'éléments lancés ensemble ou les uns après les autres, comme dans une liste de "
+            "cues d'un logiciel de régie : par exemple « Post 3 » = changement de scène + piste de clic + vidéo, "
+            "le tout sur un seul GO.")]
     s += table([
-        ["Colonne", "Signification"],
-        ["Scène", "La scène passée à l'antenne à cette étape."],
-        ["Départ", "<b>Automatique</b> : la scène suit la précédente. <b>Sur GO (Espace)</b> : la cue attend "
-                   "l'opérateur avant cette scène (le post-délai et l'Auto-follow de la scène précédente ne "
-                   "servent alors pas). La première scène part avec la cue."],
-        ["Pré-délai", "Attente avant que la scène passe à l'antenne."],
-        ["Transition", "<b>Par défaut</b> (la transition du dock Transitions de scène) ou n'importe quelle "
-                       "transition d'OBS. La première scène n'a pas la sienne : elle utilise la transition qui "
-                       "lance la cue."],
-        ["Durée", "Suit la transition, comme dans le dock d'OBS : avec Par défaut, la durée par défaut (non "
-                  "modifiable) ; avec Coupure, grisée ; avec les autres transitions, modifiable (300 ms "
-                  "proposées)."],
-        ["Auto-follow", "La scène suivante part dès que la vidéo ou le son de cette scène se termine, au lieu "
-                        "d'attendre le post-délai. Le média est cherché dans toutes les destinations."],
-        ["Post-délai", "Attente après le départ de la scène, avant la suivante. Il dure toujours au moins autant "
-                       "que la transition."],
-    ], [38, 127])
-    s += shot("L'éditeur de cue.", 70, "cue-editor.png")
+        ["Élément", "Ce qu'il fait"],
+        ["Changement de scène", "Met une scène à l'antenne, avec sa transition et sa durée."],
+        ["Média", "Lit un fichier vidéo ou audio. Les vidéos jouent dans un <b>overlay</b> au-dessus du "
+                  "Programme de chaque destination : la scène à l'antenne reste dessous et peut toujours être "
+                  "changée à la main. Les fichiers audio n'ont pas d'image."],
+        ["Stop / fondu", "Fait disparaître en fondu un média de la cue, ou tous les médias."],
+    ], [40, 125])
+    s += [P("Créer une cue", h2)]
+    s += bullets([
+        "<b>+ Cue</b> dans la barre d'outils du dock Cues, ou déposez des fichiers média sur le dock (sur une "
+        "cue pour les y ajouter, sur la zone vide pour une nouvelle cue). <b>+ Média</b> ajoute des fichiers "
+        "à la cue sélectionnée.",
+        "Double-cliquez sur une cue pour ouvrir l'<b>éditeur de cue</b> : les éléments à gauche, les réglages de "
+        "l'élément sélectionné à droite.",
+        "<b>Départ</b> : le premier élément part <b>Avec la cue</b> ; chacun des suivants <b>Après le "
+        "précédent</b> (avec son pré-délai et son post-délai), <b>Sur GO</b>, ou <b>À la fin de</b> un média "
+        "choisi (un média de la cue, ou le média d'une scène de la cue).",
+        "<b>Fondus</b> : fondu d'entrée et de sortie par média (image et son), 0,5 s par défaut. La durée de "
+        "chaque média est affichée, pour régler les attentes.",
+        "<b>Placement</b> : sélectionnez un élément vidéo dans le dock Cues : chaque Aperçu le montre au-dessus "
+        "de la scène ; déplacez-le et redimensionnez-le avec les poignées. <b>Clic droit → Afficher dans</b> "
+        "choisit les destinations. Plein écran par défaut.",
+        "Double-cliquez sur un élément média pour ses propriétés OBS (boucle…). Les médias apparaissent dans le "
+        "Mixeur audio et utilisent les sorties audio comme toute source.",
+    ])
     s += [P("Lancer une cue", h2)]
     s += bullets([
-        "Cliquez sur une cue : elle est en Aperçu (le titre de l'Aperçu montre son nom, sa première scène est "
-        "affichée). Appuyez sur <b>Transition</b> ou une <b>transition rapide</b> pour la lancer : sa première "
-        "scène utilise cette transition, puis les scènes passent à l'antenne l'une après l'autre.",
-        "Le bouton <b>Lancer la cue</b> lance directement la cue sélectionnée, avec la transition par défaut. "
-        "<b>Arrêter</b> arrête la cue avec un fondu au noir sur toutes les destinations non verrouillées.",
-        "La cue en cours s'ouvre et sa scène courante est marquée ▶, avec son état : le décompte du pré-délai ou "
-        "du post-délai, ou le temps du média (0:12 / 0:45) avec l'Auto-follow.",
-        "Pendant une cue, vous pouvez continuer à travailler : changer l'Aperçu ne la touche pas. Passer "
-        "vous-même une scène à l'antenne (Transition, transition rapide, T-bar, OBS, Companion) arrête la cue.",
-        "À la fin d'une cue, sa dernière scène reste à l'antenne et l'Aperçu ne change pas : la suite revient à "
-        "l'opérateur (ou mettez la transition vers un fond dans la cue elle-même).",
-        "Suppr (Retour arrière sur un clavier Mac) supprime la cue sélectionnée.",
+        "Cliquez sur une cue : elle passe en Aperçu. <b>Transition</b> ou une transition rapide la lance (sa "
+        "première scène utilise cette transition).",
+        "<b>GO</b> (ou la barre d'espace) fait la suite : l'élément suivant qui attend GO, sinon la cue en "
+        "Aperçu, et la cue suivante de la liste passe en Aperçu.",
+        "<b>Pause / Lecture</b> met en pause la cue en cours (ses médias et ses attentes) ; Lecture ou GO la "
+        "reprend.",
+        "<b>Stop</b> arrête la cue en cours et fait disparaître ses médias en fondu ; la scène à l'antenne "
+        "reste. <b>Tout arrêter</b> fait disparaître en fondu tous les médias de cue.",
+        "Un média joue jusqu'au bout (ou en boucle) même quand la cue suivante démarre ; il s'arrête avec un "
+        "élément Stop / fondu, Stop ou Tout arrêter.",
+        "Pendant la lecture d'un média, les retouches de sa place faites en Aperçu passent à l'antenne avec "
+        "<b>Transition overlay</b> (chapitre 8) ou au GO suivant.",
+        "Mettre vous-même une scène à l'antenne (Transition, transition rapide, barre T, OBS, Companion) arrête "
+        "l'enchaînement de la cue en cours ; ses médias continuent.",
     ])
-    s += [P("GO avec la barre d'espace", h2)]
-    s += [P("Comme dans une liste de cues, vous pouvez tout préparer à l'avance et mener le show avec une seule "
-            "touche. Dans le studio, <b>Espace</b> (ou le bouton <b>GO</b> du dock Cues) fait l'action "
-            "suivante :")]
+    s += [P("Graphismes", h2)]
+    s += [P("Le dock Graphismes met des graphismes à l'antenne au-dessus des scènes, sur toutes les destinations, "
+            "sans les ajouter scène par scène : logos, bandeaux, décomptes, vidéos avec transparence, texte, "
+            "sources navigateur ou Syphon. Les graphismes sont au-dessus des scènes et sous les médias de cue, et "
+            "restent à l'écran quand la scène change.")]
     s += bullets([
-        "une cue qui attend le GO passe à sa scène suivante ;",
-        "sinon, la cue en Aperçu est lancée, avec la transition par défaut, et la cue suivante de la liste passe "
-        "en Aperçu, prête pour le GO suivant ;",
-        "s'il n'y a pas de cue en Aperçu, la première cue passe en Aperçu.",
+        "<b>Ajouter</b> : <b>+</b> dans le dock (un fichier ou n'importe quel type de source OBS), ou déposez des "
+        "fichiers sur le dock ou sur un dossier. Plein écran par défaut sur chaque destination (texte : taille "
+        "d'origine, centré).",
+        "<b>Vert</b> (Aperçu) : le graphisme apparaît dans les Aperçus ; <b>Transition overlay</b> met à "
+        "l'antenne exactement ce qui est en vert. <b>Rouge</b> (Programme) : à l'antenne tout de suite ; éteindre "
+        "le rouge le retire de l'antenne.",
+        "<b>Dossiers</b> : un graphisme prend les scènes et destinations de son dossier, sauf s'il a les siennes "
+        "(<b>clic droit → Scènes et destinations…</b>). Les dossiers ont aussi leur vert et leur rouge : tout le "
+        "dossier d'un coup.",
+        "<b>Comme des sources dans les Aperçus</b> : cliquez sur un graphisme pour le sélectionner (poignées, "
+        "repères), clic droit pour son menu (antenne, Aperçu, propriétés, filtres, transformer, sortie audio, "
+        "scènes et destinations, dossier, renommer, retirer). Cliquez à côté pour revenir à la scène. Les "
+        "graphismes n'apparaissent jamais dans le dock Sources.",
+        "<b>Vidéos</b> : seulement en Aperçu, elles attendent sur leur première image (lancez-les depuis "
+        "Contrôles média) ; elles partent du début quand elles passent à l'antenne. En boucle ou non, par "
+        "graphisme. Sans boucle, une vidéo quitte le Programme d'elle-même à la fin : coupure par défaut, ou "
+        "fondu de sortie qui finit avec la vidéo (<b>clic droit → Fin du média</b>).",
     ])
-    s += [P("Nommez les cues comme vous voulez, par exemple avec le numéro de l'élément du programme. Espace est "
-            "ignoré pendant la saisie dans un champ de texte. Companion peut envoyer le même GO avec la requête "
-            "vendor <b>GoNextCue</b>.")]
-    s += shot("Le dock Cues avec une cue en cours.", 50, "cues-dock.png")
-    s += shot("Une cue en Aperçu : le titre de l'Aperçu montre le nom de la cue.", 45, "cue-preview.png")
-    s += [P("Les cues sont enregistrées avec la collection de scènes. Double-cliquez sur une cue pour la modifier ; "
-            "faites glisser les cues pour les réordonner.")]
 
     # 10 ------------------------------------------------------------
     s += [PageBreak(), P("10. Blending des sorties", h1)]
@@ -570,70 +617,78 @@ def content():
 
     # 11 ------------------------------------------------------------
     s += [PageBreak(), P("11. Audio et médias", h1)]
-    s += [P("Le dock <b>Mixeur audio</b> montre une bande par source audio avec un vumètre, un fader, un bouton "
-            "muet et un menu d'écoute (Écoute désactivée, Écoute seule, Écoute et sortie). Il liste les sources "
-            "audio actives et celles de la scène sélectionnée ; <b>Tout afficher</b> montre toutes les sources "
-            "audio. L'audio est celui d'OBS : il est mixé et envoyé une seule fois, avec la destination par "
-            "défaut.")]
-    s += [P("Le dock <b>Contrôles média</b> pilote la source média sélectionnée : lecture / pause, redémarrer et "
-            "arrêter, avec son temps.")]
-    s += shot("Les docks Contrôles média et Mixeur audio.", 50, "shot14.png")
+    s += [P("Le dock <b>Mixeur audio</b> affiche une tranche par source audio, avec vumètre, fader, sourdine et "
+            "menu de monitoring (Monitoring désactivé, Monitoring uniquement, Monitoring et sortie). Il liste les "
+            "sources audio actives et celles de la scène sélectionnée ; <b>Tout afficher</b> montre toutes les "
+            "sources audio. <b>Configuration → Routage audio…</b> envoie des sources vers d'autres sorties audio "
+            "(périphérique, canaux, mono, panoramique).")]
+    s += [P("Le dock <b>Contrôles média</b> liste toutes les sources média (fichier vidéo ou audio) en lecture "
+            "ou en pause, sans les sélectionner : médias des scènes, des cues et des graphismes, chacun avec sa "
+            "scène, « cue » ou « graphisme ». Chaque ligne a redémarrer, lecture / pause, stop, une barre de "
+            "position, le temps écoulé / total et un grand <b>compte à rebours</b> : ambre dans les 10 dernières "
+            "secondes, rouge dans les 5 dernières, gris en pause. Les images, pages web et textes ne sont pas "
+            "listés.")]
 
     # 12 ------------------------------------------------------------
     s += [PageBreak(), P("12. Companion et Stream Deck", h1)]
-    s += [P("Multidestination Studio est livré avec une version du module <b>OBS Studio</b> de Bitfocus Companion, "
-            "<b>obs-studio-4.0.0-multidestination.3.tgz</b>, jointe à chaque release. C'est le module OBS Studio "
-            "complet plus une section de presets <b>Multidestination Studio</b>, pour piloter le studio depuis un "
-            "Stream Deck. Companion est en anglais : ses libellés sont donnés tels quels.")]
+    s += [P("Multidestination Studio est livré avec une version du module <b>OBS Studio</b> de Bitfocus "
+            "Companion, <b>obs-studio-4.0.0-multidestination.5.tgz</b>, jointe à chaque release. C'est le module "
+            "OBS Studio complet, plus une section de presets <b>Multidestination Studio</b>, pour piloter le "
+            "studio depuis un Stream Deck.")]
     s += [P("Installer le module", h2)]
     s += steps([
-        "Dans OBS : <b>Outils → Paramètres du serveur WebSocket</b>, cochez l'activation du serveur WebSocket, "
-        "et notez le port, l'adresse IP et le mot de passe (Afficher les infos de connexion).",
-        "Téléchargez <b>obs-studio-4.0.0-multidestination.3.tgz</b> depuis la release. Ne le décompressez pas et "
+        "Dans OBS : <b>Outils → Paramètres du serveur WebSocket</b>, cochez <b>Activer le serveur WebSocket</b> "
+        "et notez le port, l'adresse IP et le mot de passe (<b>Afficher les infos de connexion</b>).",
+        "Téléchargez <b>obs-studio-4.0.0-multidestination.5.tgz</b> depuis la release. Ne le décompressez pas et "
         "ne le renommez pas.",
-        "Dans Companion : <b>Modules → Import module package</b>, et choisissez le fichier. Il s'ajoute comme une "
-        "version de plus du module OBS Studio, nommée <b>4.0.0-multidestination.3</b>.",
-        "Dans <b>Connections</b>, ajoutez une connexion OBS Studio avec cette version, ou, si vous en avez déjà "
-        "une, <b>changez sa version de module</b> de la version officielle à <b>4.0.0-multidestination.3</b>. "
-        "L'import du module ne le fait pas pour vous. Saisissez l'adresse, le port et le mot de passe. La "
-        "connexion passe au vert.",
-        "Dans <b>Buttons → Presets → OBS</b>, ouvrez <b>Multidestination Studio</b> et faites glisser les boutons "
-        "sur vos pages.",
+        "Dans Companion : <b>Modules → Import module package</b>, et choisissez le fichier. Il est ajouté comme "
+        "une version de plus du module OBS Studio, nommée <b>4.0.0-multidestination.5</b>.",
+        "Dans <b>Connections</b>, ajoutez une connexion OBS Studio avec cette version ou, si vous en avez déjà "
+        "une, <b>changez sa version de module</b> pour <b>4.0.0-multidestination.5</b>. L'import ne le fait pas "
+        "pour vous. Saisissez l'adresse, le port et le mot de passe. La connexion passe au vert.",
+        "Dans <b>Buttons → Presets → OBS</b>, ouvrez <b>Multidestination Studio</b> et glissez les boutons sur "
+        "vos pages. Les boutons placés avec une ancienne version gardent leur ancien aspect : glissez à nouveau "
+        "les presets.",
     ])
-    s += shot("Companion : le module OBS Studio en version 4.0.0-multidestination.3.", 55, "companion-module.png")
     s += [P("Les boutons", h2)]
+    s += [P("Les boutons affichent un nom seul (scène, cue, transition, graphisme ou source), sans ligne de titre. "
+            "Les boutons de scène se distinguent par la couleur du texte : vert pour l'Aperçu, rouge pour le "
+            "Programme.")]
     s += table([
-        ["Preset", "Effet", "Couleur"],
-        ["Scene to Preview", "Met la scène dans l'Aperçu du studio (un bouton par scène)",
-         "Vert en Aperçu, rouge en Programme"],
-        ["Scene to Program", "Passe la scène à l'antenne sur toutes les destinations non verrouillées qu'elle "
-                             "couvre", "Vert en Aperçu, rouge en Programme"],
+        ["Preset", "Ce qu'il fait", "Couleur"],
+        ["Scene to Preview", "Affiche la scène dans l'Aperçu du studio (un bouton par scène)",
+         "Fond vert en Aperçu"],
+        ["Scene to Program", "Met la scène à l'antenne sur chaque destination non verrouillée qu'elle couvre",
+         "Fond rouge à l'antenne"],
         ["Transition", "Envoie l'Aperçu au Programme avec la transition en cours", "—"],
-        ["Transition With", "Envoie l'Aperçu avec cette transition (un bouton par transition d'OBS)", "—"],
-        ["After a Transition", "Bascule « l'ancien Programme revient en Aperçu »", "Allumé si actif"],
+        ["Overlay Transition", "Graphismes et retouches des médias de cue à l'antenne, sans toucher aux scènes "
+                               "(chapitre 8)", "—"],
+        ["Transition With", "Envoie l'Aperçu avec cette transition (un bouton par transition OBS)", "—"],
+        ["After a Transition", "Bascule « l'ancien Programme revient en Aperçu »", "Bleu si activé"],
         ["Destinations Shown", "Bascule toutes les destinations / seulement celles de la scène sélectionnée",
-         "Allumé si actif"],
-        ["Cue to Preview", "Met la cue en Aperçu ; Transition la lance ensuite (si les cues sont activées)",
-         "Vert en Aperçu, rouge pendant la cue"],
-        ["Stop Cue", "Arrête la cue en cours avec un fondu au noir", "—"],
-        ["Running Cue Status", "Cue en cours, étape et temps restant ; « No cue running » au repos",
+         "Bleu si activé"],
+        ["Cue to Preview", "Met la cue en Aperçu ; Transition la lance ensuite", "Bleu nuit en Aperçu, rouge "
+                                                                                 "pendant la lecture"],
+        ["GO, Pause / Play, Stop, Stop all", "Comme les boutons du dock Cues", "Ambre en pause"],
+        ["Running Cue Status", "La cue en cours et le temps de son média ; « Aucune cue » au repos",
          "Rouge pendant une cue"],
-        ["Group", "Un par groupe de sources : montre la source affichée ; chaque appui affiche la suivante, en "
-                  "Aperçu seulement (à l'antenne à la transition suivante)", "—"],
-        ["Group: show …", "Un par source de chaque groupe : l'affiche et masque les autres", "Allumé si affichée"],
-    ], [35, 85, 45])
-    s += shot("Companion : les presets Multidestination Studio.", 60, "companion-presets.png")
-    s += shot("Companion : les boutons Group Source Selector et le bouton Running Cue Status sur une page.", 55,
-              "companion-groups.png")
-    s += [P("Les boutons suivent le studio en direct, et les nouvelles scènes, transitions et cues apparaissent "
-            "seules dans les presets. Les mêmes fonctions existent en actions et feedbacks nommés "
-            "<b>Multidestination Studio - …</b>. Le plugin répond aussi aux requêtes vendor d'obs-websocket "
-            "(vendor <b>multidestination-studio</b>) pour d'autres logiciels de contrôle. Le guide complet est dans "
-            "le dépôt du projet (docs/companion-module.md).")]
-    s += callout("Une connexion OBS existante garde la version officielle après l'import : passez-la vous-même en "
-                 "4.0.0-multidestination.3, sur chaque ordinateur qui fait tourner Companion. Dans <b>Modules → OBS "
-                 "Studio</b>, l'icône de prise montre la version utilisée. Gardez la connexion sur cette version : "
-                 "une version officielle fait disparaître les boutons Multidestination Studio.", "Important")
+        ["Group", "Un par groupe de sources : la source affichée et sa position (2 / 4) ; chaque appui affiche "
+                  "la suivante, en Aperçu seulement", "—"],
+        ["Group: show …", "Un par source de chaque groupe : l'affiche et masque les autres",
+         "Vert quand affichée"],
+        ["Graphics to Preview / Program", "Un par graphisme et par dossier : vert ou rouge allumé / éteint",
+         "Fond vert / rouge"],
+    ], [38, 82, 45])
+    s += [P("Les boutons suivent le studio en direct, et les nouvelles scènes, transitions, cues, groupes et "
+            "graphismes apparaissent d'eux-mêmes dans les presets. Les mêmes fonctions existent en actions et "
+            "feedbacks nommés <b>Multidestination Studio - …</b>. Le plugin répond aussi aux requêtes vendor "
+            "d'obs-websocket (vendor <b>multidestination-studio</b>) pour d'autres logiciels de pilotage. Le "
+            "guide complet est dans le dépôt du projet (docs/companion-module.md).")]
+    s += callout("Une connexion OBS existante garde sa version après l'import : vous devez la passer vous-même "
+                 "sur 4.0.0-multidestination.5, sur chaque ordinateur qui fait tourner Companion. Dans "
+                 "<b>Modules → OBS Studio</b>, l'icône de prise indique la version utilisée. Gardez la connexion "
+                 "sur cette version : une version officielle retire les boutons Multidestination Studio.",
+                 "Important")
 
     # 13 ------------------------------------------------------------
     s += [PageBreak(), P("13. Configuration", h1)]
@@ -641,24 +696,24 @@ def content():
     s += table([
         ["Réglage", "Choix"],
         ["Après une transition…", "<b>L'ancien Programme revient en Aperçu</b> (recommandé, par défaut), ou "
-                                  "<b>La scène passée à l'antenne reste en Aperçu</b>, utile quand vos scènes ne "
-                                  "couvrent pas les mêmes destinations."],
-        ["Destinations affichées…", "<b>Toutes les destinations, en permanence</b> (recommandé, par défaut), ou "
+                                  "<b>La scène envoyée reste en Aperçu</b>."],
+        ["Destinations affichées…", "<b>Toutes les destinations, tout le temps</b> (recommandé, par défaut), ou "
                                     "<b>Seulement les destinations de la scène sélectionnée</b>."],
-        ["Cues…", "<b>Activer les cues</b> : oui ou non (non par défaut). Affiche le dock Cues (chapitre 9)."],
-        ["Démarrage…", "<b>Ouvrir Multidestination Studio au démarrage d'OBS</b> et <b>Ouvrir chaque destination "
-                       "sur son écran de sortie au démarrage</b> : oui ou non (non par défaut pour les deux)."],
-        ["Configuration de destinations par défaut…", "Un fichier de configuration de destinations "
-                                                       "(chapitre 5) avec lequel chaque nouveau show démarre, "
-                                                       "sans question. <b>Utiliser les destinations de ce "
-                                                       "show</b> en fait la configuration par défaut ; "
-                                                       "<b>Aucune</b> la désactive."],
-        ["Langue…", "Comme OBS, English, Français ou Norsk (Bokmål). Prend effet au redémarrage d'OBS."],
-    ], [42, 123])
-    s += shot("Le menu Configuration.", 40, "settings-menu.png")
-    s += shot("La fenêtre Après une transition.", 45, "after-transition.png")
-    s += shot("Les fenêtres Destinations affichées et Langue.", 60, "shot16.png")
-    s += shot("La fenêtre Démarrage.", 35, "startup-settings.png")
+        ["Cues et graphismes…", "Un interrupteur pour le dock Cues, un pour le dock Graphismes (désactivés par "
+                                "défaut ; chapitre 9)."],
+        ["Démarrage…", "<b>Lancer Multidestination Studio au démarrage</b> et <b>Ouvrir chaque destination sur "
+                       "son écran au démarrage</b> (désactivés par défaut)."],
+        ["Configuration de destinations par défaut…", "Un fichier de configuration de destinations (chapitre 5) "
+                                                      "avec lequel chaque nouveau show commence. <b>Aucune</b> "
+                                                      "le désactive."],
+        ["Langue…", "Comme OBS, English, Français ou Norsk (Bokmål). Pris en compte au redémarrage d'OBS."],
+        ["Apparence…", "<b>Suivre le thème d'OBS</b> (par défaut) ou <b>Couleurs du plugin</b>."],
+        ["Horloge…", "Afficher l'horloge, format (comme l'ordinateur, 24 heures, 12 heures), fuseau (comme "
+                     "l'ordinateur ou choisi), secondes, taille 50 à 200 %. Appliqué tout de suite ; Annuler "
+                     "revient en arrière."],
+        ["Comptes à rebours…", "Afficher les comptes à rebours des médias à l'antenne, taille 50 à 200 %."],
+        ["Routage audio…", "Sorties audio des sources (périphérique, canaux, mono, panoramique)."],
+    ], [45, 120])
 
     # 14 ------------------------------------------------------------
     s += [PageBreak(), P("14. MDS Simulator", h1)]
@@ -730,6 +785,20 @@ def content():
     ], [38, 127])
     s += [P("Une simple collection de scènes OBS (venant d'OBS ou d'un autre logiciel) s'importe ou s'exporte avec "
             "le menu <b>Collection de scènes</b> d'OBS ; elle apparaît ensuite dans <b>Charger un show</b>.")]
+    s += [P("Sauvegarde automatique et copies de secours", h2)]
+    s += [P("Toutes les 5 minutes, s'il y a eu des changements, une copie de secours datée du show (.mdsshow) "
+            "est écrite dans le sous-dossier <b>Autosave</b> du dossier du show. Elle ne contient pas les "
+            "médias : elle utilise les fichiers du dossier Media. Quand la liste des médias change, une copie "
+            "complète (médias compris) est aussi écrite, en arrière-plan. Le show enregistré n'est jamais "
+            "touché. On garde les 10 dernières copies et les 2 dernières copies complètes.")]
+    s += bullets([
+        "<b>Show → Sauvegardes</b> liste les copies, de la plus récente à la plus ancienne (les complètes sont "
+        "marquées). En choisir une l'importe comme un nouveau show nommé « &lt;show&gt; (date heure) » : le "
+        "show ouvert n'est pas touché.",
+        "<b>Show → Sauvegardes → Sauvegarde automatique…</b> la désactive ou change son intervalle (1 à 60 "
+        "minutes) ; <b>Ouvrir le dossier Autosave</b> ouvre le dossier.",
+        "Les trois imports de show du tableau ci-dessus sont dans <b>Show → Importer…</b>.",
+    ])
     s += [P("Le dossier du show", h2)]
     s += [P("Chaque show a un dossier dans <b>Documents/Multidestination Studio/&lt;show&gt;</b>. Chaque fichier "
             "média ajouté au show (déposé dans le studio, choisi dans les propriétés d'une source, un stinger) est "
@@ -802,7 +871,7 @@ def content():
         ["Pas de section Multidestination Studio dans Companion", "Le plus souvent, la connexion OBS utilise "
                                                                   "encore la version officielle : passez sa "
                                                                   "version de module en "
-                                                                  "4.0.0-multidestination.3. Vérifiez ensuite "
+                                                                  "4.0.0-multidestination.5. Vérifiez ensuite "
                                                                   "qu'elle est verte et qu'OBS tourne avec le "
                                                                   "plugin."],
         ["Companion refuse le module", "Importez le fichier .tgz lui-même (pas un .zip) ; mettez Companion à "

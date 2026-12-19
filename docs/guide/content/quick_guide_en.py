@@ -50,11 +50,13 @@ def content():
 
     s += [P("Cues and GO", h2)]
     s += bullets([
-        "Turn on: <b>Configuration Settings → Cues… → Activate Cues</b>.",
-        "<b>+</b> in the Cues dock: list the scenes, with waits and a transition each.",
-        "Each scene starts <b>Automatic</b> or <b>On GO (Space)</b>.",
-        "<b>Space</b> = GO: next scene of a waiting cue, or launch the cue in Preview and put the next one in "
-        "Preview.",
+        "Turn on: <b>Configuration Settings → Cues and graphics…</b>.",
+        "<b>+ Cue</b> in the Cues dock: list scenes, media and stops / fades, with waits and fades.",
+        "After the first, each element starts <b>After previous</b>, <b>On GO</b> or <b>At end of</b> a media.",
+        "<b>Space</b> = GO: next element waiting for GO, or launch the cue in Preview and put the next one in "
+        "Preview. <b>Stop</b> fades out the cue's media; the scene on air stays.",
+        "Graphics: <b>+</b> in the Graphics dock, green = Preview, red = on air; <b>Overlay transition</b> "
+        "puts the green ones on air.",
     ])
 
     s += [P("Projectors", h2)]

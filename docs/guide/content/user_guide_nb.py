@@ -25,10 +25,15 @@ def content():
         "gamma, svartnivå og keystone-korrigering.",
         "<b>En trygg direkteutgang.</b> Det du forbereder i forhåndsvisningen, når aldri sendingen, med mindre du "
         "velger å redigere programmet direkte.",
-        "<b>Cues</b> (valgfritt): spill flere scener etter hverandre, med ventetider, overgang per scene og "
-        "Auto-follow når en video er ferdig.",
+        "<b>Cues</b> (valgfritt): spill scener, video- og lydfiler etter hverandre eller samtidig, med "
+        "ventetider, toninger og start per element (på GO, etter en forsinkelse eller når et medium er ferdig); "
+        "GO, Pause / Spill, Stopp og Stopp alt.",
+        "<b>Grafikk</b> (valgfritt): logoer, navneskilt, videoer, nettleserkilder … på lufta over scenene på "
+        "alle destinasjoner, klargjort i forhåndsvisningen og sendt med sin egen <b>Overgang overlay</b>.",
+        "<b>Verktøy for showet</b>: klokke og nedtelling for mediene i studioet, alle medier som spilles i "
+        "Mediekontroller, automatisk lagring med sikkerhetskopier.",
         "<b>Companion og Stream Deck</b>: en ferdig Companion-modul med knapper for scener, overganger, "
-        "innstillinger, cues og en gruppevelger for kilder.",
+        "innstillinger, cues, grafikk og en gruppevelger for kilder.",
     ])
     s += [P("Krav", h2)]
     s += table([
@@ -80,7 +85,7 @@ def content():
                                            "Åpne likevel."],
         ["Ubuntu", "multidestination-studio-1.4.1-x86_64-linux-gnu.deb", "sudo apt install ./ etterfulgt av "
                                                                          "filnavnet."],
-        ["Companion", "obs-studio-4.0.0-multidestination.3.tgz", "Valgfritt: Companion-modulen (kapittel 12)."],
+        ["Companion", "obs-studio-4.0.0-multidestination.5.tgz", "Valgfritt: Companion-modulen (kapittel 12)."],
     ], [22, 70, 73])
     s += [P("Start OBS. En <b>Multidestination Studio</b>-knapp vises i <b>Kontroller</b>-dokken i OBS, ved siden "
             "av <b>Studiomodus</b>. Samme kommando finnes i <b>Verktøy</b>-menyen, og du kan gi den en hurtigtast "
@@ -112,11 +117,12 @@ def content():
                           "destinasjon, eksport og import av destinasjonsoppsett (kapittel 5 og 10), MDS "
                           "Simulator (kapittel 14)."],
         ["Dokker", "Vis eller skjul hver dokk, Tilbakestill dokker, Fullskjerm (F11)."],
-        ["Show", "Nytt show, Lagre show, Lagre show som, Gi showet nytt navn, Åpne show, Slett show, "
-                 "Eksporter show, Importer show, Importer showmappe, Importer til dette showet, Åpne showmappen "
-                 "(kapittel 15)."],
-        ["Innstillinger", "Etter en overgang, Viste destinasjoner, Cues, Oppstartsinnstillinger, Standard "
-                          "destinasjonsoppsett, Språk (kapittel 13)."],
+        ["Show", "Nytt, Lagre, Lagre som, Gi nytt navn, Åpne, Slett, Eksporter show; Importer… (showfil, "
+                 "showmappe, til dette showet); eksport og import av en scene; Sikkerhetskopier (automatisk "
+                 "lagring); Åpne showmappen (kapittel 15)."],
+        ["Innstillinger", "Etter en overgang, Viste destinasjoner, Cues og grafikk, Oppstartsinnstillinger, "
+                          "Standard destinasjonsoppsett, Språk, Utseende, Klokke, Nedtellinger, Lydruting "
+                          "(kapittel 13)."],
     ], [42, 123])
     s += [P("Ved siden av menyene minner et infotegn om at <b>F11</b> slår fullskjerm av og på. I fullskjerm viser "
             "musen i øvre høyre hjørne <b>Minimer</b>, <b>Avslutt fullskjerm</b> og <b>Avslutt</b>; de forsvinner "
@@ -136,23 +142,42 @@ def content():
             "<b>Hurtigoverganger</b> og <b>T-baren</b> (kapittel 8).")]
     s += shot("En flistopptekst: destinasjonsnavn, Forstørr og Lås (ulåst og låst).", 35, "shot04.png")
     s += [P("Dokker", h2)]
-    s += [P("Som standard står dokkene side om side nederst i vinduet: <b>Scener</b>, <b>Kilder</b>, <b>Cues</b> "
-            "(når cues er slått på), <b>Mediekontroller</b>, <b>Lydmikser</b>, <b>Sceneoverganger</b> og "
-            "<b>Kontrollere</b>. De kan flyttes, endre størrelse, løsnes eller lukkes som OBS-dokker; oppsettet "
-            "lagres med scenesamlingen. <b>Dokker → Tilbakestill dokker</b> gir standardoppsettet tilbake. "
-            "Dokkene Scener, Kilder og Cues ser ut og virker som i OBS, med de samme ikonene.")]
+    s += [P("Som standard ligger dokkene nederst i vinduet, i denne rekkefølgen: <b>Scener</b>, <b>Kilder</b>, "
+            "<b>Grafikk</b> og <b>Cues</b> (når disse funksjonene er slått på), <b>Mediekontroller</b> over "
+            "<b>Lydmikser</b>, <b>Sceneoverganger</b> og <b>Kontrollere</b>. De kan flyttes, endres i størrelse, "
+            "løsnes eller lukkes som OBS-dokker; oppsettet lagres med scenesamlingen. <b>Dokker → Tilbakestill "
+            "dokker</b> gir standardoppsettet tilbake.")]
     s += table([
         ["Dokk", "Rolle"],
-        ["Scener", "Den delte scenelisten, med mapper: legg til, fjern, innstillinger, filtre, ny mappe, endre "
+        ["Scener", "Den felles scenelisten med mapper: legg til, fjern, innstillinger, filtre, ny mappe, "
                    "rekkefølge."],
         ["Kilder", "Kildene i den aktive flisen (destinasjonen du klikket sist), med grupper: legg til, fjern, "
-                   "egenskaper, ny mappe, endre rekkefølge; øye og lås på hver kilde."],
-        ["Cues", "Valgfritt: cues og scenene deres, med status i sanntid (kapittel 9)."],
-        ["Mediekontroller", "Spill av / pause, start på nytt og stopp valgt mediekilde."],
-        ["Lydmikser", "Nivåmålere, fadere, demping og avlytting for de aktive lydkildene."],
+                   "egenskaper, ny mappe, rekkefølge; øye og lås på hver kilde."],
+        ["Grafikk", "Valgfritt: grafikk på lufta over scenene, i mapper, med grønn (forhåndsvisning) og rød "
+                    "(program) (kapittel 9)."],
+        ["Cues", "Valgfritt: cues med GO, Pause / Spill, Stopp og Stopp alt (kapittel 9)."],
+        ["Mediekontroller", "Alle mediekilder som spilles eller står på pause, med stor nedtelling "
+                            "(kapittel 11)."],
+        ["Lydmikser", "Nivåmålere, fadere, demping og lytting for de aktive lydkildene."],
         ["Sceneoverganger", "Velg OBS-overgangen, varigheten og egenskapene, eller fjern den."],
-        ["Kontrollere", "Start eller stopp strømming og opptak, gå ut av studioet."],
+        ["Kontrollere", "Start eller stopp strømming og opptak, avslutt studioet."],
     ], [35, 130])
+    s += [P("Mellom forhåndsvisning og program", h2)]
+    s += [P("Den midterste kolonnen har, ovenfra og ned: <b>klokken</b>, <b>Endre PGM</b>, <b>Overgang</b> med "
+            "<b>⋮</b>-menyen, <b>Overgang overlay</b>, <b>hurtigovergangene</b>, <b>T-baren</b> og "
+            "<b>nedtellingene</b> for mediene på lufta (kapittel 8).")]
+    s += bullets([
+        "<b>Klokke</b>: tiden på datamaskinen (eller i en valgt tidssone), med eller uten sekunder, 24 eller 12 "
+        "timer. <b>Innstillinger → Klokke …</b> skjuler den eller endrer størrelsen (50–200 %); den beholder "
+        "proporsjonene og plassen sin.",
+        "<b>Nedtellinger</b>: ett kort per mediekilde på lufta (scener, cues og grafikk) med navn, gjenstående tid "
+        "og en fremdriftslinje. Gul de siste 10 sekundene, rød de siste 5, grå på pause; maks tre, deretter "
+        "«+N». Kortene tones inn og ut. <b>Innstillinger → Nedtellinger …</b> skjuler dem eller endrer "
+        "størrelsen.",
+    ])
+    s += [P("Fargene i studioet og i pluginens vinduer følger OBS-temaet (Yami, Grey, Acri, Classic, Rachni, "
+            "Light). <b>Innstillinger → Utseende …</b> beholder i stedet pluginens egne mørke farger. Grønn for "
+            "forhåndsvisning og rød for program er de samme overalt.")]
 
     # 5 -------------------------------------------------------------
     s += [PageBreak(), P("5. Destinasjoner", h1)]
@@ -384,6 +409,17 @@ def content():
     ])
     s += [P("Å bytte scene i det vanlige OBS-vinduet endrer bare standarddestinasjonen; de andre destinasjonene "
             "styres fra Multidestination Studio (eller fra Companion, kapittel 12).")]
+    s += [P("Overgang overlay", h2)]
+    s += [P("<b>Overgang</b> endrer bare scenene. Rett under sender <b>Overgang overlay</b> det som ligger over "
+            "scenene på lufta, uten å røre dem:")]
+    s += bullets([
+        "<b>grafikken</b>: programmet blir nøyaktig det som er grønt i Grafikk-dokken (grafikk legges til og "
+        "fjernes);",
+        "endringene gjort i forhåndsvisningen på plasseringen til et <b>cue-medium</b> som spilles: den nye "
+        "plasseringen tones inn over den gamle.",
+    ])
+    s += [P("Den bruker overgangen som er valgt i Sceneoverganger-dokken: varigheten for en toning, med en "
+            "gang for Kutt. Låste destinasjoner endres ikke.")]
     s += [P("Hurtigoverganger", h2)]
     s += [P("Hurtigoverganger sender forhåndsvisningen til programmet med en bestemt overgang og varighet, uten å "
             "endre overgangen i Sceneoverganger-dokken. Listen er tom til å begynne med.")]
@@ -414,67 +450,78 @@ def content():
             "gruppeendring ses på lufta med en gang.")]
 
     # 9 -------------------------------------------------------------
-    s += [PageBreak(), P("9. Cues", h1)]
-    s += [P("En cue spiller flere scener etter hverandre, som en cue-liste i et showkontrollprogram: for eksempel "
-            "en nedtellingsvideo, så åpningsgrafikken, så kameraet. Funksjonen er valgfri og av som standard: slå "
-            "den på med <b>Innstillinger → Cues … → Aktiver cues</b>. Cues-dokken vises da mellom Kilder og "
-            "Mediekontroller.")]
-    s += shot("Innstillingsdialogen for cues.", 35, "cues-setting.png")
-    s += [P("Opprette en cue", h2)]
-    s += steps([
-        "Velg eventuelt, i Scener-dokken, scenene cuen skal begynne med.",
-        "Klikk <b>+</b> i Cues-dokken. Gi cuen et navn.",
-        "For hver scene, ovenfra og ned, setter du kolonnene som er beskrevet nedenfor. <b>Legg til scene</b>, "
-        "<b>Fjern scene</b>, <b>Flytt opp</b> og <b>Flytt ned</b> endrer listen.",
-        "Klikk <b>Lagre</b>.",
-    ])
+    s += [PageBreak(), P("9. Cues og grafikk", h1)]
+    s += [P("Begge funksjonene er valgfrie og slått av som standard. Slå dem på i <b>Innstillinger → Cues og "
+            "grafikk …</b>: én bryter for Cues-dokken, én for Grafikk-dokken. En dokk som er slått av, skjules; "
+            "innholdet lagres fortsatt med showet.")]
+    s += [P("Cues", h2)]
+    s += [P("En cue er en gruppe elementer som startes sammen eller etter hverandre, som i en cueliste i "
+            "showkontrollprogramvare: for eksempel «Post 3» = sceneskifte + klikkspor + video, alt på én GO.")]
     s += table([
-        ["Kolonne", "Betydning"],
-        ["Scene", "Scenen som går på lufta i dette steget."],
-        ["Start", "<b>Automatisk</b>: scenen følger den forrige. <b>På GO (mellomrom)</b>: cuen venter på "
-                  "operatøren før denne scenen (ventetiden etter og Auto-follow for forrige scene brukes da "
-                  "ikke). Første scene starter med cuen."],
-        ["Ventetid før", "Venting før scenen går på lufta."],
-        ["Overgang", "<b>Standard</b> (overgangen i Sceneoverganger-dokken) eller en hvilken som helst "
-                     "OBS-overgang. Første scene har ingen egen: den bruker overgangen som starter cuen."],
-        ["Varighet", "Følger overgangen, som i OBS-dokken: med Standard, standardvarigheten (kan ikke endres); "
-                     "med Kutt, grå; med andre overganger kan den endres (300 ms foreslått)."],
-        ["Auto-follow", "Neste scene starter så snart videoen eller lyden i denne scenen er ferdig, i stedet for "
-                        "etter ventetiden. Mediet søkes i alle destinasjoner."],
-        ["Ventetid etter", "Venting etter at scenen starter, før neste scene. Den varer alltid minst like lenge "
-                           "som overgangen."],
+        ["Element", "Hva det gjør"],
+        ["Sceneskifte", "Sender en scene på lufta, med overgang og varighet."],
+        ["Medium", "Spiller en video- eller lydfil. Videoer spilles i et <b>overlay</b> over programmet på hver "
+                   "destinasjon: scenen på lufta ligger under og kan fortsatt byttes for hånd. Lydfiler har "
+                   "ikke bilde."],
+        ["Stopp / toning", "Toner ut ett medium i cuen, eller alle mediene."],
     ], [38, 127])
-    s += shot("Cue-redigeringen.", 70, "cue-editor.png")
+    s += [P("Lage en cue", h2)]
+    s += bullets([
+        "<b>+ Cue</b> i verktøylinjen i Cues-dokken, eller slipp mediefiler på dokken (på en cue for å legge dem "
+        "til, på det tomme feltet for en ny cue). <b>+ Medier</b> legger filer til den valgte cuen.",
+        "Dobbeltklikk på en cue for å åpne <b>cue-redigereren</b>: elementene til venstre, innstillingene for det "
+        "valgte elementet til høyre.",
+        "<b>Start</b>: det første elementet starter <b>Med cuen</b>; hvert av de neste <b>Etter forrige</b> (med "
+        "ventetid før og etter), <b>På GO</b>, eller <b>Ved slutten av</b> et valgt medium (et medium i cuen, "
+        "eller mediet i en scene i cuen).",
+        "<b>Toninger</b>: inn- og uttoning per medium (bilde og lyd), 0,5 s som standard. Lengden på hvert "
+        "medium vises, så du kan stille inn ventetidene.",
+        "<b>Plassering</b>: velg et videoelement i Cues-dokken: hver forhåndsvisning viser det over scenen; flytt "
+        "og endre størrelse med håndtakene. <b>Høyreklikk → Vis i</b> velger destinasjonene. Fullskjerm som "
+        "standard.",
+        "Dobbeltklikk på et medieelement for OBS-egenskapene (loop …). Mediene vises i Lydmikser og bruker "
+        "lydutgangene som alle andre kilder.",
+    ])
     s += [P("Kjøre en cue", h2)]
     s += bullets([
-        "Klikk på en cue: cuen er i forhåndsvisningen (tittelen på forhåndsvisningen viser navnet, og første "
-        "scene vises). Trykk <b>Overgang</b> eller en <b>hurtigovergang</b> for å kjøre den: første scene bruker "
-        "den overgangen, deretter går scenene på lufta etter hverandre.",
-        "Knappen <b>Kjør cue</b> kjører valgt cue direkte, med standardovergangen. <b>Stopp</b> stopper cuen med "
-        "fade til svart på alle ulåste destinasjoner.",
-        "Cuen som kjører, åpnes, og den aktuelle scenen er merket ▶, med status: nedtellingen av ventetiden før "
-        "eller etter, eller medietiden (0:12 / 0:45) med Auto-follow.",
-        "Mens en cue kjører, kan du jobbe videre: å endre forhåndsvisningen påvirker den ikke. Sender du selv en "
-        "scene på lufta (Overgang, hurtigovergang, T-bar, OBS, Companion), stopper cuen.",
-        "Når en cue er ferdig, blir siste scene stående på lufta, og forhåndsvisningen er uendret: neste steg er "
-        "opp til operatøren (eller legg overgangen til en bakgrunn i selve cuen).",
-        "Delete (Backspace på et Mac-tastatur) sletter valgt cue.",
+        "Klikk på en cue: den går til forhåndsvisningen. <b>Overgang</b> eller en hurtigovergang kjører den "
+        "(den første scenen bruker den overgangen).",
+        "<b>GO</b> (eller mellomromstasten) gjør det neste: neste element som venter på GO, ellers cuen i "
+        "forhåndsvisningen, og neste cue i listen går til forhåndsvisningen.",
+        "<b>Pause / Spill</b> setter cuen som kjører på pause (mediene og ventetidene); Spill eller GO fortsetter.",
+        "<b>Stopp</b> stopper cuen som kjører og toner ut mediene; scenen på lufta blir stående. <b>Stopp alt</b> "
+        "toner ut alle cue-medier.",
+        "Et medium spiller til slutten (eller i loop) selv når neste cue starter; det stopper med et Stopp / "
+        "toning-element, Stopp eller Stopp alt.",
+        "Mens et medium spilles, går endringer i plasseringen gjort i forhåndsvisningen på lufta med <b>Overgang "
+        "overlay</b> (kapittel 8) eller ved neste GO.",
+        "Sender du selv en scene på lufta (Overgang, hurtigovergang, T-bar, OBS, Companion), stopper rekkefølgen "
+        "i cuen som kjører; mediene spiller videre.",
     ])
-    s += [P("GO med mellomromstasten", h2)]
-    s += [P("Som i en cue-liste kan du forberede alt på forhånd og kjøre showet med én tast. I studioet gjør "
-            "<b>mellomrom</b> (eller <b>GO</b>-knappen i Cues-dokken) det neste steget:")]
+    s += [P("Grafikk", h2)]
+    s += [P("Grafikk-dokken sender grafikk på lufta over scenene, på alle destinasjoner, uten å legge den til "
+            "scene for scene: logoer, navneskilt, nedtellinger, videoer med gjennomsiktighet, tekst, nettleser- "
+            "eller Syphon-kilder. Grafikken ligger over scenene og under cue-mediene, og blir stående når scenen "
+            "byttes.")]
     s += bullets([
-        "en cue som venter på GO, går videre til neste scene;",
-        "ellers startes cuen i forhåndsvisningen, med standardovergangen, og neste cue i listen legges i "
-        "forhåndsvisningen, klar for neste GO;",
-        "er det ingen cue i forhåndsvisningen, legges den første cuen der.",
+        "<b>Legg til</b>: <b>+</b> i dokken (en fil eller en hvilken som helst OBS-kildetype), eller slipp filer "
+        "på dokken eller på en mappe. Fullskjerm som standard på hver destinasjon (tekst: opprinnelig størrelse, "
+        "sentrert).",
+        "<b>Grønn</b> (forhåndsvisning): grafikken vises i forhåndsvisningene; <b>Overgang overlay</b> sender "
+        "nøyaktig det som er grønt på lufta. <b>Rød</b> (program): på lufta med en gang; slår du av rødt, "
+        "tas den av lufta.",
+        "<b>Mapper</b>: en grafikk får scenene og destinasjonene til mappen sin, med mindre den har egne "
+        "(<b>høyreklikk → Scener og destinasjoner …</b>). Mappene har også grønt og rødt: hele mappen på en "
+        "gang.",
+        "<b>Som kilder i forhåndsvisningene</b>: klikk på en grafikk for å velge den (håndtak, hjelpelinjer), "
+        "høyreklikk for menyen (på lufta, forhåndsvisning, egenskaper, filtre, transformer, lydutgang, scener "
+        "og destinasjoner, mappe, gi nytt navn, fjern). Klikk ved siden av for å gå tilbake til scenen. "
+        "Grafikk vises aldri i Kilder-dokken.",
+        "<b>Videoer</b>: bare i forhåndsvisningen venter de på første bilde (start dem fra Mediekontroller); de "
+        "starter fra begynnelsen når de går på lufta. Loop eller ikke, per grafikk. Uten loop går en video av "
+        "programmet av seg selv på slutten: kutt som standard, eller en uttoning som slutter med videoen "
+        "(<b>høyreklikk → Slutten av mediet</b>).",
     ])
-    s += [P("Gi cuene navn som du vil, for eksempel med nummeret på programposten. Mellomrom ignoreres mens du "
-            "skriver i et tekstfelt. Companion kan sende samme GO med vendor-forespørselen <b>GoNextCue</b>.")]
-    s += shot("Cues-dokken med en cue som kjører.", 50, "cues-dock.png")
-    s += shot("En cue i forhåndsvisningen: tittelen viser cuens navn.", 45, "cue-preview.png")
-    s += [P("Cues lagres med scenesamlingen. Dobbeltklikk på en cue for å redigere den; dra cuer for å endre "
-            "rekkefølgen.")]
 
     # 10 ------------------------------------------------------------
     s += [PageBreak(), P("10. Utgangsblending", h1)]
@@ -526,92 +573,95 @@ def content():
 
     # 11 ------------------------------------------------------------
     s += [PageBreak(), P("11. Lyd og media", h1)]
-    s += [P("<b>Lydmikser</b>-dokken viser en stripe per lydkilde med nivåmåler, fader, dempeknapp og en "
-            "avlyttingsmeny (Ikke hør kilden, Bare avlytting, Avlytting og utgang). Den viser de aktive lydkildene "
-            "og kildene i valgt scene; <b>Vis alle</b> viser alle lydkildene. Lyden er OBS-lyden: den mikses og "
-            "sendes én gang, med standarddestinasjonen.")]
-    s += [P("<b>Mediekontroller</b>-dokken styrer valgt mediekilde: spill av / pause, start på nytt og stopp, med "
-            "tiden.")]
-    s += shot("Dokkene Mediekontroller og Lydmikser.", 50, "shot14.png")
+    s += [P("<b>Lydmikser</b>-dokken viser en kanalstripe per lydkilde med nivåmåler, fader, demping og en "
+            "lyttemeny (Lytting av, Bare lytting, Lytting og utgang). Den viser de aktive lydkildene og kildene i "
+            "valgt scene; <b>Vis alle</b> viser alle lydkildene. <b>Innstillinger → Lydruting …</b> sender kilder "
+            "til andre lydutganger (enhet, kanaler, mono, panorering).")]
+    s += [P("<b>Mediekontroller</b>-dokken viser alle mediekilder (video- eller lydfil) som spilles eller står på "
+            "pause, uten at du må velge dem: medier i scenene, i cuene og i grafikken, hver merket med scenen, "
+            "«cue» eller «grafikk». Hver linje har start på nytt, spill / pause, stopp, en posisjonslinje, "
+            "spilt / total tid og en stor <b>nedtelling</b>: gul de siste 10 sekundene, rød de siste 5, grå på "
+            "pause. Bilder, nettsider og tekst vises ikke.")]
 
     # 12 ------------------------------------------------------------
     s += [PageBreak(), P("12. Companion og Stream Deck", h1)]
     s += [P("Multidestination Studio leveres med en versjon av <b>OBS Studio</b>-modulen til Bitfocus Companion, "
-            "<b>obs-studio-4.0.0-multidestination.3.tgz</b>, vedlagt hver release. Det er hele OBS "
+            "<b>obs-studio-4.0.0-multidestination.5.tgz</b>, vedlagt hver release. Det er hele OBS "
             "Studio-modulen pluss en <b>Multidestination Studio</b>-seksjon med presets, så en Stream Deck kan "
             "styre studioet. Companion er på engelsk: navnene der er gjengitt som de er.")]
     s += [P("Installere modulen", h2)]
     s += steps([
         "I OBS: <b>Verktøy → Innstillinger for WebSocket-server</b>, slå på WebSocket-serveren, og noter porten, "
         "IP-adressen og passordet (vis tilkoblingsinformasjon).",
-        "Last ned <b>obs-studio-4.0.0-multidestination.3.tgz</b> fra releasen. Ikke pakk den ut og ikke gi den "
+        "Last ned <b>obs-studio-4.0.0-multidestination.5.tgz</b> fra releasen. Ikke pakk den ut og ikke gi den "
         "nytt navn.",
         "I Companion: <b>Modules → Import module package</b>, og velg filen. Den legges til som en ny versjon av "
-        "OBS Studio-modulen, kalt <b>4.0.0-multidestination.3</b>.",
+        "OBS Studio-modulen, kalt <b>4.0.0-multidestination.5</b>.",
         "Under <b>Connections</b> legger du til en OBS Studio-tilkobling med denne versjonen, eller, hvis du "
-        "allerede har en, <b>bytter du modulversjonen</b> fra den offisielle versjonen til "
-        "<b>4.0.0-multidestination.3</b>. Importen gjør ikke dette for deg. Skriv inn adresse, port og passord. "
-        "Tilkoblingen blir grønn.",
+        "allerede har en, <b>bytter du modulversjonen</b> til <b>4.0.0-multidestination.5</b>. Importen gjør "
+        "ikke dette for deg. Skriv inn adresse, port og passord. Tilkoblingen blir grønn.",
         "Under <b>Buttons → Presets → OBS</b> åpner du <b>Multidestination Studio</b> og drar knappene til sidene "
-        "dine.",
+        "dine. Knapper plassert med en eldre versjon beholder det gamle utseendet: dra presetene på nytt.",
     ])
-    s += shot("Companion: OBS Studio-modulen i versjon 4.0.0-multidestination.3.", 55, "companion-module.png")
     s += [P("Knappene", h2)]
+    s += [P("Knappene viser bare et navn (scene, cue, overgang, grafikk eller kilde), uten tittellinje. "
+            "Sceneknappene skilles med tekstfargen: grønn for forhåndsvisning, rød for program.")]
     s += table([
         ["Preset", "Hva den gjør", "Farge"],
-        ["Scene to Preview", "Viser scenen i forhåndsvisningen i studioet (én knapp per scene)",
-         "Grønn i forhåndsvisning, rød i program"],
+        ["Scene to Preview", "Viser scenen i studioets forhåndsvisning (én knapp per scene)",
+         "Grønn bakgrunn i forhåndsvisning"],
         ["Scene to Program", "Sender scenen på lufta på alle ulåste destinasjoner den dekker",
-         "Grønn i forhåndsvisning, rød i program"],
+         "Rød bakgrunn på lufta"],
         ["Transition", "Sender forhåndsvisningen til programmet med gjeldende overgang", "—"],
+        ["Overlay Transition", "Grafikk og endringer på cue-medier på lufta, uten å røre scenene (kapittel 8)",
+         "—"],
         ["Transition With", "Sender forhåndsvisningen med den overgangen (én knapp per OBS-overgang)", "—"],
-        ["After a Transition", "Slår av og på «forrige program går tilbake til forhåndsvisning»", "Lyser når på"],
-        ["Destinations Shown", "Bytter mellom alle destinasjoner / bare de til valgt scene", "Lyser når på"],
-        ["Cue to Preview", "Viser cuen i forhåndsvisningen; Transition kjører den deretter (når cues er på)",
-         "Grønn i forhåndsvisning, rød mens den kjører"],
-        ["Stop Cue", "Stopper cuen som kjører, med fade til svart", "—"],
-        ["Running Cue Status", "Cuen som kjører, steget og tiden igjen; «No cue running» når ingenting kjører",
+        ["After a Transition", "Slår av/på «forrige program går tilbake til forhåndsvisningen»", "Blå når på"],
+        ["Destinations Shown", "Bytter mellom alle destinasjoner / bare de i valgt scene", "Blå når på"],
+        ["Cue to Preview", "Viser cuen i forhåndsvisningen; Overgang kjører den deretter", "Mørkeblå i "
+                                                                                          "forhåndsvisning, rød "
+                                                                                          "mens den kjører"],
+        ["GO, Pause / Play, Stop, Stop all", "Som knappene i Cues-dokken", "Gul på pause"],
+        ["Running Cue Status", "Cuen som kjører og tiden til mediet; «Ingen cue kjører» ellers",
          "Rød mens en cue kjører"],
-        ["Group", "Én per kildegruppe: viser kilden som vises; hvert trykk viser den neste, bare i "
-                  "forhåndsvisningen (på lufta ved neste overgang)", "—"],
-        ["Group: show …", "Én per kilde i hver gruppe: viser den og skjuler de andre", "Lyser mens den vises"],
-    ], [35, 85, 45])
-    s += shot("Companion: Multidestination Studio-presetene.", 60, "companion-presets.png")
-    s += shot("Companion: Group Source Selector-knappene og Running Cue Status-knappen på en side.", 55,
-              "companion-groups.png")
-    s += [P("Knappene følger studioet i sanntid, og nye scener, overganger og cuer dukker opp i presetene av seg "
-            "selv. De samme funksjonene finnes som actions og feedbacks kalt <b>Multidestination Studio - …</b>. "
-            "Pluginen svarer også på vendor-forespørsler i obs-websocket (vendor <b>multidestination-studio</b>) "
-            "for annen kontrollprogramvare. Den fullstendige veiledningen ligger i prosjektets repository "
-            "(docs/companion-module.md).")]
-    s += callout("En eksisterende OBS-tilkobling beholder den offisielle versjonen etter importen: du må selv bytte "
-                 "den til 4.0.0-multidestination.3, på hver datamaskin som kjører Companion. Under <b>Modules → OBS "
-                 "Studio</b> viser plugg-ikonet hvilken versjon som brukes. Behold tilkoblingen på denne versjonen: "
-                 "en offisiell versjon fjerner Multidestination Studio-knappene.", "Viktig")
+        ["Group", "Én per kildegruppe: kilden som vises og posisjonen (2 / 4); hvert trykk viser neste, bare i "
+                  "forhåndsvisningen", "—"],
+        ["Group: show …", "Én per kilde i hver gruppe: viser den og skjuler de andre", "Grønn når den vises"],
+        ["Graphics to Preview / Program", "Én per grafikk og per mappe: grønn eller rød på / av",
+         "Grønn / rød bakgrunn"],
+    ], [38, 82, 45])
+    s += [P("Knappene følger studioet direkte, og nye scener, overganger, cues, grupper og grafikk dukker opp i "
+            "presetene av seg selv. De samme funksjonene finnes som actions og feedbacks kalt "
+            "<b>Multidestination Studio - …</b>. Pluginen svarer også på obs-websocket vendor-forespørsler (vendor "
+            "<b>multidestination-studio</b>) for annen styringsprogramvare. Hele veiledningen ligger i "
+            "prosjektets repository (docs/companion-module.md).")]
+    s += callout("En eksisterende OBS-tilkobling beholder versjonen sin etter importen: du må selv bytte den til "
+                 "4.0.0-multidestination.5, på hver datamaskin som kjører Companion. Under <b>Modules → OBS "
+                 "Studio</b> viser stikkontakt-ikonet hvilken versjon som brukes. Behold tilkoblingen på denne "
+                 "versjonen: en offisiell versjon fjerner Multidestination Studio-knappene.", "Viktig")
 
     # 13 ------------------------------------------------------------
     s += [PageBreak(), P("13. Innstillinger", h1)]
-    s += [P("Disse innstillingene gjelder alle scenesamlingene dine.")]
+    s += [P("Disse innstillingene gjelder for alle scenesamlingene dine.")]
     s += table([
         ["Innstilling", "Valg"],
-        ["Etter en overgang …", "<b>Forrige program går tilbake til forhåndsvisning</b> (anbefalt, standard), eller "
-                                "<b>Scenen som ble sendt på lufta, blir i forhåndsvisning</b>, nyttig når scenene "
-                                "dine ikke dekker de samme destinasjonene."],
-        ["Viste destinasjoner …", "<b>Alle destinasjoner, hele tiden</b> (anbefalt, standard), eller <b>Bare "
-                                  "destinasjonene til den valgte scenen</b>."],
-        ["Cues …", "<b>Aktiver cues</b>: på eller av (av som standard). Viser Cues-dokken (kapittel 9)."],
-        ["Oppstartsinnstillinger …", "<b>Start Multidestination Studio når OBS starter</b> og <b>Åpne hver "
-                                     "destinasjon på utgangsskjermen ved oppstart</b>: på eller av (begge av som "
-                                     "standard)."],
+        ["Etter en overgang …", "<b>Forrige program går tilbake til forhåndsvisningen</b> (anbefalt, standard), "
+                                "eller <b>Scenen som ble sendt, blir i forhåndsvisningen</b>."],
+        ["Viste destinasjoner …", "<b>Alle destinasjoner hele tiden</b> (anbefalt, standard), eller <b>Bare "
+                                  "destinasjonene i valgt scene</b>."],
+        ["Cues og grafikk …", "Én bryter for Cues-dokken, én for Grafikk-dokken (begge av som standard; "
+                              "kapittel 9)."],
+        ["Oppstartsinnstillinger …", "<b>Start Multidestination Studio ved oppstart</b> og <b>Åpne hver "
+                                     "destinasjon på utgangsskjermen ved oppstart</b> (begge av som standard)."],
         ["Standard destinasjonsoppsett …", "En fil med destinasjonsoppsett (kapittel 5) som hvert nytt show "
-                                           "starter med, uten spørsmål. <b>Bruk destinasjonene i dette "
-                                           "showet</b> gjør dem til standard; <b>Ingen</b> slår det av."],
-        ["Språk …", "Samme som OBS, English, Français eller Norsk (bokmål). Gjelder når OBS startes på nytt."],
+                                           "starter med. <b>Ingen</b> slår det av."],
+        ["Språk …", "Som OBS, English, Français eller Norsk (bokmål). Trer i kraft når OBS startes på nytt."],
+        ["Utseende …", "<b>Følg OBS-temaet</b> (standard) eller <b>Pluginens farger</b>."],
+        ["Klokke …", "Vis klokken, format (som PC-en, 24 timer, 12 timer), tidssone (som PC-en eller valgt), "
+                     "sekunder, størrelse 50–200 %. Brukes med en gang; Avbryt går tilbake."],
+        ["Nedtellinger …", "Vis nedtellingene for mediene på lufta, størrelse 50–200 %."],
+        ["Lydruting …", "Lydutgangene til kildene (enhet, kanaler, mono, panorering)."],
     ], [42, 123])
-    s += shot("Innstillinger-menyen.", 40, "settings-menu.png")
-    s += shot("Dialogen Etter en overgang.", 45, "after-transition.png")
-    s += shot("Dialogene Viste destinasjoner og Språk.", 60, "shot16.png")
-    s += shot("Dialogen Oppstartsinnstillinger.", 35, "startup-settings.png")
 
     # 14 ------------------------------------------------------------
     s += [PageBreak(), P("14. MDS Simulator", h1)]
@@ -681,6 +731,19 @@ def content():
     ], [38, 127])
     s += [P("En vanlig scenesamling i OBS (fra OBS eller et annet program) importeres eller eksporteres med "
             "<b>Scenesamling</b>-menyen i OBS; den vises deretter under <b>Åpne show</b>.")]
+    s += [P("Automatisk lagring og sikkerhetskopier", h2)]
+    s += [P("Hvert 5. minutt, hvis noe er endret, skrives en datert sikkerhetskopi av showet (.mdsshow) til "
+            "undermappen <b>Autosave</b> i showmappen. Den inneholder ikke mediene: den bruker filene i "
+            "Media-mappen. Når listen over medier endres, skrives også en fullstendig kopi (med mediene), i "
+            "bakgrunnen. Det lagrede showet røres aldri. De 10 siste kopiene og de 2 siste fullstendige kopiene "
+            "beholdes.")]
+    s += bullets([
+        "<b>Show → Sikkerhetskopier</b> viser kopiene, nyeste først (de fullstendige er merket). Velger du en, "
+        "importeres den som et nytt show kalt «&lt;show&gt; (dato tid)»: showet som er åpent, røres ikke.",
+        "<b>Show → Sikkerhetskopier → Automatisk lagring …</b> slår den av eller endrer intervallet (1–60 "
+        "minutter); <b>Åpne Autosave-mappen</b> åpner mappen.",
+        "De tre showimportene i tabellen over ligger i <b>Show → Importer…</b>.",
+    ])
     s += [P("Showmappen", h2)]
     s += [P("Hvert show har en mappe i <b>Documents/Multidestination Studio/&lt;show&gt;</b> (mappen Dokumenter). "
             "Hver mediefil du legger til i showet (sluppet i studioet, valgt i egenskapene til en kilde, en "
@@ -742,7 +805,7 @@ def content():
                                      "skjermen er tilkoblet."],
         ["Ingen Multidestination Studio-seksjon i Companion", "Som oftest bruker OBS-tilkoblingen fortsatt den "
                                                               "offisielle versjonen: sett modulversjonen til "
-                                                              "4.0.0-multidestination.3. Sjekk deretter at den er "
+                                                              "4.0.0-multidestination.5. Sjekk deretter at den er "
                                                               "grønn og at OBS kjører med pluginen."],
         ["Companion avviser modulen", "Importer selve .tgz-filen (ikke en .zip); oppdater Companion."],
         ["Grensesnittet er på feil språk", "Innstillinger → Språk …, og start OBS på nytt."],

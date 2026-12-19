@@ -68,9 +68,10 @@ def content():
 
     s += [P("7 · Kjør en cue med mellomromstasten", h2)]
     s += steps([
-        "<b>Innstillinger → Cues … → Aktiver cues</b>. Cues-dokken vises.",
-        "<b>+</b> i Cues-dokken, kall cuen <b>Intro</b>. Scener: <b>Velkommen</b>, så <b>Video</b> (Start "
-        "<b>Automatisk</b>, Ventetid etter 3 s), så <b>Taler</b> (Start <b>På GO (mellomrom)</b>). <b>Lagre</b>.",
+        "<b>Innstillinger → Cues og grafikk …</b>, slå på cues. Cues-dokken vises.",
+        "<b>+ Cue</b> i Cues-dokken, kall cuen <b>Intro</b>. Med <b>+ Scene</b>: <b>Velkommen</b>, så "
+        "<b>Video</b> (Start <b>Etter forrige</b>, Ventetid etter 3 s), så <b>Taler</b> (Start <b>På GO</b>). "
+        "<b>Lagre</b>.",
         "Klikk <b>Intro</b> så den er i forhåndsvisningen, og trykk <b>mellomrom</b>. Når cuen venter, trykker du "
         "<b>mellomrom</b> igjen.",
     ])

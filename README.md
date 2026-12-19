@@ -51,14 +51,14 @@ If you used a test version named `destinations-for-obs`, the Windows installer r
 4. Add sources in each destination's Preview, place them with the mouse.
 5. Press **Transition** or **Cut**. Open the destination on its screen from the **Destinations** menu.
 
-Documentation (PDF), in English, French and Norwegian. The PDF guides describe version 1.4.3; what is new in 1.5.0 is in the [1.5.0 release notes](docs/release-notes-1.5.0.md) and in the up-to-date [Companion guide](docs/companion-module.md).
+Documentation (PDF), in English, French and Norwegian.
 
 | Document | English | Français | Norsk |
 |---|---|---|---|
-| User Guide (everything) | [User Guide](docs/Multidestination-Studio-1.4.3-User-Guide.pdf) | [Guide utilisateur](docs/Multidestination-Studio-1.4.3-Guide-utilisateur.pdf) | [Brukerveiledning](docs/Multidestination-Studio-1.4.3-Brukerveiledning.pdf) |
-| Quick Guide (the essentials) | [Quick Guide](docs/Multidestination-Studio-1.4.3-Quick-Guide.pdf) | [Guide rapide](docs/Multidestination-Studio-1.4.3-Guide-rapide.pdf) | [Hurtigguide](docs/Multidestination-Studio-1.4.3-Hurtigguide.pdf) |
-| Tutorial (learn step by step) | [Tutorial](docs/Multidestination-Studio-1.4.3-Tutorial.pdf) | [Tutoriel](docs/Multidestination-Studio-1.4.3-Tutoriel.pdf) | [Veiledning](docs/Multidestination-Studio-1.4.3-Veiledning.pdf) |
-| Companion module (Stream Deck) | [Companion Module Guide](docs/Multidestination-Studio-1.4.3-Companion-Module-Guide.pdf) | — | — |
+| User Guide (everything) | [User Guide](docs/Multidestination-Studio-1.5.0-User-Guide.pdf) | [Guide utilisateur](docs/Multidestination-Studio-1.5.0-Guide-utilisateur.pdf) | [Brukerveiledning](docs/Multidestination-Studio-1.5.0-Brukerveiledning.pdf) |
+| Quick Guide (the essentials) | [Quick Guide](docs/Multidestination-Studio-1.5.0-Quick-Guide.pdf) | [Guide rapide](docs/Multidestination-Studio-1.5.0-Guide-rapide.pdf) | [Hurtigguide](docs/Multidestination-Studio-1.5.0-Hurtigguide.pdf) |
+| Tutorial (learn step by step) | [Tutorial](docs/Multidestination-Studio-1.5.0-Tutorial.pdf) | [Tutoriel](docs/Multidestination-Studio-1.5.0-Tutoriel.pdf) | [Veiledning](docs/Multidestination-Studio-1.5.0-Veiledning.pdf) |
+| Companion module (Stream Deck) | [Companion Module Guide](docs/Multidestination-Studio-1.5.0-Companion-Module-Guide.pdf) | — | — |
 
 To control the studio from Bitfocus Companion or a Stream Deck, see [Companion / Stream Deck](docs/companion-module.md).
 

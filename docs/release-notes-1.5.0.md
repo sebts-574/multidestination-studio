@@ -92,7 +92,7 @@ How to update:
 The full guide: [Companion module](https://github.com/sebts-574/multidestination-studio/blob/main/docs/companion-module.md).
 
 ## Documentation
-The [Companion guide](https://github.com/sebts-574/multidestination-studio/blob/main/docs/companion-module.md) is updated for the new buttons; the other guides are unchanged since 1.4.3 ([docs](https://github.com/sebts-574/multidestination-studio/tree/main/docs)).
+All guides are updated for 1.5.0: User Guide, Quick Guide and Tutorial in English, French and Norwegian, and the Companion Module Guide in English (PDF, [docs](https://github.com/sebts-574/multidestination-studio/tree/main/docs)), and the [Companion guide](https://github.com/sebts-574/multidestination-studio/blob/main/docs/companion-module.md). Some screenshots still show the 1.4 interface.
 
 ## Installation
 - **Windows 10/11**: `multidestination-studio-1.5.0-windows-x64-installer.exe` (not code-signed: SmartScreen may ask for confirmation).

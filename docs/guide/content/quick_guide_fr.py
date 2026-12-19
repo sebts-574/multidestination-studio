@@ -55,11 +55,14 @@ def content():
 
     s += [P("Cues et GO", h2)]
     s += bullets([
-        "Activer : <b>Configuration → Cues… → Activer les cues</b>.",
-        "<b>+</b> dans le dock Cues : listez les scènes, avec des attentes et une transition pour chacune.",
-        "Chaque scène part en <b>Automatique</b> ou <b>Sur GO (Espace)</b>.",
-        "<b>Espace</b> = GO : scène suivante d'une cue qui attend, ou lancer la cue en Aperçu et mettre la "
-        "suivante en Aperçu.",
+        "Activer : <b>Configuration → Cues et graphismes…</b>.",
+        "<b>+ Cue</b> dans le dock Cues : listez scènes, médias et stops / fondus, avec attentes et fondus.",
+        "Après le premier, chaque élément part <b>Après le précédent</b>, <b>Sur GO</b> ou <b>À la fin de</b> "
+        "un média.",
+        "<b>Espace</b> = GO : élément suivant qui attend le GO, ou lancer la cue en Aperçu et mettre la suivante "
+        "en Aperçu. <b>Stop</b> fait disparaître les médias de la cue en fondu ; la scène à l'antenne reste.",
+        "Graphismes : <b>+</b> dans le dock Graphismes, vert = Aperçu, rouge = antenne ; <b>Transition "
+        "overlay</b> met à l'antenne ceux en vert.",
     ])
 
     s += [P("Projecteurs", h2)]
