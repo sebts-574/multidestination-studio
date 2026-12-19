@@ -654,6 +654,7 @@ static QTimer *endTimer = nullptr;
 static void EndWatch()
 {
 	bool any = false;
+	int longest = 0;
 	for (auto &i : items) {
 		if (!i->media || !i->source || i->loop || !i->program || !i->onAir || i->endHandled)
 			continue;
@@ -669,13 +670,15 @@ static void EndWatch()
 		i->program = false;
 		any = true;
 		const int ms = ended ? 0 : int(std::max<int64_t>(0, duration - time));
+		longest = std::max(longest, ms);
 		for (auto &l : layers)
 			SetItemVisible(Find(l.program, l.programItems, i->id), false, ms);
 		obs_log(LOG_INFO, "graphisme « %s » : fin du média, retiré du Programme (%s)",
 			obs_source_get_name(i->source), ms > 0 ? "fondu" : "coupure");
 	}
 	if (any) {
-		UpdateShown(0);
+		/* Remis au début seulement une fois sorti du Programme. */
+		UpdateShown(longest);
 		if (notifier)
 			emit notifier->stateChanged();
 	}
