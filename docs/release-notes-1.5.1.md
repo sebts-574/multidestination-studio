@@ -5,7 +5,7 @@ New since **1.5.0**. Windows, macOS and Linux · OBS Studio 31.1 or later.
 ## Improved
 - **MDS Simulator — layout size**: the room no longer has to be 16:9. Drag the blue handles outside the room (right side, bottom, corner; width and height are free) or click **Layout size…** to type width × height, for example 1920 × 600 for a low, wide room. Layers keep their size; a layer that would stick out is moved just enough to stay inside. The size is saved with the show and in `.mdslayout` files (older shows and layouts open at 1920 × 1080).
 - **MDS Simulator — live view**: the layout keeps its proportions, centered on a plain neutral grey background (no more dark borders or grid lines).
-- **Quick transitions**: they now react when pressed, like **Transition**: lighter and one pixel lower while held, then a brief intermediate shade when released.
+- **Quick transitions**: they light up under the mouse like the other buttons, and react when pressed like **Transition**: lighter and one pixel lower while held, then a brief intermediate shade when released.
 
 ## Installation
 Same files and steps as 1.5.0, with 1.5.1 in their names: see the [README](https://github.com/sebts-574/multidestination-studio#installation). The Companion module is unchanged (4.0.0-multidestination.5).

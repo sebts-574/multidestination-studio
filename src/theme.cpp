@@ -519,6 +519,7 @@ QPushButton[mdsRole="danger"] { background: #1E1214; color: #FF8A82; border: 1px
 QPushButton[mdsRole="danger"]:hover { background: #2A1517; border-color: #7A3434; }
 QPushButton[mdsRole="pill"] { border-radius: 14px; padding: 4px 12px; font-size: 12px; background: #151821; border-color: #262B37; }
 QPushButton[mdsRole="pill"]:checked { background: #22356B; border-color: #2F5FD0; }
+QPushButton[mdsRole="pill"]:hover { background: #232836; border-color: #3E465A; }
 QPushButton[mdsRole="pill"][mdsFlash="true"] { background: #323848; border-color: #3E465A; }
 QPushButton[mdsRole="pill"]:pressed { background: #4C5670; border-color: #6A7594; padding: 5px 12px 3px 12px; }
 QPushButton[mdsRole="icon"], QPushButton[mdsRole="lock"] { background: #151821; border: 1px solid #262B37; border-radius: 6px; padding: 0; color: #A3A9B8; }
