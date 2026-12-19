@@ -233,6 +233,13 @@ bool CueEngine::WatchAfterMedia(const std::string &key)
 		if (!CueMedia::Playing(key))
 			return false;
 		WatchSource(CueMedia::SourceOf(key));
+		/* Média de la cue lancé : OBS le démarre un peu plus tard (son
+		 * état peut encore être « arrêté » juste après le lancement). On
+		 * le suit sans attendre : le suivi (Tick) attend qu'il démarre
+		 * puis qu'il se termine. */
+		if (OBSGetStrongRef(media))
+			return true;
+		return false;
 	}
 	OBSSource src = OBSGetStrongRef(media);
 	if (!src)

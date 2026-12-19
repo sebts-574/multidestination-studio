@@ -104,6 +104,9 @@ bool AnyPending();
 /* « Appliquer au Programme » : les retouches passent à l'antenne tout de
  * suite, d'un coup. */
 void ApplyToProgram(const std::string &id);
+/* Toutes les retouches en attente passent à l'antenne (Transition) :
+ * fondu enchaîné de durationMs (0 : tout de suite). */
+void ApplyPendingOnTake(int durationMs);
 /* Met en pause / reprend un média en lecture (sans fondu). */
 void SetPaused(const std::string &id, bool paused);
 bool AnyPlaying();

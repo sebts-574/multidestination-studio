@@ -1359,16 +1359,8 @@ CuesPanel::CuesPanel(QWidget *parent) : QWidget(parent)
 			     " font-size: 12px; }");
 	headLayout->addWidget(status);
 	/* Retouches d'un média en lecture faites en Aperçu : elles passent à
-	 * l'antenne au prochain GO, ou tout de suite avec ce bouton. */
-	applyButton = new QPushButton(Tr("MDS.CueApplyProgram"), head);
-	applyButton->setToolTip(Tr("MDS.CueApplyProgramTip"));
-	applyButton->setVisible(false);
-	connect(applyButton, &QPushButton::clicked, this, [this]() {
-		const std::string mediaId = CurrentMediaId();
-		if (!mediaId.empty())
-			CueMedia::ApplyToProgram(mediaId);
-	});
-	headLayout->addWidget(applyButton);
+	 * l'antenne avec la Transition (ou au prochain GO). */
+
 	layout->addWidget(head);
 
 	tree = new OrganizerTree(this);
@@ -1443,10 +1435,7 @@ CuesPanel::CuesPanel(QWidget *parent) : QWidget(parent)
 			});
 			CueMedia::Info info;
 			if (CueMedia::Get(mediaId, info) && !info.audioOnly) {
-				QAction *apply = menu.addAction(Tr("MDS.CueApplyProgram"));
-				apply->setEnabled(CueMedia::Pending(mediaId));
-				connect(apply, &QAction::triggered, this,
-					[mediaId]() { CueMedia::ApplyToProgram(mediaId); });
+
 				QMenu *where = menu.addMenu(Tr("MDS.CueShowIn"));
 				for (Destination *d : Manager::Get().Destinations()) {
 					if (!d->Attached() || (d->IsMain() && d->Disabled()))
@@ -1705,10 +1694,7 @@ void CuesPanel::UpdateStatus()
 	if (!status)
 		return;
 	const CueEngine &engine = CueEngine::Get();
-	if (applyButton) {
-		const std::string mediaId = CurrentMediaId();
-		applyButton->setVisible(!mediaId.empty() && CueMedia::Pending(mediaId));
-	}
+
 	if (pauseButton) {
 		const bool paused = engine.Paused();
 		pauseButton->setEnabled(engine.CanPause());

@@ -572,6 +572,59 @@ Notifier *Signals()
 	return notifier;
 }
 
+/* Nouvelle position d'un média à l'antenne en fondu enchaîné : le même
+ * média est posé une seconde fois à sa nouvelle place (même lecture, même
+ * son), il apparaît pendant que l'ancien disparaît, puis l'ancien est
+ * retiré. */
+static void CrossfadeTo(Overlay &o, const std::string &id, const Placement &p, int ms)
+{
+	obs_sceneitem_t *old = LiveItem(o, id);
+	if (!old)
+		return;
+	if (ms <= 0 || !obs_sceneitem_visible(old)) {
+		ApplyPlacement(old, p, o.dest);
+		return;
+	}
+	obs_scene_t *scene = obs_scene_from_source(o.live);
+	obs_sceneitem_t *fresh = scene ? obs_scene_add(scene, obs_sceneitem_get_source(old)) : nullptr;
+	if (!fresh) {
+		ApplyPlacement(old, p, o.dest);
+		return;
+	}
+	obs_sceneitem_set_visible(fresh, false);
+	ApplyPlacement(fresh, p, o.dest);
+	obs_sceneitem_set_blending_mode(fresh, obs_sceneitem_get_blending_mode(old));
+	/* Juste au-dessus de l'ancien. */
+	const int oldIndex = obs_sceneitem_get_order_position(old);
+	obs_sceneitem_set_order_position(fresh, oldIndex + 1);
+	const int64_t oldId = obs_sceneitem_get_id(old);
+	o.items[id] = obs_sceneitem_get_id(fresh);
+	SetItemVisible(fresh, true, ms);
+	SetItemVisible(old, false, ms);
+	OBSWeakSource weakScene = OBSGetWeakRef(o.live);
+	QTimer::singleShot(ms + 300, qApp, [weakScene, oldId]() {
+		OBSSource s = OBSGetStrongRef(weakScene);
+		if (obs_sceneitem_t *it = ItemIn(s, oldId))
+			obs_sceneitem_remove(it);
+	});
+}
+
+void ApplyPendingOnTake(int durationMs)
+{
+	for (auto &m : medias) {
+		if (!m->pending)
+			continue;
+		if (editing == m->id)
+			CommitEdit();
+		for (auto &o : overlays)
+			CrossfadeTo(o, m->id, PlacementOf(*m, o.dest), durationMs);
+		m->pending = false;
+		obs_log(LOG_INFO, "média de cue « %s » : retouches passées à l'antenne avec la transition",
+			m->name.c_str());
+	}
+	emit Signals() -> stateChanged();
+}
+
 void Start()
 {
 	Signals();
@@ -595,6 +648,10 @@ void Start()
 	connections.push_back(
 		QObject::connect(&mgr, &Manager::destinationsChanged, notifier, []() { SyncOverlays(); }));
 	connections.push_back(QObject::connect(&mgr, &Manager::loaded, notifier, []() { BuildOverlays(); }));
+	/* Retouches faites en Aperçu : elles passent à l'antenne avec la
+	 * Transition (fondu enchaîné de la durée de la transition). */
+	connections.push_back(QObject::connect(&mgr, &Manager::programTaking, notifier,
+					       [](OBSSource, int durationMs) { ApplyPendingOnTake(durationMs); }));
 	connections.push_back(QObject::connect(&mgr, &Manager::aboutToRemove, notifier, [](Destination *d) {
 		for (auto it = overlays.begin(); it != overlays.end(); ++it) {
 			if (it->dest != d)
