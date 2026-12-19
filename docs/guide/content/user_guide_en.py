@@ -677,19 +677,22 @@ def content():
         "<b>Add layer</b>: give it a name and choose its destination. A layer of a blended destination shows "
         "all its outputs at their place in the output blending layout; their overlaps add up as on the real "
         "projectors.",
-        "The room is a 16:9 area (a 1920 × 1080 grid) that fits any screen. Drag a layer to move it. Drag one "
+        "The room is the <b>layout</b>: 1920 × 1080 by default, on a grid of 120. Drag a layer to move it. Drag one "
         "of its eight handles (corners and middle of each side) to resize it: the proportions of the "
         "destination are kept, the opposite corner or side stays in place, and a wide destination (for example "
         "2000×700) is scaled down to fit.",
-        "The view stops just under the lowest layer, so a lower window keeps the layers large. <b>Whole "
-        "room</b> shows the whole room again, for example to place a layer lower down.",
+        "<b>Layout size</b>: drag the blue handles outside the room (right side, bottom, corner; width and "
+        "height are free), or click <b>Layout size…</b> to type width × height, for example 1920 × 600 for a "
+        "low, wide room. Layers keep their size; a layer that would stick out is moved just enough to stay "
+        "inside. The size is saved with the show and in .mdslayout files.",
         "Double-click a layer (or right-click → <b>Edit…</b>) to type its <b>Size</b> and <b>Position</b> in "
         "the room grid. The height follows the width: give several layers the same width to make them exactly "
         "the same size.",
         "Right-click a layer to change its destination, edit it, <b>Duplicate</b> it (the same destination shown "
         "twice) or remove it.",
         "<b>Show on screen</b> opens the live view in its own window, covering the screen you choose: each "
-        "layer shows only its image with a thin outline (no header, no handles) and is locked. The Simulator "
+        "layer shows only its image with a thin outline (no header, no handles) and is locked. The layout "
+        "keeps its proportions, centered on a neutral grey background. The Simulator "
         "window stays open to set the layers up; <b>Close live view</b> there, or <b>Esc</b> in the live view, "
         "closes it. It also closes if its screen is unplugged.",
         "The layout is saved with the show, and goes with it in Export show. <b>Export layout…</b> and "

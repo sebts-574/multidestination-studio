@@ -730,12 +730,15 @@ def content():
         "<b>Ajouter un layer</b> : donnez-lui un nom et choisissez sa destination. Le layer d'une destination "
         "blendée montre toutes ses sorties à leur place dans le layout du blending ; leurs recouvrements "
         "s'additionnent comme sur les vrais projecteurs.",
-        "La salle est une zone 16:9 (une grille de 1920 × 1080) qui s'adapte à tout écran. Faites glisser un "
+        "La salle est le <b>layout</b> : 1920 × 1080 par défaut, sur une grille de 120. Faites glisser un "
         "layer pour le déplacer. Tirez l'une de ses huit poignées (coins et milieu de chaque côté) pour le "
         "redimensionner : les proportions de la destination sont gardées, le coin ou le côté opposé reste en "
         "place, et une destination très large (par exemple 2000×700) est réduite pour tenir.",
-        "La vue s'arrête juste sous le layer le plus bas : une fenêtre moins haute garde des layers grands. "
-        "<b>Toute la salle</b> remontre toute la salle, par exemple pour placer un layer plus bas.",
+        "<b>Taille du layout</b> : tirez les poignées bleues à l'extérieur de la salle (côté droit, bas, coin ; "
+        "largeur et hauteur libres), ou cliquez sur <b>Taille du layout…</b> pour taper largeur × hauteur, par "
+        "exemple 1920 × 600 pour une salle basse et large. Les layers gardent leur taille ; un layer qui "
+        "dépasserait est ramené juste assez pour rester dedans. La taille est enregistrée avec le show et dans "
+        "les fichiers .mdslayout.",
         "Double-cliquez sur un layer (ou clic droit → <b>Modifier…</b>) pour taper sa <b>Taille</b> et sa "
         "<b>Position</b> dans la grille de la salle. La hauteur suit la largeur : donnez la même largeur à "
         "plusieurs layers pour qu'ils aient exactement la même taille.",
@@ -743,6 +746,7 @@ def content():
         "destination montrée deux fois) ou le supprimer.",
         "<b>Afficher sur un écran</b> ouvre la vue live dans sa propre fenêtre, qui couvre l'écran choisi : "
         "chaque layer ne montre que son image avec un fin contour (ni en-tête ni poignées) et est verrouillé. "
+        "Le layout garde ses proportions, centré sur un fond gris neutre. "
         "La fenêtre du Simulator reste ouverte pour régler les layers ; <b>Fermer la vue live</b>, ou "
         "<b>Échap</b> dans la vue live, la ferme. Elle se ferme aussi si son écran est débranché.",
         "Le layout est enregistré avec le show et part avec lui dans Exporter le show. <b>Exporter le "

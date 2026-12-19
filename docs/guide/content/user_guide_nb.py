@@ -677,19 +677,22 @@ def content():
         "<b>Legg til lag</b>: gi laget et navn og velg destinasjonen. Et lag med en blendet destinasjon viser "
         "alle utgangene på plassen sin i blendingslayouten; overlappene legges sammen som på de ekte "
         "projektorene.",
-        "Rommet er et 16:9-område (et rutenett på 1920 × 1080) som passer på alle skjermer. Dra et lag for å "
+        "Rommet er <b>layouten</b>: 1920 × 1080 som standard, på et rutenett på 120. Dra et lag for å "
         "flytte det. Dra ett av de åtte håndtakene (hjørnene og midt på hver side) for å endre størrelsen: "
         "destinasjonens proporsjoner beholdes, motsatt hjørne eller side blir stående, og en svært bred "
         "destinasjon (for eksempel 2000×700) skaleres ned så den får plass.",
-        "Visningen slutter rett under det nederste laget, så et lavere vindu beholder store lag. <b>Hele "
-        "rommet</b> viser hele rommet igjen, for eksempel for å plassere et lag lenger ned.",
+        "<b>Layoutstørrelse</b>: dra de blå håndtakene utenfor rommet (høyre side, bunn, hjørne; bredde og høyde "
+        "er frie), eller klikk <b>Layoutstørrelse…</b> for å skrive inn bredde × høyde, for eksempel 1920 × 600 "
+        "for et lavt, bredt rom. Lagene beholder størrelsen; et lag som ville stikke ut, flyttes akkurat nok til "
+        "å bli inne. Størrelsen lagres med showet og i .mdslayout-filer.",
         "Dobbeltklikk på et lag (eller høyreklikk → <b>Rediger…</b>) for å skrive inn <b>Størrelse</b> og "
         "<b>Posisjon</b> i rutenettet for rommet. Høyden følger bredden: gi flere lag samme bredde for å gjøre "
         "dem nøyaktig like store.",
         "Høyreklikk et lag for å bytte destinasjon, redigere det, duplisere det (<b>Dupliser</b>: samme "
         "destinasjon vist to ganger) eller fjerne det.",
         "<b>Vis på skjerm</b> åpner direktevisningen i et eget vindu som dekker skjermen du velger: hvert lag "
-        "viser bare bildet med en tynn kant (ingen topptekst, ingen håndtak) og er låst. Simulator-vinduet "
+        "viser bare bildet med en tynn kant (ingen topptekst, ingen håndtak) og er låst. Layouten beholder "
+        "proporsjonene, sentrert på en nøytral grå bakgrunn. Simulator-vinduet "
         "forblir åpent for å sette opp lagene; <b>Lukk direktevisningen</b> der, eller <b>Esc</b> i "
         "direktevisningen, lukker den. Den lukkes også hvis skjermen kobles fra.",
         "Layouten lagres med showet og følger med i Eksporter show. <b>Eksporter layout…</b> og <b>Importer "

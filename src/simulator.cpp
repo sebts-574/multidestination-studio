@@ -74,8 +74,14 @@ namespace Simulator {
 
 namespace {
 
-constexpr double ROOM_W = 1920.0;
-constexpr double ROOM_H = 1080.0;
+/* Taille du layout (la salle), en unités de la salle ; enregistrée avec le
+ * show et dans les fichiers .mdslayout. 1920 × 1080 par défaut. */
+constexpr double DEFAULT_ROOM_W = 1920.0;
+constexpr double DEFAULT_ROOM_H = 1080.0;
+constexpr double MIN_ROOM = 120.0;
+constexpr double MAX_ROOM = 16384.0;
+double roomW = DEFAULT_ROOM_W;
+double roomH = DEFAULT_ROOM_H;
 constexpr int HEADER_H = 22;
 /* Bord autour d'un layer : c'est là que sont les poignées de taille. */
 constexpr int HANDLE = 7;
@@ -153,7 +159,16 @@ QJsonObject LayersToJson(bool byName)
 	}
 	QJsonObject root;
 	root["layers"] = list;
+	root["width"] = roomW;
+	root["height"] = roomH;
 	return root;
+}
+
+/* Taille du layout d'un fichier ou d'un show (1920 × 1080 s'il n'en a pas). */
+void RoomSizeFromJson(const QJsonObject &root)
+{
+	roomW = std::clamp(root["width"].toDouble(DEFAULT_ROOM_W), MIN_ROOM, MAX_ROOM);
+	roomH = std::clamp(root["height"].toDouble(DEFAULT_ROOM_H), MIN_ROOM, MAX_ROOM);
 }
 
 std::vector<Layer> LayersFromJson(const QJsonObject &root, bool byName)
@@ -234,10 +249,10 @@ bool EditLayer(QWidget *parent, Layer &l, bool creating, double aspect = 16.0 / 
 		s->setValue(int(std::lround(value)));
 		return s;
 	};
-	auto *widthSpin = spin(40, int(ROOM_W), l.w);
-	auto *heightSpin = spin(1, int(ROOM_H), l.w / aspect);
-	auto *xSpin = spin(-int(ROOM_W), int(ROOM_W), l.x);
-	auto *ySpin = spin(0, int(ROOM_H), l.y);
+	auto *widthSpin = spin(40, int(roomW), l.w);
+	auto *heightSpin = spin(1, int(roomH), l.w / aspect);
+	auto *xSpin = spin(-int(roomW), int(roomW), l.x);
+	auto *ySpin = spin(0, int(roomH), l.y);
 	auto *sizeRow = new QHBoxLayout();
 	sizeRow->addWidget(widthSpin);
 	sizeRow->addWidget(new QLabel("×", &dialog));
@@ -357,6 +372,7 @@ public:
 	{
 		setAttribute(Qt::WA_OpaquePaintEvent);
 		setMinimumSize(320, 180);
+		setMouseTracking(true);
 	}
 
 	void Rebuild();
@@ -368,43 +384,37 @@ public:
 	 * poignées ; on les règle dans la fenêtre du Simulator. */
 	void SetLive(bool on);
 	bool Live() const { return live; }
-	/* Vue ajustée aux layers (par défaut) : la salle n'est montrée que
-	 * jusque sous le layer le plus bas, pour qu'une fenêtre basse garde des
-	 * layers grands. Off : toute la salle. La vue live montre toujours
-	 * toute la salle. */
-	void SetWholeRoom(bool on)
-	{
-		wholeRoom = on;
-		Relayout();
-	}
-	/* Pendant un déplacement, la hauteur montrée ne bouge pas (sinon tout
-	 * changerait d'échelle sous la souris) ; elle se réajuste au lâcher. */
-	void SetDragging(bool on)
-	{
-		dragging = on;
-		if (!on)
-			Relayout();
-	}
 
 	void EditLayerOf(const std::string &layerId);
 	void RemoveLayer(const std::string &layerId);
 	void DuplicateLayer(const std::string &layerId);
 	void SetDestination(const std::string &layerId, const std::string &destId);
+	/* Nouvelle taille du layout. Les layers qui dépasseraient sont
+	 * ramenés juste assez pour y rester (leurs tailles ne changent pas). */
+	void SetRoomSize(double w, double h);
 
 protected:
 	void paintEvent(QPaintEvent *) override;
 	void resizeEvent(QResizeEvent *) override { Relayout(); }
+	/* Poignées du layout (bord droit, bord bas, coin), juste à l'extérieur. */
+	void mousePressEvent(QMouseEvent *event) override;
+	void mouseMoveEvent(QMouseEvent *event) override;
+	void mouseReleaseEvent(QMouseEvent *event) override;
+	void leaveEvent(QEvent *) override;
 
 private:
-	double ShownHeight();
+	int RoomEdgesAt(const QPointF &pos) const;
+	QRectF RoomHandle(int edges) const;
+	void FitLayers();
 
 	std::vector<LayerTile *> tiles;
 	double scale = 1.0;
 	bool live = false;
-	bool wholeRoom = false;
-	bool dragging = false;
-	double shownH = ROOM_H;
 	QPointF origin;
+	int roomHover = 0;
+	int roomDrag = 0;
+	QPointF roomPress;
+	double roomStartW = 0.0, roomStartH = 0.0;
 };
 
 LayerTile::LayerTile(const std::string &layerId, RoomView *roomView) : QFrame(roomView), id(layerId), view(roomView)
@@ -665,7 +675,6 @@ void LayerTile::mousePressEvent(QMouseEvent *event)
 	startW = l->w;
 	edges = EdgesAt(event->position());
 	drag = edges ? Drag::Resize : Drag::Move;
-	view->SetDragging(true);
 	UpdateCursor(edges);
 	event->accept();
 }
@@ -693,8 +702,8 @@ void LayerTile::mouseMoveEvent(QMouseEvent *event)
 		return std::round(v / 10.0) * 10.0;
 	};
 	if (drag == Drag::Move) {
-		l->x = std::clamp(snap(startX + delta.x()), -l->w + 40.0, ROOM_W - 40.0);
-		l->y = std::clamp(snap(startY + delta.y()), 0.0, ROOM_H - 40.0);
+		l->x = std::clamp(snap(startX + delta.x()), -l->w + 40.0, roomW - 40.0);
+		l->y = std::clamp(snap(startY + delta.y()), 0.0, roomH - 40.0);
 	} else {
 		/* Les proportions sont gardées : la largeur suit la poignée (un bord
 		 * haut ou bas change la hauteur, et donc la largeur), le côté ou le
@@ -708,7 +717,7 @@ void LayerTile::mouseMoveEvent(QMouseEvent *event)
 			dw = std::abs(fromX) >= std::abs(fromY) ? fromX : fromY;
 		else
 			dw = (edges & (EDGE_L | EDGE_R)) ? fromX : fromY;
-		const double maxW = std::max(40.0, std::min(ROOM_W, (ROOM_H - HEADER_H) * a));
+		const double maxW = std::max(40.0, std::min(roomW, (roomH - HEADER_H) * a));
 		const double w = std::clamp(snap(startW + dw), 40.0, maxW);
 		const double startH = startW / a;
 		const double h = w / a;
@@ -737,7 +746,6 @@ void LayerTile::mouseReleaseEvent(QMouseEvent *event)
 		drag = Drag::None;
 		edges = 0;
 		UpdateCursor(EdgesAt(event->position()));
-		view->SetDragging(false);
 		MarkChanged();
 	}
 	event->accept();
@@ -877,30 +885,15 @@ void RoomView::Forget(Destination *d)
 		t->Forget(d);
 }
 
-double RoomView::ShownHeight()
-{
-	if (dragging)
-		return shownH;
-	double bottom = 0.0;
-	bool any = false;
-	for (LayerTile *t : tiles) {
-		if (const Layer *l = FindLayer(t->Id())) {
-			bottom = std::max(bottom, l->y + l->w / std::max(0.01, t->Aspect()));
-			any = true;
-		}
-	}
-	/* Une case de grille sous le layer le plus bas (place pour l'en-tête
-	 * et pour descendre un layer). */
-	shownH = (live || wholeRoom || !any) ? ROOM_H : std::clamp(bottom + 120.0, 240.0, ROOM_H);
-	return shownH;
-}
-
 void RoomView::Relayout()
 {
-	const double margin = 12.0;
-	const double roomH = ShownHeight();
-	scale = std::max(0.05, std::min((width() - 2 * margin) / ROOM_W, (height() - 2 * margin) / roomH));
-	origin = QPointF((width() - ROOM_W * scale) / 2.0, (height() - roomH * scale) / 2.0);
+	/* Poignée du layout tirée : l'échelle et la place ne bougent pas sous
+	 * la souris ; la vue se recadre au lâcher. */
+	if (!roomDrag) {
+		const double margin = live ? 12.0 : 22.0;
+		scale = std::max(0.05, std::min((width() - 2 * margin) / roomW, (height() - 2 * margin) / roomH));
+		origin = QPointF((width() - roomW * scale) / 2.0, (height() - roomH * scale) / 2.0);
+	}
 	for (LayerTile *t : tiles) {
 		const Layer *l = FindLayer(t->Id());
 		if (!l)
@@ -919,12 +912,16 @@ void RoomView::Relayout()
 void RoomView::paintEvent(QPaintEvent *)
 {
 	QPainter p(this);
+	/* Vue live : fond gris neutre partout, sans lignes. */
+	if (live) {
+		p.fillRect(rect(), Theme::C(QColor(0x24, 0x27, 0x2e)));
+		return;
+	}
 	p.fillRect(rect(), Theme::C(QColor(0x1b, 0x1d, 0x22)));
-	const double roomH = shownH;
-	const QRectF area(origin, QSizeF(ROOM_W * scale, roomH * scale));
+	const QRectF area(origin, QSizeF(roomW * scale, roomH * scale));
 	p.fillRect(area, Theme::C(QColor(0x24, 0x27, 0x2e)));
 	p.setPen(Theme::C(QColor(0x2e, 0x32, 0x3b)));
-	for (double gx = 0; gx <= ROOM_W; gx += 120.0)
+	for (double gx = 0; gx <= roomW; gx += 120.0)
 		p.drawLine(QPointF(area.left() + gx * scale, area.top()),
 			   QPointF(area.left() + gx * scale, area.bottom()));
 	for (double gy = 0; gy <= roomH; gy += 120.0)
@@ -933,6 +930,119 @@ void RoomView::paintEvent(QPaintEvent *)
 	if (layers.empty()) {
 		p.setPen(Theme::C(QColor(0x8c, 0x92, 0xa3)));
 		p.drawText(area, Qt::AlignCenter | Qt::TextWordWrap, Tr("MDS.SimEmpty"));
+	}
+	/* Poignées du layout : bleues, pour ne pas les confondre avec celles
+	 * des layers. */
+	const int active = roomDrag ? roomDrag : roomHover;
+	for (int e : {int(EDGE_R), int(EDGE_B), int(EDGE_R | EDGE_B)}) {
+		const QRectF r = RoomHandle(e);
+		p.fillRect(r, e == active ? Theme::C(QColor(0x9d, 0xb4, 0xf5)) : Theme::C(QColor(0x6e, 0x8c, 0xe6)));
+		p.setPen(Theme::C(QColor(0xeb, 0xee, 0xf5)));
+		p.drawRect(r.adjusted(0.5, 0.5, -0.5, -0.5));
+	}
+}
+
+QRectF RoomView::RoomHandle(int edges) const
+{
+	constexpr double size = 9.0, gap = 3.0;
+	const QRectF area(origin, QSizeF(roomW * scale, roomH * scale));
+	const double x = (edges & EDGE_R) ? area.right() + gap : area.center().x() - size / 2.0;
+	const double y = (edges & EDGE_B) ? area.bottom() + gap : area.center().y() - size / 2.0;
+	return QRectF(x, y, size, size);
+}
+
+int RoomView::RoomEdgesAt(const QPointF &pos) const
+{
+	if (live)
+		return 0;
+	for (int e : {int(EDGE_R | EDGE_B), int(EDGE_R), int(EDGE_B)}) {
+		if (RoomHandle(e).adjusted(-4, -4, 4, 4).contains(pos))
+			return e;
+	}
+	return 0;
+}
+
+void RoomView::mousePressEvent(QMouseEvent *event)
+{
+	const int e = RoomEdgesAt(event->position());
+	if (event->button() != Qt::LeftButton || !e) {
+		QWidget::mousePressEvent(event);
+		return;
+	}
+	roomDrag = e;
+	roomPress = event->position();
+	roomStartW = roomW;
+	roomStartH = roomH;
+	event->accept();
+}
+
+void RoomView::mouseMoveEvent(QMouseEvent *event)
+{
+	if (!roomDrag) {
+		const int e = RoomEdgesAt(event->position());
+		if (e != roomHover) {
+			roomHover = e;
+			setCursor(e == (EDGE_R | EDGE_B) ? Qt::SizeFDiagCursor
+				  : e == EDGE_R          ? Qt::SizeHorCursor
+				  : e == EDGE_B          ? Qt::SizeVerCursor
+							 : Qt::ArrowCursor);
+			update();
+		}
+		return;
+	}
+	/* Largeur et hauteur libres, par pas de 10 comme les layers. */
+	const QPointF delta = (event->position() - roomPress) / std::max(0.01, scale);
+	auto snap = [](double v) {
+		return std::round(v / 10.0) * 10.0;
+	};
+	const double w = (roomDrag & EDGE_R) ? snap(roomStartW + delta.x()) : roomW;
+	const double h = (roomDrag & EDGE_B) ? snap(roomStartH + delta.y()) : roomH;
+	SetRoomSize(w, h);
+	event->accept();
+}
+
+void RoomView::mouseReleaseEvent(QMouseEvent *event)
+{
+	if (!roomDrag) {
+		QWidget::mouseReleaseEvent(event);
+		return;
+	}
+	roomDrag = 0;
+	Relayout();
+	MarkChanged();
+	event->accept();
+}
+
+void RoomView::leaveEvent(QEvent *)
+{
+	if (roomHover && !roomDrag) {
+		roomHover = 0;
+		unsetCursor();
+		update();
+	}
+}
+
+void RoomView::SetRoomSize(double w, double h)
+{
+	roomW = std::clamp(w, MIN_ROOM, MAX_ROOM);
+	roomH = std::clamp(h, MIN_ROOM, MAX_ROOM);
+	FitLayers();
+	Relayout();
+}
+
+void RoomView::FitLayers()
+{
+	for (Layer &l : layers) {
+		double aspect = 16.0 / 9.0;
+		for (LayerTile *t : tiles) {
+			if (t->Id() == l.id)
+				aspect = t->Aspect();
+		}
+		const double lh = l.w / std::max(0.01, aspect);
+		if (l.x + l.w > roomW)
+			l.x = std::max(0.0, roomW - l.w);
+		if (l.y + lh > roomH)
+			l.y = std::max(0.0, roomH - lh);
 	}
 }
 
@@ -976,8 +1086,8 @@ void RoomView::DuplicateLayer(const std::string &layerId)
 		return;
 	Layer copy = *l;
 	copy.id = NewId();
-	copy.x = std::min(l->x + 40.0, ROOM_W - 80.0);
-	copy.y = std::min(l->y + 40.0, ROOM_H - 80.0);
+	copy.x = std::min(l->x + 40.0, roomW - 80.0);
+	copy.y = std::min(l->y + 40.0, roomH - 80.0);
 	layers.push_back(copy);
 	Rebuild();
 	MarkChanged();
@@ -1129,15 +1239,15 @@ public:
 		row->addSpacing(12);
 		row->addWidget(import);
 		row->addWidget(exportButton);
+		auto *roomSize = new QPushButton(Tr("MDS.SimLayoutSize"), bar);
+		roomSize->setToolTip(Tr("MDS.SimLayoutSizeTip"));
+		connect(roomSize, &QPushButton::clicked, this, [this]() { EditRoomSize(); });
+		row->addWidget(roomSize);
 		row->addSpacing(12);
 		row->addWidget(screen);
 		closeLive = new QPushButton(Tr("MDS.SimCloseLive"), bar);
 		closeLive->setEnabled(false);
 		row->addWidget(closeLive);
-		auto *wholeRoom = new QPushButton(Tr("MDS.SimWholeRoom"), bar);
-		wholeRoom->setCheckable(true);
-		wholeRoom->setToolTip(Tr("MDS.SimWholeRoomTip"));
-		row->addWidget(wholeRoom);
 		row->addSpacing(12);
 		blendingBox = new QCheckBox(Tr("MDS.SimShowBlending"), bar);
 		blendingBox->setToolTip(Tr("MDS.SimShowBlendingTip"));
@@ -1155,7 +1265,6 @@ public:
 
 		connect(add, &QPushButton::clicked, this, [this]() { AddLayer(); });
 		connect(closeLive, &QPushButton::clicked, this, [this]() { CloseLive(); });
-		connect(wholeRoom, &QPushButton::toggled, this, [this](bool on) { view->SetWholeRoom(on); });
 		connect(blendingBox, &QCheckBox::toggled, this, [this](bool on) {
 			if (on == showBlending)
 				return;
@@ -1193,6 +1302,41 @@ public:
 		MarkChanged();
 	}
 
+	/* Layoutstørrelse… : largeur × hauteur exactes (les poignées bleues
+	 * font la même chose à la souris). */
+	void EditRoomSize()
+	{
+		QDialog dialog(this);
+		dialog.setWindowTitle(Tr("MDS.BlendLayoutSize"));
+		Theme::Apply(&dialog);
+		auto *layout = new QVBoxLayout(&dialog);
+		auto *row = new QHBoxLayout();
+		row->addWidget(new QLabel(Tr("MDS.SimSize"), &dialog));
+		row->addSpacing(12);
+		auto *w = new QSpinBox(&dialog);
+		auto *h = new QSpinBox(&dialog);
+		for (QSpinBox *spin : {w, h}) {
+			spin->setRange(int(MIN_ROOM), int(MAX_ROOM));
+			spin->setMinimumWidth(90);
+		}
+		w->setValue(int(std::lround(roomW)));
+		h->setValue(int(std::lround(roomH)));
+		row->addWidget(w);
+		row->addWidget(new QLabel("×", &dialog));
+		row->addWidget(h);
+		layout->addLayout(row);
+		auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+		box->button(QDialogButtonBox::Cancel)->setText(Tr("MDS.Cancel"));
+		Theme::SetRole(box->button(QDialogButtonBox::Ok), "primary");
+		connect(box, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+		connect(box, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+		layout->addWidget(box);
+		if (dialog.exec() != QDialog::Accepted)
+			return;
+		view->SetRoomSize(w->value(), h->value());
+		MarkChanged();
+	}
+
 	void ExportLayout()
 	{
 		const QString path = QFileDialog::getSaveFileName(this, Tr("MDS.SimExportLayout"),
@@ -1225,6 +1369,7 @@ public:
 							     Tr("MDS.SimImportConfirm")) != QMessageBox::Yes)
 			return;
 		layers = LayersFromJson(doc.object(), true);
+		RoomSizeFromJson(doc.object());
 		view->Rebuild();
 		MarkChanged();
 	}
@@ -1309,11 +1454,15 @@ void Save(obs_data_t *data)
 void Load(obs_data_t *data)
 {
 	layers.clear();
+	roomW = DEFAULT_ROOM_W;
+	roomH = DEFAULT_ROOM_H;
 	OBSDataAutoRelease layout = data ? obs_data_get_obj(data, SAVE_KEY) : nullptr;
 	if (layout) {
 		const QJsonDocument doc = QJsonDocument::fromJson(QByteArray(obs_data_get_json(layout)));
-		if (doc.isObject())
+		if (doc.isObject()) {
 			layers = LayersFromJson(doc.object(), false);
+			RoomSizeFromJson(doc.object());
+		}
 	}
 	showBlending = data && obs_data_get_bool(data, "sim_show_blending");
 	if (window) {
