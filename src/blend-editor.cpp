@@ -21,15 +21,22 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "destination.hpp"
 #include "dialogs.hpp"
 #include "manager.hpp"
+#include "show-folder.hpp"
 #include "text.hpp"
 #include "theme.hpp"
 
+#include <obs.hpp>
+
+#include <cstring>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QDrag>
 #include <QFormLayout>
+#include <QFile>
+#include <QFileDialog>
+#include <QSaveFile>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QGuiApplication>
@@ -823,6 +830,14 @@ void BlendEditor::BuildUi()
 		bottom->addWidget(addToExisting);
 	}
 	bottom->addStretch(1);
+	auto *importBlend = new QPushButton(Tr("MDS.BlendImport"), this);
+	auto *exportBlend = new QPushButton(Tr("MDS.BlendExport"), this);
+	importBlend->setToolTip(Tr("MDS.BlendImportTip"));
+	exportBlend->setToolTip(Tr("MDS.BlendExportTip"));
+	bottom->addWidget(importBlend);
+	bottom->addWidget(exportBlend);
+	connect(importBlend, &QPushButton::clicked, this, &BlendEditor::ImportBlend);
+	connect(exportBlend, &QPushButton::clicked, this, &BlendEditor::ExportBlend);
 
 	if (dest) {
 		auto *openOutputs = new QPushButton(Tr("MDS.BlendOpenOutputs"), this);
@@ -1088,6 +1103,81 @@ void BlendEditor::PlaceOutput(int index, double x, double y)
 	NativeSize(o.screen, w, h);
 	config.Place(o, x, y, w, h);
 	view->SetSelected(index);
+	Changed();
+}
+
+namespace {
+QScreen *ScreenNamed(const std::string &name)
+{
+	for (QScreen *s : QGuiApplication::screens()) {
+		if (s->name().toStdString() == name)
+			return s;
+	}
+	return nullptr;
+}
+} // namespace
+
+void BlendEditor::ExportBlend()
+{
+	const QString path = QFileDialog::getSaveFileName(
+		this, Tr("MDS.BlendExport"), ShowFolder::CurrentDir() + "/blending.mdsblend", Tr("MDS.BlendFilter"));
+	if (path.isEmpty())
+		return;
+	OBSDataAutoRelease data = obs_data_create();
+	config.Save(data);
+	obs_data_set_string(data, "format", "mds-blend");
+	obs_data_set_int(data, "version", 1);
+	/* Résolution de chaque écran : à l'import, l'écran n'est repris que
+	 * s'il existe avec la même résolution. */
+	OBSDataArrayAutoRelease outputs = obs_data_get_array(data, "outputs");
+	for (size_t i = 0; i < obs_data_array_count(outputs) && i < config.outputs.size(); i++) {
+		OBSDataAutoRelease item = obs_data_array_item(outputs, i);
+		if (QScreen *screen = ScreenNamed(config.outputs[i].screen)) {
+			obs_data_set_int(item, "screen_width", screen->size().width() * screen->devicePixelRatio());
+			obs_data_set_int(item, "screen_height", screen->size().height() * screen->devicePixelRatio());
+		}
+	}
+	const char *json = obs_data_get_json_pretty(data);
+	QSaveFile f(path);
+	if (!json || !f.open(QIODevice::WriteOnly) || f.write(json) <= 0 || !f.commit())
+		QMessageBox::warning(this, Tr("MDS.BlendExport"), Tr("MDS.BlendExportFailed"));
+}
+
+void BlendEditor::ImportBlend()
+{
+	const QString path = QFileDialog::getOpenFileName(this, Tr("MDS.BlendImport"), ShowFolder::CurrentDir(),
+							  Tr("MDS.BlendFilter"));
+	if (path.isEmpty())
+		return;
+	QFile f(path);
+	const QByteArray bytes = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+	OBSDataAutoRelease data = bytes.isEmpty() ? nullptr : obs_data_create_from_json(bytes.constData());
+	if (!data || strcmp(obs_data_get_string(data, "format"), "mds-blend") != 0) {
+		QMessageBox::warning(this, Tr("MDS.BlendImport"), Tr("MDS.BlendBadFile"));
+		return;
+	}
+	if (!config.outputs.empty() &&
+	    QMessageBox::question(this, Tr("MDS.BlendImport"), Tr("MDS.BlendImportConfirm")) != QMessageBox::Yes)
+		return;
+	BlendConfig imported;
+	imported.Load(data);
+	OBSDataArrayAutoRelease outputs = obs_data_get_array(data, "outputs");
+	for (size_t i = 0; i < imported.outputs.size(); i++) {
+		OBSDataAutoRelease item = obs_data_array_item(outputs, i);
+		BlendOutput &o = imported.outputs[i];
+		QScreen *screen = ScreenNamed(o.screen);
+		const int w = item ? int(obs_data_get_int(item, "screen_width")) : 0;
+		const int h = item ? int(obs_data_get_int(item, "screen_height")) : 0;
+		const bool same = screen &&
+				  (w == 0 || (int(screen->size().width() * screen->devicePixelRatio()) == w &&
+					      int(screen->size().height() * screen->devicePixelRatio()) == h));
+		if (!same)
+			o.screen.clear();
+	}
+	PushUndo();
+	config = imported;
+	if (view->Selected() >= int(config.outputs.size()))
+		view->SetSelected(config.outputs.empty() ? -1 : 0);
 	Changed();
 }
 

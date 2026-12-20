@@ -611,6 +611,11 @@ def content():
                  "croix centrale), <b>Contour</b> (bord rouge de la destination, diagonales, cercle, graduations "
                  "tous les 100 px), <b>Couleur par sortie</b> (une couleur par projecteur), <b>Blanc</b>, "
                  "<b>Gris 50 %</b>, <b>Noir</b>, <b>Dégradé et paliers</b>, <b>Barres de couleur</b>."],
+        ["Importer / Exporter le blending…", "Enregistre tout le blending dans un fichier .mdsblend (taille du "
+                                             "layout, sorties, fondus, gamma, correction des coins, mire), ou en "
+                                             "charge un dans cette fenêtre, pour le préparer sur un autre ordinateur. "
+                                             "Un écran n'est repris que s'il existe avec la même résolution ; Ctrl+Z "
+                                             "annule l'import."],
     ], [42, 123])
     s += [P("Régler en direct et enregistrer", h2)]
     s += [P("Pour une destination blendée existante, ouvrez <b>Blending des sorties</b> depuis son sous-menu ou ses "

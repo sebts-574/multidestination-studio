@@ -133,6 +133,10 @@ private:
 	void Changed();
 	void PushUndo();
 	void Undo();
+	/* Fichier .mdsblend : layout, sorties, fondus, gamma, corner pin, mire
+	 * et écrans (repris seulement s'ils existent ici, même résolution). */
+	void ExportBlend();
+	void ImportBlend();
 	bool Dirty() const;
 	std::string State() const;
 	void Save();

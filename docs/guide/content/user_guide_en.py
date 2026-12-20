@@ -569,6 +569,10 @@ def content():
                          "centre cross), <b>Outline</b> (red edge of the destination, diagonals, circle, 100 px "
                          "ticks), <b>Colour per output</b> (one colour per projector), <b>White</b>, <b>Grey 50 %</b>, "
                          "<b>Black</b>, <b>Ramp and steps</b>, <b>Colour bars</b>."],
+        ["Import / Export blending…", "Saves the whole blending to a .mdsblend file (layout size, outputs, blends, "
+                                      "gamma, corner pin, test pattern), or loads one into this window to prepare it on "
+                                      "another computer. A screen is kept only if it exists with the same resolution; "
+                                      "Ctrl+Z undoes the import."],
     ], [42, 123])
     s += [P("Adjusting live and saving", h2)]
     s += [P("For an existing blended destination, open <b>Output blending…</b> from its submenu or from its "

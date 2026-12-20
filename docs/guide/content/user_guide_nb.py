@@ -567,6 +567,11 @@ def content():
                       "og midtkors), <b>Omriss</b> (rød kant rundt destinasjonen, diagonaler, sirkel, merker hver "
                       "100. px), <b>Farge per utgang</b> (én farge per projektor), <b>Hvit</b>, <b>Grå 50 %</b>, "
                       "<b>Svart</b>, <b>Gradient og trinn</b>, <b>Fargestriper</b>."],
+        ["Importer / Eksporter blending…", "Lagrer hele blendingen i en .mdsblend-fil (layoutstørrelse, utganger, "
+                                           "blending, gamma, hjørnekorrigering, testbilde), eller laster inn en i "
+                                           "dette vinduet, for å forberede den på en annen datamaskin. En skjerm "
+                                           "beholdes bare hvis den finnes med samme oppløsning; Ctrl+Z angrer "
+                                           "importen."],
     ], [42, 123])
     s += [P("Justere direkte og lagre", h2)]
     s += [P("For en eksisterende blendet destinasjon åpner du <b>Utgangsblending</b> fra undermenyen eller fra "
