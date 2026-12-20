@@ -12,7 +12,7 @@ Version **1.5.1** · Windows, macOS, Linux · OBS Studio 31.1 or later · GPL-2.
 - **One TAKE for every destination**: Transition, quick transitions and the T-bar use the OBS transitions. Locked destinations, and destinations the scene does not cover, keep their Program.
 - **Protected live output**: what is on air is a copy of the scene. "Modify PGM" lets you edit the live picture directly, and those edits are kept in the scene.
 - **Mouse editing**: move, resize and crop (also in a Crop dialog with a preview), centre snapping, undo, reordering, several sources moved or resized together, sources edited inside their group, drag and drop of media files.
-- **MDS Simulator**: a room view where layers show your destinations live (blended destinations included), to practise or prepare a show without the real screens.
+- **MDS Simulator**: a room view where layers show your destinations live (blended destinations included), to practise or prepare a show without the real screens, with a layout of any size (blue handles or Layout size…).
 - **Show folders**: every show keeps its media in Documents/Multidestination Studio/<show>; shows export to one file or travel as a folder; destination configurations can be reused from show to show.
 - **Frames**: empty frames on a destination; files dropped on a frame fill it with their proportions kept.
 - **Source libraries**: one shared set of files per destination (such as backgrounds) in every scene you choose, switched by file name, with your own order for Next.
@@ -24,7 +24,7 @@ Version **1.5.1** · Windows, macOS, Linux · OBS Studio 31.1 or later · GPL-2.
 - **Autosave**: regular backup copies of the show, re-imported from **Show → Backups**.
 - **Companion / Stream Deck**: a Companion module with Multidestination Studio presets (scenes, transitions, Overlay transition, settings, cues, cue status, group source selector, graphics), and obs-websocket vendor requests (`multidestination-studio`).
 - **Transitions**: every OBS transition type can be added from the studio, plus quick transitions between Preview and Program.
-- **Output blending**: spread one destination across several projectors with automatic soft-edge blending, gamma, curve, black level, corner pin, a per-output aspect ratio lock and a built-in test pattern.
+- **Output blending**: spread one destination across several projectors with automatic soft-edge blending, gamma, curve, black level, corner pin, a per-output aspect ratio lock, eight test patterns (grid, outline, colour per output, white, grey, black, ramp, colour bars) and import / export of a blending (.mdsblend).
 - **Projection**: open any destination fullscreen on its screen, or one window per projector for a blended destination.
 - **Languages**: English, French and Norwegian (Bokmål), selectable independently from the OBS language.
 
